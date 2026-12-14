@@ -1,14 +1,29 @@
-name: Discord Issue Notification
+name: TeamWell Discord Notification
 
 on:
+  create:
+  delete:
   issues:
-    types: [assigned]
+    types: [opened, assigned, closed, reopened]
+  issue_comment:
+    types: [created]
+  pull_request_target:
+    types: [opened, reopened, closed, review_requested]
+  pull_request_review:
+    types: [submitted]
+  pull_request_review_comment:
+    types: [created]
+  commit_comment:
+    types: [created]
+  release:
+    types: [published]
 
 permissions: {}
 
 jobs:
   notify:
     runs-on: ubuntu-latest
+    timeout-minutes: 2
 
     steps:
       - name: Send Discord notification
@@ -23,51 +38,176 @@ jobs:
           import urllib.request
           import urllib.error
 
+          webhook = os.environ.get("DISCORD_WEBHOOK_URL")
+          mapping = os.environ.get("DISCORD_USER_MAP")
+
+          if not webhook or not mapping:
+              print("Secrets unavailable. Skipping notification.")
+              raise SystemExit(0)
+
           with open(os.environ["GITHUB_EVENT_PATH"]) as f:
               event = json.load(f)
 
-          issue = event["issue"]
-          assignee = event["assignee"]["login"]
+          event_name = os.environ["GITHUB_EVENT_NAME"]
+          action = event.get("action", "")
           sender = event["sender"]["login"]
+          repository = event["repository"]
 
-          user_map = json.loads(os.environ["DISCORD_USER_MAP"])
-          discord_id = user_map.get(assignee, "")
+          user_map = {
+              key.lower(): value
+              for key, value in json.loads(mapping).items()
+          }
 
-          valid_id = re.fullmatch(r"\d{17,20}", discord_id)
-          mention = f"<@{discord_id}>" if valid_id else assignee
+          # 등록된 팀원의 이벤트만 알림 발송
+          if sender.lower() not in user_map:
+              raise SystemExit(0)
+
+          title = ""
+          description = ""
+          url = repository["html_url"]
+          color = 3447003
+          target = ""
+
+          if event_name in ("create", "delete"):
+              ref = event["ref"]
+              ref_type = event["ref_type"]
+              kind = "브랜치" if ref_type == "branch" else "태그"
+
+              if event_name == "create":
+                  title = f"🌿 새로운 {kind}가 생성되었습니다."
+              else:
+                  title = f"🗑️ {kind}가 삭제되었습니다."
+                  color = 9807270
+
+              description = ref
+
+          elif event_name == "issues":
+              issue = event["issue"]
+              description = f"#{issue['number']} {issue['title']}"
+              url = issue["html_url"]
+
+              if action == "opened":
+                  title = "📋 새로운 이슈가 등록되었습니다."
+              elif action == "assigned":
+                  title = "📌 새로운 업무가 할당되었습니다."
+                  target = event["assignee"]["login"]
+              elif action == "closed":
+                  title = "✅ 이슈가 종료되었습니다."
+                  color = 3066993
+              elif action == "reopened":
+                  title = "🔄 이슈가 다시 열렸습니다."
+
+          elif event_name == "issue_comment":
+              issue = event["issue"]
+              kind = "PR" if "pull_request" in issue else "이슈"
+              title = f"💬 {kind} 댓글이 등록되었습니다."
+              description = f"#{issue['number']} {issue['title']}"
+              url = event["comment"]["html_url"]
+
+          elif event_name == "pull_request_target":
+              pr = event["pull_request"]
+              description = (
+                  f"#{pr['number']} {pr['title']}\n"
+                  f"{pr['head']['ref']} → {pr['base']['ref']}"
+              )
+              url = pr["html_url"]
+
+              if action == "opened":
+                  title = "🔀 새로운 PR이 등록되었습니다."
+              elif action == "review_requested":
+                  title = "🔍 코드 리뷰가 요청되었습니다."
+                  target = event.get(
+                      "requested_reviewer", {}
+                  ).get("login", "")
+              elif action == "reopened":
+                  title = "🔄 PR이 다시 열렸습니다."
+              elif action == "closed":
+                  if pr["merged"]:
+                      title = "✅ PR이 병합되었습니다."
+                      color = 10181046
+                  else:
+                      title = "❌ PR이 종료되었습니다."
+                      color = 15158332
+
+          elif event_name == "pull_request_review":
+              pr = event["pull_request"]
+              state = event["review"]["state"]
+              description = f"#{pr['number']} {pr['title']}"
+              url = event["review"]["html_url"]
+
+              if state == "approved":
+                  title = "✅ 코드 리뷰가 승인되었습니다."
+                  color = 3066993
+              elif state == "changes_requested":
+                  title = "⚠️ 코드 수정이 요청되었습니다."
+                  target = pr["user"]["login"]
+                  color = 15105570
+              else:
+                  title = "💬 코드 리뷰 의견이 등록되었습니다."
+
+          elif event_name == "pull_request_review_comment":
+              pr = event["pull_request"]
+              title = "💬 코드 리뷰 댓글이 등록되었습니다."
+              description = f"#{pr['number']} {pr['title']}"
+              url = event["comment"]["html_url"]
+
+          elif event_name == "commit_comment":
+              comment = event["comment"]
+              title = "💬 커밋 댓글이 등록되었습니다."
+              description = comment["commit_id"][:7]
+              url = comment["html_url"]
+
+          elif event_name == "release":
+              release = event["release"]
+              title = "🚀 새로운 버전이 출시되었습니다."
+              description = release["name"] or release["tag_name"]
+              url = release["html_url"]
+              color = 10181046
+
+          if not title:
+              raise SystemExit(0)
+
+          discord_id = user_map.get(target.lower(), "")
+          valid_id = bool(re.fullmatch(r"\d{17,20}", discord_id))
+
+          fields = [
+              {
+                  "name": "작업자",
+                  "value": sender,
+                  "inline": True
+              }
+          ]
+
+          if target:
+              fields.append({
+                  "name": "대상자",
+                  "value": target,
+                  "inline": True
+              })
 
           payload = {
-              "content": f"📋 {mention} 님에게 새로운 업무가 할당되었습니다.",
-              "embeds": [
-                  {
-                      "title": f"#{issue['number']} {issue['title']}"[:256],
-                      "url": issue["html_url"],
-                      "color": 3447003,
-                      "fields": [
-                          {
-                              "name": "담당자",
-                              "value": assignee,
-                              "inline": True
-                          },
-                          {
-                              "name": "할당자",
-                              "value": sender,
-                              "inline": True
-                          }
-                      ],
-                      "footer": {
-                          "text": "TeamWell · GitHub Issues"
-                      }
+              "username": "TeamWell GitHub",
+              "embeds": [{
+                  "title": title,
+                  "description": description[:4096],
+                  "url": url,
+                  "color": color,
+                  "fields": fields,
+                  "footer": {
+                      "text": "TeamWell · GitHub"
                   }
-              ],
+              }],
               "allowed_mentions": {
                   "parse": [],
                   "users": [discord_id] if valid_id else []
               }
           }
 
+          if valid_id:
+              payload["content"] = f"<@{discord_id}> 확인해 주세요."
+
           request = urllib.request.Request(
-              os.environ["DISCORD_WEBHOOK_URL"],
+              webhook,
               data=json.dumps(payload).encode("utf-8"),
               headers={
                   "Content-Type": "application/json",
@@ -78,9 +218,9 @@ jobs:
 
           try:
               with urllib.request.urlopen(request, timeout=15) as response:
-                  print(f"Discord notification sent: {response.status}")
+                  print(f"Notification sent: {response.status}")
           except urllib.error.HTTPError as e:
-              raise SystemExit(f"Discord request failed: HTTP {e.code}") from None
+              raise SystemExit(f"Discord HTTP error: {e.code}") from None
           except Exception:
               raise SystemExit("Discord notification failed.") from None
           PY
