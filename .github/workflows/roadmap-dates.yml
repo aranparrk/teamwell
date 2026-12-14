@@ -1,0 +1,133 @@
+name: Projects roadmap dates
+
+on:
+  issues:
+    types: [closed]
+  schedule:
+    - cron: '17,47 * * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Preview changes without writing dates'
+        type: boolean
+        default: true
+
+permissions: {}
+
+concurrency:
+  group: teamwell-roadmap-dates
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ secrets.ROADMAP_PROJECT_TOKEN }}
+      DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+      PROJECT_OWNER: aranparrk
+      PROJECT_NUMBER: '2'
+    steps:
+      - name: Sync dates
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import subprocess
+          from datetime import datetime
+          from zoneinfo import ZoneInfo
+
+          if not os.environ.get("GH_TOKEN"):
+              raise SystemExit("Configure ROADMAP_PROJECT_TOKEN before running.")
+          dry_run = os.environ.get("DRY_RUN", "").lower() == "true"
+          kst = ZoneInfo("Asia/Seoul")
+          today = datetime.now(kst).date().isoformat()
+
+          def graphql(query, **variables):
+              payload = json.dumps({"query": query, "variables": variables})
+              raw = subprocess.check_output(
+                  ["gh", "api", "graphql", "--input", "-"], input=payload, text=True
+              )
+              result = json.loads(raw)
+              if result.get("errors"):
+                  raise RuntimeError("GraphQL request failed; check token permissions and schema.")
+              return result["data"]
+
+          project_query = """
+          query($owner: String!, $number: Int!, $after: String) {
+            user(login: $owner) {
+              projectV2(number: $number) {
+                id
+                start: field(name: "Start date") {
+                  ... on ProjectV2Field { id dataType }
+                }
+                completed: field(name: "Completed date") {
+                  ... on ProjectV2Field { id dataType }
+                }
+                items(first: 50, after: $after) {
+                  pageInfo { hasNextPage endCursor }
+                  nodes {
+                    id
+                    status: fieldValueByName(name: "Status") {
+                      ... on ProjectV2ItemFieldSingleSelectValue { name }
+                    }
+                    start: fieldValueByName(name: "Start date") {
+                      ... on ProjectV2ItemFieldDateValue { date }
+                    }
+                    completed: fieldValueByName(name: "Completed date") {
+                      ... on ProjectV2ItemFieldDateValue { date }
+                    }
+                    content {
+                      ... on Issue {
+                        number
+                        state
+                        closedAt
+                        repository { nameWithOwner }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+          """
+          mutation = """
+          mutation($project: ID!, $item: ID!, $field: ID!, $date: Date!) {
+            updateProjectV2ItemFieldValue(input: {
+              projectId: $project, itemId: $item, fieldId: $field,
+              value: {date: $date}
+            }) { projectV2Item { id } }
+          }
+          """
+          cursor = None
+          changes = []
+          while True:
+              data = graphql(project_query, owner=os.environ["PROJECT_OWNER"],
+                             number=int(os.environ["PROJECT_NUMBER"]), after=cursor)
+              project = (data.get("user") or {}).get("projectV2")
+              if not project:
+                  raise SystemExit("Project not found or inaccessible.")
+              for field in ("start", "completed"):
+                  if (project.get(field) or {}).get("dataType") != "DATE":
+                      raise SystemExit("Create DATE fields named Start date and Completed date.")
+              for item in project["items"]["nodes"]:
+                  issue = item.get("content") or {}
+                  if (issue.get("repository") or {}).get("nameWithOwner") != "aranparrk/teamwell":
+                      continue
+                  if issue["state"] == "OPEN" and (item.get("status") or {}).get("name") == "In Progress" and not (item.get("start") or {}).get("date"):
+                      changes.append((project["id"], item["id"], project["start"]["id"], today, issue["number"], "Start date"))
+                  if issue["state"] == "CLOSED" and issue.get("closedAt") and not (item.get("completed") or {}).get("date"):
+                      closed = datetime.fromisoformat(issue["closedAt"].replace("Z", "+00:00"))
+                      changes.append((project["id"], item["id"], project["completed"]["id"], closed.astimezone(kst).date().isoformat(), issue["number"], "Completed date"))
+              page = project["items"]["pageInfo"]
+              if not page["hasNextPage"]:
+                  break
+              cursor = page["endCursor"]
+
+          for project_id, item_id, field_id, date, number, label in changes:
+              print(f"#{number}: {label} = {date}" + (" (dry run)" if dry_run else ""))
+              if not dry_run:
+                  graphql(mutation, project=project_id, item=item_id, field=field_id, date=date)
+          print(f"{len(changes)} candidate updates; dry_run={dry_run}")
+          PY
