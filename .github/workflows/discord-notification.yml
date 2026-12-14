@@ -1,0 +1,86 @@
+name: Discord Issue Notification
+
+on:
+  issues:
+    types: [assigned]
+
+permissions: {}
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Send Discord notification
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          DISCORD_USER_MAP: ${{ secrets.DISCORD_USER_MAP }}
+        run: |
+          python3 <<'PY'
+          import os
+          import json
+          import re
+          import urllib.request
+          import urllib.error
+
+          with open(os.environ["GITHUB_EVENT_PATH"]) as f:
+              event = json.load(f)
+
+          issue = event["issue"]
+          assignee = event["assignee"]["login"]
+          sender = event["sender"]["login"]
+
+          user_map = json.loads(os.environ["DISCORD_USER_MAP"])
+          discord_id = user_map.get(assignee, "")
+
+          valid_id = re.fullmatch(r"\d{17,20}", discord_id)
+          mention = f"<@{discord_id}>" if valid_id else assignee
+
+          payload = {
+              "content": f"📋 {mention} 님에게 새로운 업무가 할당되었습니다.",
+              "embeds": [
+                  {
+                      "title": f"#{issue['number']} {issue['title']}"[:256],
+                      "url": issue["html_url"],
+                      "color": 3447003,
+                      "fields": [
+                          {
+                              "name": "담당자",
+                              "value": assignee,
+                              "inline": True
+                          },
+                          {
+                              "name": "할당자",
+                              "value": sender,
+                              "inline": True
+                          }
+                      ],
+                      "footer": {
+                          "text": "TeamWell · GitHub Issues"
+                      }
+                  }
+              ],
+              "allowed_mentions": {
+                  "parse": [],
+                  "users": [discord_id] if valid_id else []
+              }
+          }
+
+          request = urllib.request.Request(
+              os.environ["DISCORD_WEBHOOK_URL"],
+              data=json.dumps(payload).encode("utf-8"),
+              headers={
+                  "Content-Type": "application/json",
+                  "User-Agent": "TeamWell-GitHub-Actions"
+              },
+              method="POST"
+          )
+
+          try:
+              with urllib.request.urlopen(request, timeout=15) as response:
+                  print(f"Discord notification sent: {response.status}")
+          except urllib.error.HTTPError as e:
+              raise SystemExit(f"Discord request failed: HTTP {e.code}") from None
+          except Exception:
+              raise SystemExit("Discord notification failed.") from None
+          PY
