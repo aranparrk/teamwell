@@ -1,0 +1,90 @@
+name: TeamWell CI
+
+# develop으로 가는 PR과 develop push(=PR 병합) 때 자동 검사
+on:
+  pull_request:
+    branches: [develop]
+  push:
+    branches: [develop]
+
+# 저장소 코드를 읽기만 함 (시크릿 사용 안 함)
+permissions:
+  contents: read
+
+# 같은 PR에 새 커밋이 올라오면 이전 검사는 취소
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # 프론트엔드: 설치 → 린트(oxlint) → 빌드
+  frontend:
+    name: Frontend (lint + build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Build
+        run: npm run build
+
+  # 백엔드: 컴파일 확인만 (테스트는 MySQL이 필요해 1단계에서 제외)
+  backend:
+    name: Backend (compile)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+
+      - name: Compile main and test code
+        run: ./gradlew testClasses --no-daemon
+
+  # AI 서버: 패키지 설치 → main.py 불러오기 확인
+  ai:
+    name: AI service (install + import)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: teamwell-ai
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: teamwell-ai/requirements.txt
+
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+
+      - name: Import check
+        run: python -c "import main; print('main.py import OK')"
