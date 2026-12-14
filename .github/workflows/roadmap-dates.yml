@@ -1,8 +1,6 @@
 name: Projects roadmap dates
 
 on:
-  issues:
-    types: [closed]
   schedule:
     - cron: '17,47 * * * *'
   workflow_dispatch:
@@ -20,6 +18,8 @@ concurrency:
 
 jobs:
   sync:
+    if: github.ref == 'refs/heads/develop' && (github.event_name == 'workflow_dispatch' || vars.ROADMAP_SYNC_ENABLED == 'true')
+    environment: roadmap-automation
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
@@ -62,9 +62,6 @@ jobs:
                 start: field(name: "Start date") {
                   ... on ProjectV2Field { id dataType }
                 }
-                completed: field(name: "Completed date") {
-                  ... on ProjectV2Field { id dataType }
-                }
                 items(first: 50, after: $after) {
                   pageInfo { hasNextPage endCursor }
                   nodes {
@@ -75,14 +72,10 @@ jobs:
                     start: fieldValueByName(name: "Start date") {
                       ... on ProjectV2ItemFieldDateValue { date }
                     }
-                    completed: fieldValueByName(name: "Completed date") {
-                      ... on ProjectV2ItemFieldDateValue { date }
-                    }
                     content {
                       ... on Issue {
                         number
                         state
-                        closedAt
                         repository { nameWithOwner }
                       }
                     }
@@ -108,18 +101,14 @@ jobs:
               project = (data.get("user") or {}).get("projectV2")
               if not project:
                   raise SystemExit("Project not found or inaccessible.")
-              for field in ("start", "completed"):
-                  if (project.get(field) or {}).get("dataType") != "DATE":
-                      raise SystemExit("Create DATE fields named Start date and Completed date.")
+              if (project.get("start") or {}).get("dataType") != "DATE":
+                  raise SystemExit("Project DATE field Start date is missing.")
               for item in project["items"]["nodes"]:
                   issue = item.get("content") or {}
                   if (issue.get("repository") or {}).get("nameWithOwner") != "aranparrk/teamwell":
                       continue
-                  if issue["state"] == "OPEN" and (item.get("status") or {}).get("name") == "In Progress" and not (item.get("start") or {}).get("date"):
+                  if issue["state"] == "OPEN" and ((item.get("status") or {}).get("name") or "").casefold() == "in progress" and not (item.get("start") or {}).get("date"):
                       changes.append((project["id"], item["id"], project["start"]["id"], today, issue["number"], "Start date"))
-                  if issue["state"] == "CLOSED" and issue.get("closedAt") and not (item.get("completed") or {}).get("date"):
-                      closed = datetime.fromisoformat(issue["closedAt"].replace("Z", "+00:00"))
-                      changes.append((project["id"], item["id"], project["completed"]["id"], closed.astimezone(kst).date().isoformat(), issue["number"], "Completed date"))
               page = project["items"]["pageInfo"]
               if not page["hasNextPage"]:
                   break
