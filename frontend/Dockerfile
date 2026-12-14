@@ -4,7 +4,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 
-COPY index.html vite.config.ts tsconfig*.json .oxlintrc.json ./
+COPY index.html vite.config.js .oxlintrc.json ./
 COPY src ./src
 COPY public ./public
 
