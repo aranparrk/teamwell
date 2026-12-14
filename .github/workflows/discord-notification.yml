@@ -13,8 +13,6 @@ on:
     types: [submitted]
   pull_request_review_comment:
     types: [created]
-  commit_comment:
-    types: [created]
   release:
     types: [published]
 
@@ -68,6 +66,7 @@ jobs:
           color = 3447003
           target = ""
 
+          # 브랜치 및 태그 생성, 삭제
           if event_name in ("create", "delete"):
               ref = event["ref"]
               ref_type = event["ref_type"]
@@ -81,6 +80,7 @@ jobs:
 
               description = ref
 
+          # 이슈 관련 이벤트
           elif event_name == "issues":
               issue = event["issue"]
               description = f"#{issue['number']} {issue['title']}"
@@ -97,6 +97,7 @@ jobs:
               elif action == "reopened":
                   title = "🔄 이슈가 다시 열렸습니다."
 
+          # 이슈 및 PR 댓글
           elif event_name == "issue_comment":
               issue = event["issue"]
               kind = "PR" if "pull_request" in issue else "이슈"
@@ -104,6 +105,7 @@ jobs:
               description = f"#{issue['number']} {issue['title']}"
               url = event["comment"]["html_url"]
 
+          # PR 관련 이벤트
           elif event_name == "pull_request_target":
               pr = event["pull_request"]
               description = (
@@ -114,13 +116,16 @@ jobs:
 
               if action == "opened":
                   title = "🔀 새로운 PR이 등록되었습니다."
+
               elif action == "review_requested":
                   title = "🔍 코드 리뷰가 요청되었습니다."
                   target = event.get(
                       "requested_reviewer", {}
                   ).get("login", "")
+
               elif action == "reopened":
                   title = "🔄 PR이 다시 열렸습니다."
+
               elif action == "closed":
                   if pr["merged"]:
                       title = "✅ PR이 병합되었습니다."
@@ -129,6 +134,7 @@ jobs:
                       title = "❌ PR이 종료되었습니다."
                       color = 15158332
 
+          # 코드 리뷰
           elif event_name == "pull_request_review":
               pr = event["pull_request"]
               state = event["review"]["state"]
@@ -138,25 +144,23 @@ jobs:
               if state == "approved":
                   title = "✅ 코드 리뷰가 승인되었습니다."
                   color = 3066993
+
               elif state == "changes_requested":
                   title = "⚠️ 코드 수정이 요청되었습니다."
                   target = pr["user"]["login"]
                   color = 15105570
+
               else:
                   title = "💬 코드 리뷰 의견이 등록되었습니다."
 
+          # 코드 리뷰 댓글
           elif event_name == "pull_request_review_comment":
               pr = event["pull_request"]
               title = "💬 코드 리뷰 댓글이 등록되었습니다."
               description = f"#{pr['number']} {pr['title']}"
               url = event["comment"]["html_url"]
 
-          elif event_name == "commit_comment":
-              comment = event["comment"]
-              title = "💬 커밋 댓글이 등록되었습니다."
-              description = comment["commit_id"][:7]
-              url = comment["html_url"]
-
+          # 릴리스 발행
           elif event_name == "release":
               release = event["release"]
               title = "🚀 새로운 버전이 출시되었습니다."
@@ -167,6 +171,7 @@ jobs:
           if not title:
               raise SystemExit(0)
 
+          # Discord 사용자 ID 확인
           discord_id = user_map.get(target.lower(), "")
           valid_id = bool(re.fullmatch(r"\d{17,20}", discord_id))
 
@@ -185,6 +190,7 @@ jobs:
                   "inline": True
               })
 
+          # Discord 알림 메시지 구성
           payload = {
               "username": "TeamWell GitHub",
               "embeds": [{
@@ -206,6 +212,7 @@ jobs:
           if valid_id:
               payload["content"] = f"<@{discord_id}> 확인해 주세요."
 
+          # Discord Webhook 요청
           request = urllib.request.Request(
               webhook,
               data=json.dumps(payload).encode("utf-8"),
