@@ -28,6 +28,7 @@ jobs:
         env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
           DISCORD_USER_MAP: ${{ secrets.DISCORD_USER_MAP }}
+          DISCORD_NAME_MAP: ${{ secrets.DISCORD_NAME_MAP }}
         run: |
           python3 <<'PY'
           import os
@@ -38,6 +39,7 @@ jobs:
 
           webhook = os.environ.get("DISCORD_WEBHOOK_URL")
           mapping = os.environ.get("DISCORD_USER_MAP")
+          names = os.environ.get("DISCORD_NAME_MAP") or "{}"
 
           if not webhook or not mapping:
               print("Secrets unavailable. Skipping notification.")
@@ -56,6 +58,15 @@ jobs:
               for key, value in json.loads(mapping).items()
           }
 
+          name_map = {
+              key.lower(): value
+              for key, value in json.loads(names).items()
+          }
+
+          # GitHub 아이디를 팀원 이름으로 변환
+          def display_name(login):
+              return name_map.get(login.lower(), login)
+
           # 등록된 팀원의 이벤트만 알림 발송
           if sender.lower() not in user_map:
               raise SystemExit(0)
@@ -64,7 +75,13 @@ jobs:
           description = ""
           url = repository["html_url"]
           color = 3447003
-          target = ""
+
+          targets = []
+          fields = []
+          author = ""
+          comment = ""
+          sender_label = "작업자"
+          exclude_self = False
 
           # 브랜치 및 태그 생성, 삭제
           if event_name in ("create", "delete"):
@@ -83,35 +100,60 @@ jobs:
           # 이슈 관련 이벤트
           elif event_name == "issues":
               issue = event["issue"]
+              author = issue["user"]["login"]
               description = f"#{issue['number']} {issue['title']}"
               url = issue["html_url"]
 
               if action == "opened":
                   title = "📋 새로운 이슈가 등록되었습니다."
+
               elif action == "assigned":
                   title = "📌 새로운 업무가 할당되었습니다."
-                  target = event["assignee"]["login"]
+                  sender_label = "할당자"
+                  targets.append(event["assignee"]["login"])
+
               elif action == "closed":
                   title = "✅ 이슈가 종료되었습니다."
                   color = 3066993
+
               elif action == "reopened":
                   title = "🔄 이슈가 다시 열렸습니다."
 
           # 이슈 및 PR 댓글
           elif event_name == "issue_comment":
               issue = event["issue"]
-              kind = "PR" if "pull_request" in issue else "이슈"
+              author = issue["user"]["login"]
+              is_pr = "pull_request" in issue
+              kind = "PR" if is_pr else "이슈"
+
               title = f"💬 {kind} 댓글이 등록되었습니다."
               description = f"#{issue['number']} {issue['title']}"
               url = event["comment"]["html_url"]
+              comment = event["comment"].get("body") or ""
+
+              sender_label = "댓글 작성자"
+              exclude_self = True
+
+              # 원래 글 작성자 멘션
+              targets.append(author)
+
+              # 이슈 댓글은 업무 담당자도 멘션
+              if not is_pr:
+                  targets.extend(
+                      user["login"]
+                      for user in issue.get("assignees", [])
+                  )
 
           # PR 관련 이벤트
           elif event_name == "pull_request_target":
               pr = event["pull_request"]
+              author = pr["user"]["login"]
+
               description = (
                   f"#{pr['number']} {pr['title']}\n"
                   f"{pr['head']['ref']} → {pr['base']['ref']}"
               )
+
               url = pr["html_url"]
 
               if action == "opened":
@@ -119,9 +161,12 @@ jobs:
 
               elif action == "review_requested":
                   title = "🔍 코드 리뷰가 요청되었습니다."
-                  target = event.get(
-                      "requested_reviewer", {}
-                  ).get("login", "")
+                  sender_label = "요청자"
+
+                  reviewer = event.get("requested_reviewer") or {}
+
+                  if reviewer.get("login"):
+                      targets.append(reviewer["login"])
 
               elif action == "reopened":
                   title = "🔄 PR이 다시 열렸습니다."
@@ -129,7 +174,10 @@ jobs:
               elif action == "closed":
                   if pr["merged"]:
                       title = "✅ PR이 병합되었습니다."
+                      sender_label = "병합자"
                       color = 10181046
+                      targets.append(author)
+
                   else:
                       title = "❌ PR이 종료되었습니다."
                       color = 15158332
@@ -137,28 +185,43 @@ jobs:
           # 코드 리뷰
           elif event_name == "pull_request_review":
               pr = event["pull_request"]
+              author = pr["user"]["login"]
               state = event["review"]["state"]
+
               description = f"#{pr['number']} {pr['title']}"
               url = event["review"]["html_url"]
+              comment = event["review"].get("body") or ""
+
+              targets.append(author)
+              exclude_self = True
 
               if state == "approved":
                   title = "✅ 코드 리뷰가 승인되었습니다."
+                  sender_label = "승인자"
                   color = 3066993
 
               elif state == "changes_requested":
                   title = "⚠️ 코드 수정이 요청되었습니다."
-                  target = pr["user"]["login"]
+                  sender_label = "수정 요청자"
                   color = 15105570
 
               else:
                   title = "💬 코드 리뷰 의견이 등록되었습니다."
+                  sender_label = "리뷰 작성자"
 
           # 코드 리뷰 댓글
           elif event_name == "pull_request_review_comment":
               pr = event["pull_request"]
+              author = pr["user"]["login"]
+
               title = "💬 코드 리뷰 댓글이 등록되었습니다."
               description = f"#{pr['number']} {pr['title']}"
               url = event["comment"]["html_url"]
+              comment = event["comment"].get("body") or ""
+
+              sender_label = "댓글 작성자"
+              targets.append(author)
+              exclude_self = True
 
           # 릴리스 발행
           elif event_name == "release":
@@ -171,23 +234,71 @@ jobs:
           if not title:
               raise SystemExit(0)
 
-          # Discord 사용자 ID 확인
-          discord_id = user_map.get(target.lower(), "")
-          valid_id = bool(re.fullmatch(r"\d{17,20}", discord_id))
+          # 알림 대상자 중복 제거
+          unique_targets = []
+          seen = set()
 
-          fields = [
-              {
-                  "name": "작업자",
-                  "value": sender,
-                  "inline": True
-              }
-          ]
+          for login in targets:
+              if not login:
+                  continue
 
-          if target:
+              key = login.lower()
+
+              # 자신의 글에 댓글을 작성한 경우 멘션 제외
+              if exclude_self and key == sender.lower():
+                  continue
+
+              if key not in seen:
+                  seen.add(key)
+                  unique_targets.append(login)
+
+          # Discord 멘션 대상자 조회
+          mention_ids = []
+
+          for login in unique_targets:
+              discord_id = str(user_map.get(login.lower(), ""))
+
+              if re.fullmatch(r"\d{17,20}", discord_id):
+                  if discord_id not in mention_ids:
+                      mention_ids.append(discord_id)
+
+          # 원래 글 작성자 표시
+          if author:
               fields.append({
-                  "name": "대상자",
-                  "value": target,
+                  "name": "원문 작성자",
+                  "value": display_name(author),
                   "inline": True
+              })
+
+          # 이벤트를 발생시킨 팀원 표시
+          fields.append({
+              "name": sender_label,
+              "value": display_name(sender),
+              "inline": True
+          })
+
+          # 알림 대상자 표시
+          if unique_targets:
+              fields.append({
+                  "name": "알림 대상자",
+                  "value": ", ".join(
+                      display_name(login)
+                      for login in unique_targets
+                  )[:1024],
+                  "inline": False
+              })
+
+          # 댓글 및 리뷰 내용 표시
+          if comment.strip():
+              preview = comment.strip()
+
+              if len(preview) > 1000:
+                  preview = preview[:1000] + "\n..."
+
+              fields.append({
+                  "name": "내용",
+                  "value": preview,
+                  "inline": False
               })
 
           # Discord 알림 메시지 구성
@@ -205,12 +316,18 @@ jobs:
               }],
               "allowed_mentions": {
                   "parse": [],
-                  "users": [discord_id] if valid_id else []
+                  "users": mention_ids
               }
           }
 
-          if valid_id:
-              payload["content"] = f"<@{discord_id}> 확인해 주세요."
+          # 지정된 대상자만 자동 멘션
+          if mention_ids:
+              mentions = " ".join(
+                  f"<@{discord_id}>"
+                  for discord_id in mention_ids
+              )
+
+              payload["content"] = f"{mentions} 확인해 주세요."
 
           # Discord Webhook 요청
           request = urllib.request.Request(
@@ -226,8 +343,14 @@ jobs:
           try:
               with urllib.request.urlopen(request, timeout=15) as response:
                   print(f"Notification sent: {response.status}")
+
           except urllib.error.HTTPError as e:
-              raise SystemExit(f"Discord HTTP error: {e.code}") from None
+              raise SystemExit(
+                  f"Discord HTTP error: {e.code}"
+              ) from None
+
           except Exception:
-              raise SystemExit("Discord notification failed.") from None
+              raise SystemExit(
+                  "Discord notification failed."
+              ) from None
           PY
