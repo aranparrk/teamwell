@@ -158,6 +158,8 @@ jobs:
 
               if action == "opened":
                   title = "🔀 새로운 PR이 등록되었습니다."
+                  targets.append("aranparrk")
+                  exclude_self = True
 
               elif action == "review_requested":
                   title = "🔍 코드 리뷰가 요청되었습니다."
@@ -176,7 +178,6 @@ jobs:
                       title = "✅ PR이 병합되었습니다."
                       sender_label = "병합자"
                       color = 10181046
-                      targets.append(author)
 
                   else:
                       title = "❌ PR이 종료되었습니다."
