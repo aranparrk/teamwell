@@ -2,7 +2,7 @@ name: Projects roadmap dates
 
 on:
   schedule:
-    - cron: '17,47 * * * *'
+    - cron: '3-58/5 * * * *'
   workflow_dispatch:
     inputs:
       dry_run:
