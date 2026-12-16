@@ -1,113 +1,359 @@
+/* ==================================================
+   TeamWell Design System
+   디자인 가이드 v0.2
+   ================================================== */
+
+/* ==================== Font ==================== */
+
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap");
+
+/* ==================== Design Tokens ==================== */
+
 :root {
-  --brand: #4f2bd7;
-  --brand-hover: #3d1fb0;
-  --text: #6b6375;
-  --text-h: #08060d;
-  --bg: #fff;
-  --border: #e5e4e7;
-  --code-bg: #f4f3ec;
-  --accent: #aa3bff;
-  --accent-bg: rgba(170, 59, 255, 0.1);
-  --accent-border: rgba(170, 59, 255, 0.5);
-  --social-bg: rgba(244, 243, 236, 0.5);
-  --shadow:
-    rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
+  /* Brand Color */
+  --color-brand: #4f2bd7;
+  --color-brand-hover: #3d1fb0;
+  --color-violet: #7b5cff;
+  --color-blue: #3988e8;
+  --color-cyan: #00d4ff;
+  --color-navy: #211746;
+  --color-on-brand: #ffffff;
+  --gradient-brand: linear-gradient(
+    120deg,
+    #4f2bd7,
+    var(--color-violet),
+    var(--color-blue),
+    var(--color-cyan)
+  );
 
-  --sans: "Noto Sans KR", system-ui, sans-serif;
-  --heading: var(--sans);
-  --mono: ui-monospace, Consolas, monospace;
+  /* UI Color */
+  --color-text: #211746;
+  --color-text-muted: #675f7a;
+  --color-text-caption: #677386;
+  --color-text-secondary: #4b5669;
+  --color-text-strong: #26334a;
+  --color-text-subtle: #8993a4;
+  --color-line: #e7e3f1;
+  --color-bg: #f8faff;
+  --color-surface: #ffffff;
+  --color-lavender: #f0ebff;
+  --color-soft-blue: #e8f2ff;
+  --color-panel-line: #edf0f4;
+  --color-surface-tint: #f8f9fb;
+  --color-chart-track: #f1f4f7;
+  --gradient-chart: linear-gradient(
+    to top,
+    var(--color-brand),
+    var(--color-violet),
+    var(--color-blue),
+    var(--color-cyan)
+  );
 
-  font: 12px/1.5 var(--sans);
-  letter-spacing: 0.18px;
+  /* Semantic Color */
+  --color-success: #19b879;
+  --color-success-dark: #0b9560;
+  --color-warning: #f3a12d;
+  --color-error: #e6515a;
+  --color-info: #3988e8;
+  --color-info-dark: #23509e;
+
+  /* Status Color - 제안 */
+  --color-success-bg: #e7f7ef;
+  --color-success-text: #166534;
+  --color-warning-bg: #fff3dc;
+  --color-warning-text: #92400e;
+  --color-error-bg: #fdebec;
+  --color-error-text: #b91c1c;
+  --color-info-bg: #e8f2ff;
+  --color-info-text: #23509e;
+  --color-danger: #b91c1c;
+  --color-danger-hover: #991b1b;
+  --color-on-danger: #ffffff;
+  --color-backdrop: rgb(33 23 70 / 45%);
+
+  /* Font Family */
+  --font-family-base: "Noto Sans KR", system-ui, sans-serif;
+  --font-family-number: "Inter", sans-serif;
+
+  /* Font Size */
+  --font-size-caption: 11px;
+  --font-size-body: 12px;
+  --font-size-body-long: var(--font-size-body);
+  --font-size-subtitle: 14px;
+  --font-size-menu: 13px;
+  --font-size-table-head: 10px;
+  --font-size-micro: 9px;
+  --font-size-emphasis: 16px;
+  --font-size-modal-title: 18px;
+  --font-size-page-title: 24px;
+  --font-size-display: 32px;
+
+  /* Number Size */
+  --font-size-num-label: 11px;
+  --font-size-num-md: 16px;
+  --font-size-num-lg: 24px;
+  --font-size-num-summary: 27px;
+  --font-size-num-xl: 32px;
+
+  /* Font Weight */
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+
+  /* Line Height */
+  --line-height-caption: 1.5;
+  --line-height-body: 1.5;
+  --line-height-body-long: 1.7;
+  --line-height-subtitle: 1.4;
+  --line-height-emphasis: 1.4;
+  --line-height-modal-title: 1.3;
+  --line-height-page-title: 1.3;
+  --line-height-display: 1.2;
+
+  /* Number Line Height */
+  --line-height-num-label: 1.4;
+  --line-height-num-md: 1.2;
+  --line-height-num-lg: 1.1;
+  --line-height-num-xl: 1.1;
+
+  /* Letter Spacing */
+  --letter-spacing-base: 0;
+  --letter-spacing-uppercase: 0.1em;
+  --letter-spacing-title: -0.02em;
+
+  /* Spacing */
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 12px;
+  --space-grid: 14px;
+  --space-lg: 16px;
+  --space-card: 18px;
+  --space-panel: 20px;
+  --space-section: 22px;
+  --space-page: 30px;
+  --space-xl: 24px;
+  --space-2xl: 32px;
+
+  /* Border Radius */
+  --radius-xs: 4px;
+  --radius-sm: 8px;
+  --radius-nav-control: 9px;
+  --radius-md: 12px;
+  --radius-card: 14px;
+  --radius-auth-card: 22px;
+  --radius-lg: 16px;
+  --radius-full: 999px;
+
+  /* Shadow - 제안 */
+  --shadow-card: 0 8px 30px rgba(33, 23, 70, 0.06);
+  --shadow-modal: 0 24px 70px rgba(6, 19, 45, 0.33);
+
+  /* Layout */
+  --layout-header-height: 68px;
+  --layout-logo-height: 44px;
+  --layout-logo-height-compact: 38px;
+  --layout-sidebar-width: 238px;
+  --layout-sidebar-collapsed: 76px;
+  --layout-content-max-width: 1680px;
+  --layout-menu-height: 43px;
+  --layout-input-height: 38px;
+  --layout-button-sm-height: 32px;
+  --layout-button-height: 39px;
+  --layout-button-lg-height: 44px;
+  --layout-dialog-max-width: 440px;
+  --layout-dialog-wide: 600px;
+  --layout-stat-height: 115px;
+  --layout-chart-height: 125px;
+  --layout-chart-bar-width: 26px;
+
+  /* Icon - 제안 */
+  --icon-sm: 16px;
+  --icon-menu: 18px;
+  --icon-md: 20px;
+  --icon-lg: 24px;
+  --icon-stroke-width: 1.8;
+
+  /* Browser Rendering */
   color-scheme: light;
-  color: var(--text);
-  background: var(--bg);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-
-  @media (max-width: 1024px) {
-    font-size: 16px;
-  }
 }
 
-/* @media (prefers-color-scheme: dark) {
-  :root {
-    --text: #9ca3af;
-    --text-h: #f3f4f6;
-    --bg: #16171d;
-    --border: #2e303a;
-    --code-bg: #1f2028;
-    --accent: #c084fc;
-    --accent-bg: rgba(192, 132, 252, 0.15);
-    --accent-border: rgba(192, 132, 252, 0.5);
-    --social-bg: rgba(47, 48, 58, 0.5);
-    --shadow:
-      rgba(0, 0, 0, 0.4) 0 10px 15px -3px, rgba(0, 0, 0, 0.25) 0 4px 6px -2px;
-  }
+/* ==================== Dark Theme ==================== */
 
-  #social .button-icon {
-    filter: invert(1) brightness(2);
-  }
-} */
+:root[data-theme="dark"] {
+  color-scheme: dark;
 
-#root {
-  width: 100%;
-  max-width: 100%;
-  margin: 0 auto;
-  text-align: center;
-  border-inline: 1px solid var(--border);
-  min-height: 100svh;
-  display: flex;
-  flex-direction: column;
+  --color-brand: #b4a0ff;
+  --color-brand-hover: #c8baff;
+  --color-on-brand: #18151f;
+  --color-text: #f2f4f7;
+  --color-text-muted: #bac1cb;
+  --color-text-caption: #aab2bd;
+  --color-text-secondary: #cdd3db;
+  --color-text-strong: #f5f7fa;
+  --color-text-subtle: #969faa;
+  --color-line: #3a414a;
+  --color-bg: #131518;
+  --color-surface: #1d2024;
+  --color-lavender: #2d2b36;
+  --color-soft-blue: #1c3150;
+  --color-panel-line: #343a42;
+  --color-surface-tint: #262b31;
+  --color-chart-track: #2d333b;
+  --gradient-chart: linear-gradient(
+    to top,
+    #2858bd,
+    var(--color-blue),
+    var(--color-cyan)
+  );
+
+  --color-success-bg: #15352b;
+  --color-success-text: #8ee5ba;
+  --color-warning-bg: #3c2c15;
+  --color-warning-text: #ffd08a;
+  --color-error-bg: #411f29;
+  --color-error-text: #ffadb5;
+  --color-info-bg: #1c3150;
+  --color-info-text: #acd3ff;
+  --color-danger: #ffadb5;
+  --color-danger-hover: #ffd1d6;
+  --color-on-danger: #411f29;
+  --color-backdrop: rgb(0 0 0 / 68%);
+
+  --shadow-card: 0 8px 30px rgb(0 0 0 / 28%);
+  --shadow-modal: 0 24px 70px rgb(0 0 0 / 65%);
+}
+
+/* ==================== CSS Reset ==================== */
+
+*,
+*::before,
+*::after {
   box-sizing: border-box;
 }
 
+html,
 body {
   margin: 0;
+  padding: 0;
 }
 
 h1,
-h2 {
-  font-family: var(--heading);
-  font-weight: 500;
-  color: var(--text-h);
-}
-
-h1 {
-  font-size: 56px;
-  letter-spacing: -1.68px;
-  margin: 32px 0;
-  @media (max-width: 1024px) {
-    font-size: 36px;
-    margin: 20px 0;
-  }
-}
-h2 {
-  font-size: 24px;
-  line-height: 118%;
-  letter-spacing: -0.24px;
-  margin: 0 0 8px;
-  @media (max-width: 1024px) {
-    font-size: 20px;
-  }
-}
+h2,
+h3,
+h4,
+h5,
+h6,
 p {
   margin: 0;
 }
 
-code,
-.counter {
-  font-family: var(--mono);
-  display: inline-flex;
-  border-radius: 4px;
-  color: var(--text-h);
+/* ==================== Global Style ==================== */
+
+html {
+  font-family: var(--font-family-base);
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-regular);
+  line-height: var(--line-height-body);
+  letter-spacing: var(--letter-spacing-base);
+  color: var(--color-text);
+  background-color: var(--color-bg);
 }
 
-code {
-  font-size: 15px;
-  line-height: 135%;
-  padding: 4px 8px;
-  background: var(--code-bg);
+body {
+  min-height: 100svh;
+}
+
+#root {
+  width: 100%;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ==================== Typography ==================== */
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text);
+}
+
+h1 {
+  font-size: var(--font-size-page-title);
+  line-height: var(--line-height-page-title);
+  letter-spacing: var(--letter-spacing-title);
+}
+
+h2 {
+  font-size: var(--font-size-emphasis);
+  line-height: var(--line-height-emphasis);
+}
+
+h3 {
+  font-size: var(--font-size-subtitle);
+  line-height: var(--line-height-subtitle);
+}
+
+/* ==================== Form Elements ==================== */
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+input,
+textarea,
+select {
+  min-width: 0;
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--color-brand);
+}
+
+textarea {
+  resize: vertical;
+}
+
+/* ==================== Link ==================== */
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* ==================== Media ==================== */
+
+img {
+  max-width: 100%;
+  height: auto;
+}
+
+/* ==================== Accessibility ==================== */
+
+:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
 }

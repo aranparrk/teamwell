@@ -1,48 +1,72 @@
+import { useId, useState } from "react";
 import styled from "styled-components";
-import AppHeader from "../components/AppHeader";
-import Sidebar from "../components/Sidebar";
+import AppHeader from "../components/layout/AppHeader";
+import Sidebar from "../components/layout/Sidebar";
 
 const Layout = styled.div`
-  min-height: 100dvh;
   display: grid;
   grid-template-rows: auto 1fr;
-  background-color: #f8faff;
-  text-align: left;
+  min-height: 100dvh;
+  background: var(--color-bg);
 `;
 
 const Body = styled.div`
   display: grid;
-  grid-template-columns: 220px minmax(0, 1fr);
+  grid-template-columns: ${({ $collapsed }) =>
+      $collapsed
+        ? "var(--layout-sidebar-collapsed)"
+        : "var(--layout-sidebar-width)"} minmax(0, 1fr);
 
   @media (max-width: 720px) {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto 1fr;
+    grid-template-columns: var(--layout-sidebar-collapsed) minmax(0, 1fr);
   }
 `;
 
 const Content = styled.main`
+  width: 100%;
+  max-width: var(--layout-content-max-width);
   min-width: 0;
-  padding: 24px;
+  margin-inline: auto;
+  padding: var(--space-page) var(--space-page) calc(var(--space-xl) * 2);
+
+  @media (max-width: 720px) {
+    padding: var(--space-xl) var(--space-grid);
+  }
 `;
 
 export default function AppLayout({
   userName,
   roleLabel,
+  avatarSrc,
+  onNotifications,
+  hasUnreadNotifications,
   onLogout,
   menuItems,
   activePath,
   children,
 }) {
+  const [collapsed, setCollapsed] = useState(false);
+  const sidebarId = useId();
+
   return (
     <Layout>
       <AppHeader
         userName={userName}
         roleLabel={roleLabel}
+        avatarSrc={avatarSrc}
+        onNotifications={onNotifications}
+        hasUnreadNotifications={hasUnreadNotifications}
         onLogout={onLogout}
       />
 
-      <Body>
-        <Sidebar items={menuItems} activePath={activePath} />
+      <Body $collapsed={collapsed}>
+        <Sidebar
+          id={sidebarId}
+          items={menuItems}
+          activePath={activePath}
+          collapsed={collapsed}
+          onToggle={() => setCollapsed((current) => !current)}
+        />
         <Content>{children}</Content>
       </Body>
     </Layout>
