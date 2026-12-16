@@ -27,6 +27,10 @@ React를 거쳐 백엔드에 연결되는지는 [프록시 상태 확인](http:/
 
 코드 변경을 자동 반영하려면 `docker compose up --watch`를 실행합니다. 종료할 때는 `docker compose down`을 실행합니다.
 
+## 프론트엔드 개발
+
+[실행 방법 및 코딩 컨벤션](frontend/README.md)과 [공통 컴포넌트 사용 예시](https://app.notion.com/436378382eb381fc9ab9cfb88fd840f7)를 참고하세요.
+
 ## Git 협업
 
 - 기능 브랜치는 `feature/*`로 만들고 `develop`에 PR을 올립니다. `main`은 배포용입니다.
