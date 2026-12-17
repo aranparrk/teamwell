@@ -7,23 +7,29 @@ on:
     paths:
       - 'backend/src/main/resources/db/migration/**'
       - '.github/workflows/update-erd.yml'
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
   group: update-erd
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   update-erd:
+    if: github.ref == 'refs/heads/develop'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
 
     services:
       mysql:
         image: mysql:8.4
         env:
+          # Disposable CI credentials, not local or production DB credentials.
           MYSQL_ROOT_PASSWORD: erd_root
           MYSQL_DATABASE: teamwell
           MYSQL_USER: teamwell
@@ -40,6 +46,20 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
+      - name: Check publishing configuration
+        env:
+          DBDIAGRAM_TOKEN: ${{ secrets.DBDIAGRAM_TOKEN }}
+          DIAGRAM_ID: ${{ secrets.DIAGRAM_ID }}
+        run: |
+          if [[ -z "$DBDIAGRAM_TOKEN" ]]; then
+            echo "::error::Missing DBDIAGRAM_TOKEN repository secret."
+            exit 1
+          fi
+          if [[ ! "$DIAGRAM_ID" =~ ^[0-9a-fA-F]{24}$ ]]; then
+            echo "::error::DIAGRAM_ID must be the 24-character ID from your ERD URL."
+            exit 1
+          fi
+
       - name: Set up Java
         uses: actions/setup-java@v6
         with:
@@ -52,6 +72,21 @@ jobs:
         with:
           node-version: '24'
 
+      - name: Install ERD CLI tools
+        run: |
+          mkdir -p "$RUNNER_TEMP/erd-cli" erd-output
+          npm install --prefix "$RUNNER_TEMP/erd-cli" \
+            --no-save --no-package-lock @dbml/cli dbdiagram
+          echo "$RUNNER_TEMP/erd-cli/node_modules/.bin" >> "$GITHUB_PATH"
+
+      - name: Check MySQL connection
+        env:
+          MYSQL_CONTAINER: ${{ job.services.mysql.id }}
+        run: |
+          docker exec -e MYSQL_PWD=teamwell_ci "$MYSQL_CONTAINER" \
+            mysql -u teamwell --batch --skip-column-names teamwell \
+            -e "SELECT 1;" >/dev/null
+
       - name: Apply Flyway migrations
         working-directory: backend
         env:
@@ -61,18 +96,295 @@ jobs:
         run: |
           ./gradlew test \
             --tests com.teamwell.backend.BackendApplicationTests \
-            --no-daemon
+            --no-daemon --rerun-tasks
+
+      - name: Verify migration history and capture schema metadata
+        env:
+          MYSQL_CONTAINER: ${{ job.services.mysql.id }}
+        run: |
+          mysql_ci() {
+            docker exec -e MYSQL_PWD=teamwell_ci "$MYSQL_CONTAINER" \
+              mysql -u teamwell --batch --skip-column-names teamwell "$@"
+          }
+          mysql_ci -e \
+            "SELECT version, description, success FROM flyway_schema_history ORDER BY installed_rank;" \
+            > erd-output/flyway-history.tsv
+          if [[ ! -s erd-output/flyway-history.tsv ]]; then
+            echo "::error::No Flyway migration history was found."
+            exit 1
+          fi
+          failed="$(mysql_ci -e \
+            "SELECT COUNT(*) FROM flyway_schema_history WHERE success = 0;")"
+          if [[ "$failed" != "0" ]]; then
+            echo "::error::Flyway contains failed migration entries."
+            exit 1
+          fi
+          mysql_ci -e \
+            "SELECT TABLE_NAME, COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() ORDER BY TABLE_NAME, ORDINAL_POSITION;" \
+            > erd-output/mysql-columns.tsv
+          mysql_ci -e \
+            "SELECT CONSTRAINT_NAME FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE() ORDER BY CONSTRAINT_NAME;" \
+            > erd-output/mysql-foreign-keys.tsv
 
       - name: Generate DBML
         run: |
-          npx --yes --package=@dbml/cli db2dbml mysql \
+          db2dbml mysql \
             'mysql://teamwell:teamwell_ci@127.0.0.1:3307/teamwell' \
-            -o schema.dbml
+            -o erd-output/schema.raw.dbml
+          if [[ ! -s erd-output/schema.raw.dbml ]]; then
+            echo "::error::DBML generator produced no schema."
+            exit 1
+          fi
+
+      - name: Validate raw DBML
+        id: raw_validation
+        run: |
+          if dbdiagram validate erd-output/schema.raw.dbml \
+            > erd-output/validation-raw.log 2>&1; then
+            cat erd-output/validation-raw.log
+            echo "valid=true" >> "$GITHUB_OUTPUT"
+          else
+            cat erd-output/validation-raw.log
+            echo "::warning::Raw DBML failed validation; trying known MySQL normalization."
+            echo "valid=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Use original DBML if valid
+        if: steps.raw_validation.outputs.valid == 'true'
+        run: cp erd-output/schema.raw.dbml erd-output/schema.dbml
+
+      - name: Normalize incompatible MySQL DBML
+        if: steps.raw_validation.outputs.valid == 'false'
+        run: |
+          python3 <<'PY'
+          from pathlib import Path
+          import re
+
+          root = Path("erd-output")
+          source = (root / "schema.raw.dbml").read_text(encoding="utf-8")
+          result = []
+          inside_checks = False
+          blocks = inline_checks = generated = 0
+
+          # Known MySQL connector output: inner identifier backticks in CHECKs.
+          # Keep the original expressions as comments; never modify Flyway SQL.
+          inline_pattern = re.compile(
+              r'^(?P<prefix>.*?)(?P<sep>,[ \t]*|\[[ \t]*)'
+              r'check:[ \t]*(?P<expr>\x60.*\x60)[ \t]*\][ \t]*$'
+          )
+          generated_pattern = re.compile(
+              r'^(?P<indent>[ \t]+)(?P<column>"[^"\n]+") '
+              r'"(?P<type>[^"\n]+?) (?P<expr>GENERATED ALWAYS AS[^"\n]+)"'
+              r'(?P<suffix>[^\n]*)$'
+          )
+
+          for line in source.splitlines():
+              stripped = line.strip()
+              if not inside_checks and re.fullmatch(r"Checks[ \t]*\{", stripped):
+                  inside_checks = True
+                  blocks += 1
+
+              if inside_checks:
+                  result.append("  // " + stripped)
+                  if stripped == "}":
+                      inside_checks = False
+                  continue
+
+              match = inline_pattern.fullmatch(line)
+              if match:
+                  # Do not silently discard an unknown setting between checks.
+                  if re.search(
+                      r"\x60\s*,\s*(?:pk|primary key|unique|not null|null|"
+                      r"increment|default|note|ref)\b",
+                      match["expr"],
+                      flags=re.IGNORECASE,
+                  ):
+                      raise ValueError("Unsupported inline CHECK/setting layout")
+                  result.append("  // CHECK: " + match["expr"])
+                  if match["sep"].lstrip().startswith("["):
+                      line = match["prefix"].rstrip()
+                  else:
+                      line = match["prefix"].rstrip() + "]"
+                  inline_checks += 1
+
+              match = generated_pattern.fullmatch(line)
+              if match:
+                  base_type = match["type"]
+                  if " " in base_type:
+                      base_type = '"' + base_type + '"'
+                  result.append(
+                      match["indent"] + "// " + match["column"] + " " + match["expr"]
+                  )
+                  line = (
+                      match["indent"] + match["column"] + " "
+                      + base_type + match["suffix"]
+                  )
+                  generated += 1
+
+              result.append(line)
+
+          if inside_checks:
+              raise ValueError("Unclosed CHECK block; refusing to publish")
+
+          normalized = "\n".join(result) + "\n"
+          (root / "schema.dbml").write_text(normalized, encoding="utf-8")
+          print(
+              f"Normalized CHECK blocks: {blocks}, "
+              f"inline CHECKs: {inline_checks}, generated columns: {generated}"
+          )
+          PY
+
+      - name: Verify tables, columns, and references
+        run: |
+          python3 <<'PY'
+          from pathlib import Path
+          import re
+
+          root = Path("erd-output")
+          raw = (root / "schema.raw.dbml").read_text(encoding="utf-8")
+          final = (root / "schema.dbml").read_text(encoding="utf-8")
+
+          # The MySQL db2dbml connector emits quoted table/field names.
+          # Reject unrecognized output rather than publish a partial diagram.
+          def inventory(text):
+              columns = set()
+              tables = set()
+              current_table = None
+              for line in text.splitlines():
+                  if line.startswith("Table "):
+                      match = re.fullmatch(r'Table "([^"]+)"[ \t]+\{', line)
+                      if not match:
+                          raise ValueError(f"Unexpected table declaration: {line}")
+                      current_table = match[1]
+                      if current_table in tables:
+                          raise ValueError(f"Duplicate table: {current_table}")
+                      tables.add(current_table)
+                  elif line == "}":
+                      current_table = None
+                  elif current_table and re.match(r'^  "[^"]+"[ \t]+', line):
+                      field = re.match(r'^  "([^"]+)"[ \t]+', line)[1]
+                      entry = (current_table, field)
+                      if entry in columns:
+                          raise ValueError(f"Duplicate column: {entry}")
+                      columns.add(entry)
+
+              refs = re.findall(r'(?m)^Ref "([^"]+)"[ \t]*:', text)
+              enums = re.findall(r'(?m)^Enum "([^"]+)"[ \t]+\{', text)
+              ref_lines = re.findall(r"(?m)^Ref[ \t]+[^\n]+", text)
+              if len(refs) != len(ref_lines) or len(refs) != len(set(refs)):
+                  raise ValueError("Unexpected or duplicate reference declaration")
+              return tables, columns, set(refs), set(enums), ref_lines
+
+          before = inventory(raw)
+          after = inventory(final)
+          if before != after:
+              raise ValueError("Normalization changed tables, columns, enums or references")
+
+          mysql_columns = {
+              tuple(line.split("\t"))
+              for line in (root / "mysql-columns.tsv").read_text().splitlines()
+              if line.strip()
+          }
+          mysql_refs = set(
+              line for line in (root / "mysql-foreign-keys.tsv").read_text().splitlines()
+              if line.strip()
+          )
+          if not mysql_columns:
+              raise ValueError("No schema metadata returned by MySQL")
+
+          if after[1] != mysql_columns:
+              print("Missing columns:", sorted(mysql_columns - after[1]))
+              print("Unexpected columns:", sorted(after[1] - mysql_columns))
+              raise ValueError("DBML column inventory differs from MySQL")
+          if after[2] != mysql_refs:
+              print("Missing foreign keys:", sorted(mysql_refs - after[2]))
+              print("Unexpected foreign keys:", sorted(after[2] - mysql_refs))
+              raise ValueError("DBML relationship inventory differs from MySQL")
+
+          print(
+              f"Verified: {len(after[0])} tables, {len(after[1])} columns, "
+              f"{len(after[2])} foreign keys"
+          )
+          PY
+
+      - name: Validate final DBML
+        run: |
+          dbdiagram validate erd-output/schema.dbml \
+            2>&1 | tee erd-output/validation-final.log
+
+      - name: Check for newer migrations before publishing
+        id: freshness
+        run: |
+          git fetch --no-tags --depth=1 origin develop
+          if git diff --quiet HEAD FETCH_HEAD -- \
+            backend/src/main/resources/db/migration; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::A newer migration is available on develop. Skipping this outdated snapshot."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Update dbdiagram
+        if: steps.freshness.outputs.publish == 'true'
         env:
           DBDIAGRAM_TOKEN: ${{ secrets.DBDIAGRAM_TOKEN }}
           DIAGRAM_ID: ${{ secrets.DIAGRAM_ID }}
         run: |
-          npx --yes --package=dbdiagram dbdiagram push \
-            schema.dbml --diagram-id "$DIAGRAM_ID"
+          # Only retry failures that look transient. Never retry invalid
+          # credentials, permissions, diagram IDs or schema validation errors.
+          log="$RUNNER_TEMP/dbdiagram-push.log"
+          for attempt in 1 2 3; do
+            if dbdiagram push erd-output/schema.dbml --diagram-id "$DIAGRAM_ID" > "$log" 2>&1; then
+              cat "$log"
+              echo "ERD published successfully."
+              exit 0
+            else
+              status=$?
+              cat "$log"
+            fi
+
+            if grep -Eiq 'unauthori[sz]ed|forbidden|invalid token|not found|failed to parse|validation failed|status( code)?[[:space:]:=]+(400|401|403|404|422)([^0-9]|$)' "$log"; then
+              echo "::error::Permanent dbdiagram error; check configuration and validation."
+              exit "$status"
+            fi
+
+            if [[ "$attempt" -lt 3 ]] && grep -Eiq 'ECONNRESET|ETIMEDOUT|EAI_AGAIN|ENETUNREACH|ECONNREFUSED|fetch failed|socket hang up|HTTP[[:space:]:]+(429|500|502|503|504)([^0-9]|$)|status( code)?[[:space:]:=]+(429|500|502|503|504)([^0-9]|$)' "$log"; then
+              echo "::warning::Temporary publishing error; retrying (attempt $attempt)."
+              sleep "$((attempt * 10))"
+            else
+              echo "::error::ERD publish failed; inspect the job log and ERD artifact."
+              exit "$status"
+            fi
+          done
+
+      - name: Upload ERD diagnostics
+        if: always() && !cancelled()
+        uses: actions/upload-artifact@v7
+        with:
+          name: erd-schema-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            erd-output/schema.raw.dbml
+            erd-output/schema.dbml
+            erd-output/validation-raw.log
+            erd-output/validation-final.log
+            erd-output/flyway-history.tsv
+            erd-output/mysql-columns.tsv
+            erd-output/mysql-foreign-keys.tsv
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Write job summary
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+          PUBLISH: ${{ steps.freshness.outputs.publish }}
+        run: |
+          {
+            echo "## Update ERD"
+            echo "- Job status: $JOB_STATUS"
+            if [[ "$PUBLISH" == "false" ]]; then
+              echo "- Publishing skipped: newer migrations exist on develop."
+            fi
+            echo "- Check the failed step and the ERD schema artifact for diagnostics."
+            echo "- Only disposable CI schema metadata is collected; no application records or publishing credentials are included."
+          } >> "$GITHUB_STEP_SUMMARY"
