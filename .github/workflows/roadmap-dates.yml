@@ -107,8 +107,10 @@ jobs:
                   issue = item.get("content") or {}
                   if (issue.get("repository") or {}).get("nameWithOwner") != "aranparrk/teamwell":
                       continue
-                  if issue["state"] == "OPEN" and ((item.get("status") or {}).get("name") or "").casefold() == "in progress" and not (item.get("start") or {}).get("date"):
-                      changes.append((project["id"], item["id"], project["start"]["id"], today, issue["number"], "Start date"))
+                  # Every team member and every workflow path is valid:
+                  # assign a roadmap start date to any project issue that lacks one.
+                  if not (item.get("start") or {}).get("date"):
+                      changes.append((project["id"], item["id"], project["start"]["id"], today, issue.get("number"), "Start date"))
               page = project["items"]["pageInfo"]
               if not page["hasNextPage"]:
                   break
