@@ -3,3 +3,7 @@
 __pycache__/
 .DS_Store
 node_modules/
+
+# 테스트 결과 파일(CI에서 생성)
+test-results/
+.pytest_cache/
