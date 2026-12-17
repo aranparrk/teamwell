@@ -1,0 +1,4 @@
+# 개발·테스트용 패키지. 서버 실행에 필요한 패키지는 requirements.txt에 둔다.
+-r requirements.txt
+pytest==9.2.0
+httpx2==2.18.1

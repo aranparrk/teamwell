@@ -7,7 +7,7 @@ on:
   push:
     branches: [develop]
 
-# 저장소 코드를 읽기만 함 (시크릿 사용 안 함)
+# 저장소 코드를 읽기만 함 (시크릿은 develop 병합 때 시트 기록 단계에서만 사용)
 permissions:
   contents: read
 
@@ -17,9 +17,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # 프론트엔드: 설치 → 린트(oxlint) → 빌드
+  # 프론트엔드: 설치 → 린트(oxlint) → 단위 테스트(Vitest) → 빌드
   frontend:
-    name: Frontend (lint + build)
+    name: Frontend (lint + test + build)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
@@ -41,17 +41,46 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Unit test (Vitest)
+        run: npm test -- --reporter=default --reporter=junit --outputFile.junit=test-results/junit.xml
+
       - name: Build
         run: npm run build
 
-  # 백엔드: 컴파일 확인만 (테스트는 MySQL이 필요해 1단계에서 제외)
+      # 테스트 결과 파일(JUnit XML): 단위 테스트 명세서 작성용. Actions 실행 화면 아래 Artifacts에서 내려받는다.
+      - name: Upload test results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results-frontend
+          path: frontend/test-results/
+          if-no-files-found: ignore
+
+  # 백엔드: 단위·통합 테스트(JUnit 5). 앱 전체를 띄우는 테스트가 있어 일회용 MySQL을 함께 띄운다.
   backend:
-    name: Backend (compile)
+    name: Backend (test)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: backend
+
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          # CI에서만 쓰고 버리는 값. 로컬·운영 DB 비밀번호가 아니다.
+          MYSQL_ROOT_PASSWORD: ci_root
+          MYSQL_DATABASE: teamwell
+          MYSQL_USER: teamwell
+          MYSQL_PASSWORD: teamwell_ci
+        ports:
+          - 3307:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 --silent"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
 
     steps:
       - uses: actions/checkout@v7
@@ -62,12 +91,25 @@ jobs:
           java-version: "21"
           cache: gradle
 
-      - name: Compile main and test code
-        run: ./gradlew testClasses --no-daemon
+      # application.properties의 127.0.0.1:3307/teamwell로 위 MySQL에 접속한다(Flyway 마이그레이션도 실행됨).
+      - name: Unit test (JUnit 5)
+        env:
+          DB_PASSWORD: teamwell_ci
+        run: ./gradlew test --no-daemon
 
-  # AI 서버: 패키지 설치 → main.py 불러오기 확인
+      - name: Upload test results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results-backend
+          path: |
+            backend/build/test-results/test/
+            backend/build/reports/tests/test/
+          if-no-files-found: ignore
+
+  # AI 서버: 패키지 설치 → 단위 테스트(pytest)
   ai:
-    name: AI service (install + import)
+    name: AI service (test)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
@@ -81,10 +123,55 @@ jobs:
         with:
           python-version: "3.13"
           cache: pip
-          cache-dependency-path: teamwell-ai/requirements.txt
+          cache-dependency-path: |
+            teamwell-ai/requirements.txt
+            teamwell-ai/requirements-dev.txt
 
       - name: Install dependencies
-        run: python -m pip install -r requirements.txt
+        run: python -m pip install -r requirements-dev.txt
 
-      - name: Import check
-        run: python -c "import main; print('main.py import OK')"
+      - name: Unit test (pytest)
+        run: python -m pytest --junitxml=test-results/junit.xml
+
+      - name: Upload test results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results-ai
+          path: teamwell-ai/test-results/
+          if-no-files-found: ignore
+
+  # develop에 병합될 때만: 세 테스트 결과를 모아 구글 시트 "단위 테스트 명세서"에 적는다.
+  # 시트 ID(변수 TEST_SHEET_ID)나 서비스 계정 키(시크릿 GOOGLE_SA_KEY)가 없으면 건너뛰고 성공 처리한다.
+  report-sheet:
+    name: Report to test sheet
+    needs: [frontend, backend, ai]
+    if: ${{ github.event_name == 'push' && !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: .github/scripts/requirements.txt
+
+      - name: Download test results
+        uses: actions/download-artifact@v8
+        with:
+          pattern: test-results-*
+          path: test-results
+
+      - name: Install dependencies
+        run: python -m pip install -r .github/scripts/requirements.txt
+
+      - name: Write results to Google Sheet
+        env:
+          TEST_SHEET_ID: ${{ vars.TEST_SHEET_ID }}
+          TEST_SHEET_TAB: ${{ vars.TEST_SHEET_TAB }}
+          GOOGLE_SA_KEY: ${{ secrets.GOOGLE_SA_KEY }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: python .github/scripts/report_tests_to_sheet.py test-results
