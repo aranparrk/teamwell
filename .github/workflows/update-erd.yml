@@ -1,0 +1,78 @@
+name: Update ERD
+
+on:
+  push:
+    branches:
+      - develop
+    paths:
+      - 'backend/src/main/resources/db/migration/**'
+      - '.github/workflows/update-erd.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: update-erd
+  cancel-in-progress: true
+
+jobs:
+  update-erd:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: erd_root
+          MYSQL_DATABASE: teamwell
+          MYSQL_USER: teamwell
+          MYSQL_PASSWORD: teamwell_ci
+        ports:
+          - 3307:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 --silent"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      - name: Apply Flyway migrations
+        working-directory: backend
+        env:
+          SPRING_DATASOURCE_URL: "jdbc:mysql://127.0.0.1:3307/teamwell?allowPublicKeyRetrieval=true&useSSL=false"
+          SPRING_DATASOURCE_USERNAME: teamwell
+          SPRING_DATASOURCE_PASSWORD: teamwell_ci
+        run: |
+          ./gradlew test \
+            --tests com.teamwell.backend.BackendApplicationTests \
+            --no-daemon
+
+      - name: Generate DBML
+        run: |
+          npx --yes --package=@dbml/cli db2dbml mysql \
+            'mysql://teamwell:teamwell_ci@127.0.0.1:3307/teamwell' \
+            -o schema.dbml
+
+      - name: Update dbdiagram
+        env:
+          DBDIAGRAM_TOKEN: ${{ secrets.DBDIAGRAM_TOKEN }}
+          DIAGRAM_ID: ${{ secrets.DIAGRAM_ID }}
+        run: |
+          npx --yes --package=dbdiagram dbdiagram push \
+            schema.dbml --diagram-id "$DIAGRAM_ID"
