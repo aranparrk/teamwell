@@ -32,6 +32,9 @@ describe("Button", () => {
   it("type을 주지 않으면 form을 제출하지 않는 button 형식이다", () => {
     render(<Button>취소</Button>);
 
-    expect(screen.getByRole("button", { name: "취소" })).toHaveAttribute("type", "button");
+    expect(screen.getByRole("button", { name: "취소" })).toHaveAttribute(
+      "type",
+      "button",
+    );
   });
 });
