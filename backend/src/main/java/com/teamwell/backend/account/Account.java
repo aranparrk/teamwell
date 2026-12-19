@@ -1,0 +1,66 @@
+package com.teamwell.backend.account;
+
+import java.time.LocalDateTime;
+
+import com.teamwell.backend.employee.Employee;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.OneToOne;
+import jakarta.persistence.Table;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
+/**
+ * 로그인 계정(accounts). 사용자당 개인 계정 하나, 역할 하나.
+ * <p>
+ * employee가 null인 경우: 운영자, 또는 퇴사로 소속이 해제된 임직원 계정.
+ * 운영자 외 계정은 유효한 소속(employee가 있고 퇴사 전)이 있어야 로그인할 수 있다.
+ */
+@Entity
+@Table(name = "accounts")
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class Account {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    // employee_id에 UNIQUE가 있어 명부 한 행에 계정은 최대 하나다.
+    @OneToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "employee_id", unique = true)
+    private Employee employee;
+
+    // 앞뒤 공백 제거 + 소문자로 저장해야 한다(DB CHECK 제약).
+    @Column(nullable = false, length = 254)
+    private String email;
+
+    @Column(name = "email_verified_at")
+    private LocalDateTime emailVerifiedAt;
+
+    // Google 전용 계정은 null이다.
+    @Column(name = "password_hash")
+    private String passwordHash;
+
+    @Column(name = "google_subject")
+    private String googleSubject;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private AccountRole role;
+
+    @Column(name = "created_at", nullable = false, insertable = false, updatable = false)
+    private LocalDateTime createdAt;
+
+    @Column(name = "disabled_at")
+    private LocalDateTime disabledAt;
+}
