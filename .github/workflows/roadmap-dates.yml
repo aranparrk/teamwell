@@ -1,5 +1,5 @@
 name: Projects roadmap dates
-
+ 
 on:
   schedule:
     - cron: '3-58/5 * * * *'
@@ -9,13 +9,13 @@ on:
         description: 'Preview changes without writing dates'
         type: boolean
         default: true
-
+ 
 permissions: {}
-
+ 
 concurrency:
   group: teamwell-roadmap-dates
   cancel-in-progress: false
-
+ 
 jobs:
   sync:
     if: github.ref == 'refs/heads/develop' && (github.event_name == 'workflow_dispatch' || vars.ROADMAP_SYNC_ENABLED == 'true')
@@ -37,13 +37,13 @@ jobs:
           import subprocess
           from datetime import datetime
           from zoneinfo import ZoneInfo
-
+ 
           if not os.environ.get("GH_TOKEN"):
               raise SystemExit("Configure ROADMAP_PROJECT_TOKEN before running.")
           dry_run = os.environ.get("DRY_RUN", "").lower() == "true"
           kst = ZoneInfo("Asia/Seoul")
           today = datetime.now(kst).date().isoformat()
-
+ 
           def graphql(query, **variables):
               payload = json.dumps({"query": query, "variables": variables})
               raw = subprocess.check_output(
@@ -53,7 +53,7 @@ jobs:
               if result.get("errors"):
                   raise RuntimeError("GraphQL request failed; check token permissions and schema.")
               return result["data"]
-
+ 
           project_query = """
           query($owner: String!, $number: Int!, $after: String) {
             user(login: $owner) {
@@ -75,6 +75,7 @@ jobs:
                     content {
                       ... on Issue {
                         number
+                        createdAt
                         state
                         repository { nameWithOwner }
                       }
@@ -107,18 +108,24 @@ jobs:
                   issue = item.get("content") or {}
                   if (issue.get("repository") or {}).get("nameWithOwner") != "aranparrk/teamwell":
                       continue
-                  # Every team member and every workflow path is valid:
-                  # assign a roadmap start date to any project issue that lacks one.
+                  # 시작일이 비어 있는 카드에만 이슈 생성일(한국 날짜)을 넣는다.
+                  # 예약 실행이 늦거나 실패해도 날짜가 밀리지 않게, 실행한 날이 아니라 생성일을 쓴다.
                   if not (item.get("start") or {}).get("date"):
-                      changes.append((project["id"], item["id"], project["start"]["id"], today, issue.get("number"), "Start date"))
+                      created = issue.get("createdAt")
+                      start_date = (
+                          datetime.fromisoformat(created.replace("Z", "+00:00")).astimezone(kst).date().isoformat()
+                          if created else today
+                      )
+                      changes.append((project["id"], item["id"], project["start"]["id"], start_date, issue.get("number"), "Start date"))
               page = project["items"]["pageInfo"]
               if not page["hasNextPage"]:
                   break
               cursor = page["endCursor"]
-
+ 
           for project_id, item_id, field_id, date, number, label in changes:
               print(f"#{number}: {label} = {date}" + (" (dry run)" if dry_run else ""))
               if not dry_run:
                   graphql(mutation, project=project_id, item=item_id, field=field_id, date=date)
           print(f"{len(changes)} candidate updates; dry_run={dry_run}")
           PY
+ 
