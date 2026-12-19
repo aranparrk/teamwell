@@ -8,6 +8,7 @@ import jakarta.validation.constraints.Size;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
@@ -23,6 +24,7 @@ import org.springframework.web.bind.annotation.RestController;
  * 테스트 전용 컨트롤러로 각 실패 상황을 일부러 만든다.
  */
 @WebMvcTest(controllers = GlobalExceptionHandlerTest.TestController.class)
+@AutoConfigureMockMvc(addFilters = false)
 @Import(GlobalExceptionHandlerTest.TestController.class)
 class GlobalExceptionHandlerTest {
 
@@ -30,7 +32,7 @@ class GlobalExceptionHandlerTest {
     private MockMvcTester mvc;
 
     @Test
-    @DisplayName("UT-006 필수 입력이 비면 400 VALIDATION_FAILED와 칸별 오류를 준다")
+    @DisplayName("UT-BE-COMMON-001 필수 입력이 비면 400 VALIDATION_FAILED와 칸별 오류를 준다")
     void validationFailedReturnsFieldErrors() {
         assertThat(mvc.post().uri("/test/samples")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -55,7 +57,7 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
-    @DisplayName("UT-007 업무 규칙 위반은 서비스가 정한 코드와 문구를 준다")
+    @DisplayName("UT-BE-COMMON-002 업무 규칙 위반은 서비스가 정한 코드와 문구를 준다")
     void businessExceptionReturnsItsCode() {
         assertThat(mvc.get().uri("/test/business-error"))
                 .hasStatus(HttpStatus.CONFLICT)
