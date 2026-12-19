@@ -27,6 +27,7 @@ jobs:
       DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
       PROJECT_OWNER: aranparrk
       PROJECT_NUMBER: '2'
+      END_FIELD: 'Target date'
     steps:
       - name: Sync dates
         shell: bash
@@ -42,7 +43,6 @@ jobs:
               raise SystemExit("Configure ROADMAP_PROJECT_TOKEN before running.")
           dry_run = os.environ.get("DRY_RUN", "").lower() == "true"
           kst = ZoneInfo("Asia/Seoul")
-          today = datetime.now(kst).date().isoformat()
  
           def graphql(query, **variables):
               payload = json.dumps({"query": query, "variables": variables})
@@ -55,11 +55,14 @@ jobs:
               return result["data"]
  
           project_query = """
-          query($owner: String!, $number: Int!, $after: String) {
+          query($owner: String!, $number: Int!, $after: String, $endName: String!) {
             user(login: $owner) {
               projectV2(number: $number) {
                 id
                 start: field(name: "Start date") {
+                  ... on ProjectV2Field { id dataType }
+                }
+                end: field(name: $endName) {
                   ... on ProjectV2Field { id dataType }
                 }
                 items(first: 50, after: $after) {
@@ -72,10 +75,14 @@ jobs:
                     start: fieldValueByName(name: "Start date") {
                       ... on ProjectV2ItemFieldDateValue { date }
                     }
+                    end: fieldValueByName(name: $endName) {
+                      ... on ProjectV2ItemFieldDateValue { date }
+                    }
                     content {
                       ... on Issue {
                         number
                         createdAt
+                        closedAt
                         state
                         repository { nameWithOwner }
                       }
@@ -98,25 +105,34 @@ jobs:
           changes = []
           while True:
               data = graphql(project_query, owner=os.environ["PROJECT_OWNER"],
-                             number=int(os.environ["PROJECT_NUMBER"]), after=cursor)
+                             number=int(os.environ["PROJECT_NUMBER"]), after=cursor,
+                             endName=os.environ["END_FIELD"])
               project = (data.get("user") or {}).get("projectV2")
               if not project:
                   raise SystemExit("Project not found or inaccessible.")
               if (project.get("start") or {}).get("dataType") != "DATE":
                   raise SystemExit("Project DATE field Start date is missing.")
+              if (project.get("end") or {}).get("dataType") != "DATE":
+                  raise SystemExit(f"Project DATE field {os.environ['END_FIELD']} is missing.")
               for item in project["items"]["nodes"]:
                   issue = item.get("content") or {}
                   if (issue.get("repository") or {}).get("nameWithOwner") != "aranparrk/teamwell":
                       continue
-                  # 시작일이 비어 있는 카드에만 이슈 생성일(한국 날짜)을 넣는다.
-                  # 예약 실행이 늦거나 실패해도 날짜가 밀리지 않게, 실행한 날이 아니라 생성일을 쓴다.
-                  if not (item.get("start") or {}).get("date"):
-                      created = issue.get("createdAt")
-                      start_date = (
-                          datetime.fromisoformat(created.replace("Z", "+00:00")).astimezone(kst).date().isoformat()
-                          if created else today
-                      )
+                  # 로드맵 시작일은 항상 이슈 생성일(한국 날짜)로 맞춘다.
+                  # 예약 실행이 늦거나 실패해도 날짜가 밀리지 않게 실행한 날이 아니라 생성일을 쓰고,
+                  # 이미 다른 날짜가 들어간 카드도 생성일로 고친다.
+                  created = issue.get("createdAt")
+                  if not created:
+                      continue
+                  start_date = datetime.fromisoformat(created.replace("Z", "+00:00")).astimezone(kst).date().isoformat()
+                  if (item.get("start") or {}).get("date") != start_date:
                       changes.append((project["id"], item["id"], project["start"]["id"], start_date, issue.get("number"), "Start date"))
+                  # 끝날짜는 이슈가 닫힌 날(한국 날짜)로 맞춘다. 아직 열린 이슈는 끝날짜를 건드리지 않는다.
+                  closed = issue.get("closedAt")
+                  if closed:
+                      end_date = datetime.fromisoformat(closed.replace("Z", "+00:00")).astimezone(kst).date().isoformat()
+                      if (item.get("end") or {}).get("date") != end_date:
+                          changes.append((project["id"], item["id"], project["end"]["id"], end_date, issue.get("number"), os.environ["END_FIELD"]))
               page = project["items"]["pageInfo"]
               if not page["hasNextPage"]:
                   break
