@@ -68,10 +68,10 @@ description: Use when writing, editing, or reviewing code, commits, branches or 
 | 백엔드 | JUnit 5 + Spring Boot Test | `backend/`에서 `./gradlew test` | `src/test/java/` 아래 같은 패키지, `EmployeeServiceTest.java` |
 | AI | pytest | `teamwell-ai/`에서 `python -m pytest` | `teamwell-ai/tests/test_*.py` |
 
-- 테스트 이름 앞에 테스트 명세서(구글 시트 "단위 테스트" 탭)의 테스트 ID를 붙인다. ID는 `UT-`로 시작한다(예: `UT-006`).
-  - JUnit: `@DisplayName("UT-006 필수 입력이 비면 400 VALIDATION_FAILED와 칸별 오류를 준다")`
-  - Vitest: `it("UT-012 loading이면 버튼을 막는다", ...)`
-  - pytest: 함수 이름에 `-`를 쓸 수 없으므로 `record_property("test_id", "UT-020")`을 부른다(경고가 한 줄 뜨지만 기록은 된다).
+- 테스트 이름 앞에 테스트 명세서(구글 시트 "단위 테스트" 탭)의 테스트 ID를 붙인다. ID 형식은 `UT-{영역}-{도메인}-{번호}`다. 영역은 `BE`·`FE`·`AI`, 도메인은 `AUTH`·`OPS`·`CORP`·`EMP`·`HEALTH`, 여러 기능이 함께 쓰는 공통 코드는 `COMMON`, 번호는 영역·도메인마다 001부터 센다(예: `UT-BE-AUTH-001`). 도메인은 테스트가 검사하는 기능 기준으로 고른다(12/19 결정).
+  - JUnit: `@DisplayName("UT-BE-COMMON-001 필수 입력이 비면 400 VALIDATION_FAILED와 칸별 오류를 준다")`
+  - Vitest: `it("UT-FE-COMMON-001 loading이면 버튼을 막는다", ...)`
+  - pytest: 함수 이름에 `-`를 쓸 수 없으므로 `record_property("test_id", "UT-AI-HEALTH-001")`을 부른다(경고가 한 줄 뜨지만 기록은 된다).
 - 이유: develop에 병합되면 CI가 테스트 결과를 모아 시트에서 같은 ID 행을 찾아 실제 결과, 테스트 결과, 실행일, 실행 근거 칸을 채운다. 시트에 없는 ID나 ID 없는 테스트는 행을 새로 만들지 않고 실행 요약에만 나온다.
 - 테스트 ID를 새로 지어내지 않는다. 시트에 행이 없으면 사용자에게 묻는다.
 - 테스트 데이터는 명백한 가짜 값만 쓴다 (COM-08).
