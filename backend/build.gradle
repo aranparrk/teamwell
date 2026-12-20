@@ -39,6 +39,8 @@ dependencies {
     implementation 'io.jsonwebtoken:jjwt-api:0.13.0'
     runtimeOnly 'io.jsonwebtoken:jjwt-impl:0.13.0'
     runtimeOnly 'io.jsonwebtoken:jjwt-jackson:0.13.0'
+    // Argon2id 비밀번호 해시(Spring Security Argon2PasswordEncoder가 내부에서 사용)
+    implementation 'org.bouncycastle:bcprov-jdk18on:1.87'
     testImplementation 'org.springframework.boot:spring-boot-starter-security-test'
 }
 

@@ -1,13 +1,19 @@
 package com.teamwell.backend.global.config;
 
+import java.util.Map;
+
 import com.teamwell.backend.account.AccountRole;
 import com.teamwell.backend.auth.JwtAuthenticationFilter;
 import com.teamwell.backend.auth.JwtTokenProvider;
 import com.teamwell.backend.auth.SecurityErrorHandler;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.crypto.argon2.Argon2PasswordEncoder;
+import org.springframework.security.crypto.password.DelegatingPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
@@ -17,16 +23,33 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 @Configuration
 public class SecurityConfig {
 
+    /** 저장하는 해시 앞에 붙는 이름. "{argon2}$argon2id$..." 모양으로 저장된다. */
+    private static final String PASSWORD_ENCODER_ID = "argon2";
+
+    // Argon2id 설정값. OWASP Password Storage Cheat Sheet의 최소 권장값(메모리 19 MiB, 반복 2회, 병렬 1)이다.
+    private static final int ARGON2_SALT_LENGTH = 16;
+    private static final int ARGON2_HASH_LENGTH = 32;
+    private static final int ARGON2_PARALLELISM = 1;
+    private static final int ARGON2_MEMORY_KIB = 19456;
+    private static final int ARGON2_ITERATIONS = 2;
+
+    /** 개발용 토큰 주소. local 프로필에서만 로그인 없이 연다. */
+    private static final String DEV_PATH = "/api/v1/dev/**";
+
     private final JwtTokenProvider jwtTokenProvider;
     private final SecurityErrorHandler securityErrorHandler;
+    private final Environment environment;
 
-    public SecurityConfig(JwtTokenProvider jwtTokenProvider, SecurityErrorHandler securityErrorHandler) {
+    public SecurityConfig(JwtTokenProvider jwtTokenProvider, SecurityErrorHandler securityErrorHandler,
+            Environment environment) {
         this.jwtTokenProvider = jwtTokenProvider;
         this.securityErrorHandler = securityErrorHandler;
+        this.environment = environment;
     }
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+        boolean local = environment.matchesProfiles("local");
         http
                 .csrf(csrf -> csrf.disable())          // JWT를 헤더로 보내므로 쿠키 기반 CSRF 방어가 필요 없다.
                 .sessionManagement(session -> session
@@ -36,12 +59,30 @@ public class SecurityConfig {
                 .exceptionHandling(exception -> exception
                         .authenticationEntryPoint(securityErrorHandler)   // 로그인 안 함 → 401
                         .accessDeniedHandler(securityErrorHandler))       // 역할 안 맞음 → 403
-                .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()  // 로그인 없이 열 주소
-                        .requestMatchers("/api/v1/ops/**").hasRole(AccountRole.OPERATOR.name())  // 운영자 전용
-                        .anyRequest().authenticated())    // 나머지는 전부 로그인 필요
+                .authorizeHttpRequests(auth -> {
+                    auth.requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll();  // 로그인 없이 열 주소
+                    if (local) {
+                        // local이 아니면 이 줄이 없으므로 개발용 주소도 "로그인 필요"로 남는다.
+                        auth.requestMatchers(DEV_PATH).permitAll();
+                    }
+                    auth.requestMatchers("/api/v1/ops/**").hasRole(AccountRole.OPERATOR.name());  // 운영자 전용
+                    auth.anyRequest().authenticated();    // 나머지는 전부 로그인 필요
+                })
                 .addFilterBefore(new JwtAuthenticationFilter(jwtTokenProvider),
                         UsernamePasswordAuthenticationFilter.class);
         return http.build();
+    }
+
+    /**
+     * 비밀번호 해시 도구. 새 비밀번호는 Argon2id로 저장한다.
+     * <p>
+     * DelegatingPasswordEncoder로 감싸서 해시 앞에 "{argon2}"를 붙인다.
+     * 나중에 설정값이나 방식을 바꿔도 이미 저장된 해시를 앞 이름으로 구분해 계속 검사할 수 있다.
+     */
+    @Bean
+    public PasswordEncoder passwordEncoder() {
+        Argon2PasswordEncoder argon2 = new Argon2PasswordEncoder(
+                ARGON2_SALT_LENGTH, ARGON2_HASH_LENGTH, ARGON2_PARALLELISM, ARGON2_MEMORY_KIB, ARGON2_ITERATIONS);
+        return new DelegatingPasswordEncoder(PASSWORD_ENCODER_ID, Map.of(PASSWORD_ENCODER_ID, argon2));
     }
 }
