@@ -1,0 +1,70 @@
+import { ArrowLeftRight } from "lucide-react";
+import { Outlet, useLocation, useNavigate } from "react-router";
+import { useAuth } from "../auth/AuthContext";
+import {
+  MY_HEALTH_SWITCH_ROLES,
+  ROLE_LABELS,
+  getHomePath,
+} from "../auth/roles";
+import AppLayout from "../layouts/AppLayout";
+import { MENUS, flattenMenus } from "./menus";
+
+// 지금 주소와 가장 길게 겹치는 메뉴를 "현재 메뉴"로 본다. /corp/employees/3이면 /corp/employees가 켜진다.
+function findActivePath(pathname, items) {
+  return items
+    .map(({ path }) => path)
+    .filter((path) => pathname === path || pathname.startsWith(`${path}/`))
+    .sort((a, b) => b.length - a.length)[0];
+}
+
+/**
+ * 로그인 이후 화면의 틀(FE-12). 헤더·사이드바는 여기서 한 번만 그리고 각 화면은 <Outlet />에 그린다.
+ * 인사·보건 담당자에게는 "내 건강" ↔ 관리 화면 전환 메뉴를 붙인다(재로그인 없음, 같은 토큰).
+ *
+ * @param {{ area: "ops" | "corp" | "health" | "me" }} props
+ */
+export default function AppShell({ area }) {
+  const { account, signOut } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  const canSwitch = MY_HEALTH_SWITCH_ROLES.includes(account.role);
+  const switchItem =
+    area === "me"
+      ? { label: "관리 화면으로 전환", path: getHomePath(account.role) }
+      : { label: "내 건강으로 전환", path: "/me" };
+  const items = canSwitch
+    ? [...MENUS[area], { ...switchItem, icon: ArrowLeftRight }]
+    : MENUS[area];
+
+  // Sidebar는 공통 컴포넌트라 <a href>를 그린다. 새로고침 없이 이동하도록 기본 동작을 막고 navigate로 옮긴다(FE-11).
+  const toLink = ({ label, path }) => ({
+    label,
+    href: path,
+    onClick: (event) => {
+      event.preventDefault();
+      navigate(path);
+    },
+  });
+  const menuItems = items.map(({ icon, children, ...item }) =>
+    children
+      ? { label: item.label, icon, children: children.map(toLink) }
+      : { ...toLink(item), icon },
+  );
+
+  return (
+    <AppLayout
+      // TODO(#55): 내 정보 API(API-AUTH-007)가 생기면 실제 이름을 보여 준다.
+      userName={`계정 ${account.accountId}`}
+      roleLabel={ROLE_LABELS[account.role]}
+      onLogout={() => {
+        signOut();
+        navigate("/login", { replace: true });
+      }}
+      menuItems={menuItems}
+      activePath={findActivePath(location.pathname, flattenMenus(MENUS[area]))}
+    >
+      <Outlet />
+    </AppLayout>
+  );
+}

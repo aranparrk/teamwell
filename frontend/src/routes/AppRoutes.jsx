@@ -1,0 +1,79 @@
+import { Navigate, Route, Routes } from "react-router";
+import App from "../App";
+import { useAuth } from "../auth/AuthContext";
+import { MY_HEALTH_ROLES, ROLES, getHomePath } from "../auth/roles";
+import Spinner from "../components/feedback/Spinner";
+import DevLoginPage from "../pages/auth/DevLoginPage";
+import NotFoundPage from "../pages/NotFoundPage";
+import PlaceholderPage from "../pages/PlaceholderPage";
+import AppShell from "./AppShell";
+import { MENUS, flattenMenus } from "./menus";
+import RequireAuth from "./RequireAuth";
+
+// 영역별 메뉴마다 빈 화면 자리를 만든다. 담당자는 element를 실제 화면으로 바꾸고, 하위 화면(상세 등)을 추가한다.
+function placeholderRoutes(area) {
+  return flattenMenus(MENUS[area]).map(({ label, title = label, path }) => {
+    const child = path.split("/").slice(2).join("/");
+    return child ? (
+      <Route
+        key={path}
+        path={child}
+        element={<PlaceholderPage title={title} />}
+      />
+    ) : (
+      <Route key={path} index element={<PlaceholderPage title={title} />} />
+    );
+  });
+}
+
+// "/"로 오면 로그인 상태에 맞는 첫 화면으로 보낸다.
+function HomeRedirect() {
+  const { status, account } = useAuth();
+  if (status === "loading") {
+    return <Spinner label="로그인 정보를 확인하고 있어요." />;
+  }
+  if (status === "anonymous") {
+    return <Navigate to="/login" replace />;
+  }
+  return <Navigate to={getHomePath(account.role)} replace />;
+}
+
+/**
+ * 전체 라우트 목록. 라우트는 이 파일 한 곳에서만 관리한다(FE-12). 이 파일은 공통 파일이다(COM-05).
+ */
+export default function AppRoutes() {
+  return (
+    <Routes>
+      <Route path="/" element={<HomeRedirect />} />
+      <Route path="/login" element={<DevLoginPage />} />
+      {/* 공통 컴포넌트 미리보기(원래 첫 화면이던 App.jsx) */}
+      <Route path="/preview" element={<App />} />
+
+      <Route element={<RequireAuth allowedRoles={[ROLES.OPERATOR]} />}>
+        <Route path="/ops" element={<AppShell area="ops" />}>
+          {placeholderRoutes("ops")}
+        </Route>
+      </Route>
+
+      <Route element={<RequireAuth allowedRoles={[ROLES.COMPANY_ADMIN]} />}>
+        <Route path="/corp" element={<AppShell area="corp" />}>
+          {placeholderRoutes("corp")}
+        </Route>
+      </Route>
+
+      <Route element={<RequireAuth allowedRoles={[ROLES.HEALTH_MANAGER]} />}>
+        <Route path="/health" element={<AppShell area="health" />}>
+          {placeholderRoutes("health")}
+        </Route>
+      </Route>
+
+      <Route element={<RequireAuth allowedRoles={MY_HEALTH_ROLES} />}>
+        <Route path="/me" element={<AppShell area="me" />}>
+          {placeholderRoutes("me")}
+        </Route>
+      </Route>
+
+      <Route path="*" element={<NotFoundPage />} />
+    </Routes>
+  );
+}
