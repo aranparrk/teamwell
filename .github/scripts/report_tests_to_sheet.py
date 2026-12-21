@@ -5,6 +5,10 @@
   예: @DisplayName("UT-BE-HEALTH-001 기한 마지막 날이 주말이면 다음 월요일")
 - 시트에서 같은 테스트 ID 행을 찾아 "실제 결과", "테스트 결과", "실행일", "실행 근거" 칸만 채운다.
   칸은 머리글 이름으로 찾으므로 칸 순서가 바뀌어도 된다. 시트에 없는 칸은 건너뛴다.
+- "실제 결과"와 "테스트 결과"는 실행할 때마다 적는다.
+  "실행일"과 "실행 근거"는 실행일이 비어 있거나 테스트 결과가 바뀌었을 때(Pass→Fail 등)만 적는다.
+  develop에 병합될 때마다 전체 테스트가 다시 돌기 때문에, 매번 적으면 모든 행의 날짜가 그날로 덮여
+  언제 처음 그 결과가 나왔는지 알 수 없어진다. 그래서 실행일은 "지금 결과가 처음 나온 날"을 뜻한다.
 - 시트에 없는 ID나 ID가 없는 테스트는 행을 새로 만들지 않고 목록으로만 알려 준다.
 
 환경 변수
@@ -113,6 +117,13 @@ def quote_tab(tab: str) -> str:
     return "'" + tab.replace("'", "''") + "'"
 
 
+def cell(row: list[str], col: int | None) -> str:
+    """행의 칸 값. 시트 API는 끝쪽 빈 칸을 잘라서 주므로 칸이 없으면 빈 문자열로 본다."""
+    if col is None or col >= len(row):
+        return ""
+    return row[col].strip()
+
+
 def build_updates(rows: list[list[str]], merged: dict[str, TestResult], tab: str,
                   run_date: str, run_url: str) -> tuple[list[dict], list[str]]:
     header_index = next((i for i, row in enumerate(rows) if HEADER_TEST_ID in row), None)
@@ -136,8 +147,14 @@ def build_updates(rows: list[list[str]], merged: dict[str, TestResult], tab: str
             not_in_sheet.append(f"{test_id} ({item.source})")
             continue
         values = {COL_ACTUAL: item.actual, COL_RESULT: item.result, COL_DATE: run_date, COL_EVIDENCE: run_url}
+        row = rows[row_number]
+        result_changed = cell(row, columns.get(COL_RESULT)) != item.result
+        date_missing = not cell(row, columns.get(COL_DATE))
         for name, col in columns.items():
             if name == COL_EVIDENCE and not run_url:
+                continue
+            # 실행일·실행 근거는 결과가 처음 나왔거나 바뀐 날만 적는다(맨 위 설명 참고).
+            if name in (COL_DATE, COL_EVIDENCE) and not (result_changed or date_missing):
                 continue
             updates.append({
                 "range": f"{quote_tab(tab)}!{column_letter(col)}{row_number + 1}",
