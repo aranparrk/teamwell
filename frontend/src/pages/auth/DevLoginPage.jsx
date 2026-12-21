@@ -38,8 +38,7 @@ const Form = styled.form`
 
 /**
  * 개발용 로그인 화면. 시드 계정을 고르면 개발용 토큰(POST /api/v1/dev/tokens)으로 로그인한다.
- * 백엔드가 local 프로필일 때만 동작한다.
- * TODO(#55): 진짜 로그인 화면(AUTH-01, API-AUTH-001)이 생기면 이 화면을 바꾼다.
+ * 백엔드가 local 프로필일 때만 동작한다. 진짜 로그인은 LoginPage(/login)이고, 이 화면은 /dev-login에 남겨 둔다.
  */
 export default function DevLoginPage() {
   const { status, account, signIn } = useAuth();
