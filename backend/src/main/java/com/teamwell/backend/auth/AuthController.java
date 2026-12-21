@@ -7,7 +7,6 @@ import com.teamwell.backend.global.error.BusinessException;
 import com.teamwell.backend.global.error.ErrorCode;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
-import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Value;
@@ -18,6 +17,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.CookieValue;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -27,7 +27,7 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * 로그인·토큰 API(AUTH 명세). Refresh Token은 본문이 아니라 HttpOnly 쿠키 TW_REFRESH로만 주고받는다.
  */
-@Tag(name = "AUTH 로그인 API", description = "일반 로그인, 토큰 갱신, 로그아웃")
+@Tag(name = "AUTH 로그인 API", description = "일반 로그인, Access Token 갱신, 로그아웃, 내 정보 조회")
 @Validated
 @RestController
 @RequestMapping("/api/v1/auth")
@@ -52,8 +52,6 @@ public class AuthController {
     }
 
     @Operation(summary = "일반 로그인", description = "이메일과 비밀번호를 확인해 Access Token을 주고 Refresh Token을 HttpOnly 쿠키로 내려줍니다.")
-    @ApiResponse(responseCode = "401", description = "INVALID_CREDENTIALS: 이메일이 없거나 비밀번호가 틀림(구분하지 않음)")
-    @ApiResponse(responseCode = "403", description = "FORBIDDEN: 비활성 계정, 현재 소속 없음, 또는 X-CSRF-Protection 헤더 누락")
     @PostMapping("/login")
     public ResponseEntity<DataResponse<LoginResponse>> login(
             @Parameter(description = "CSRF 방어용 고정 헤더. 값은 1", example = "1")
@@ -69,9 +67,7 @@ public class AuthController {
     }
 
     @Operation(summary = "Access Token 갱신",
-            description = "Refresh Token 쿠키로 Access Token을 다시 발급하고 Refresh Token을 새 값으로 바꿉니다. 세션 만료 시각(로그인 후 8시간)은 바뀌지 않습니다.")
-    @ApiResponse(responseCode = "401", description = "AUTH_REQUIRED: 쿠키 없음, 이미 쓴(회전된) 토큰, 만료·폐기된 세션")
-    @ApiResponse(responseCode = "403", description = "FORBIDDEN: 비활성 계정, 현재 소속 없음, 또는 X-CSRF-Protection 헤더 누락")
+            description = "Refresh Token 쿠키로 Access Token을 다시 발급하고, 세션 만료 시각(로그인 후 8시간)은 그대로 둔 채 Refresh Token을 새 값으로 바꿉니다.")
     @PostMapping("/token/refresh")
     public ResponseEntity<DataResponse<LoginResponse>> refresh(
             @Parameter(description = "CSRF 방어용 고정 헤더. 값은 1", example = "1")
@@ -88,9 +84,7 @@ public class AuthController {
     }
 
     @Operation(summary = "로그아웃",
-            description = "Refresh Token 쿠키 또는 Access Token의 세션을 폐기하고 쿠키를 지웁니다. 이미 로그아웃했거나 아무 증표가 없어도 204를 줍니다.")
-    @ApiResponse(responseCode = "204", description = "로그아웃 완료(본문 없음)")
-    @ApiResponse(responseCode = "403", description = "FORBIDDEN: 쿠키가 있는데 X-CSRF-Protection 헤더 누락, 또는 쿠키와 Access Token이 서로 다른 세션")
+            description = "Refresh Token 쿠키 또는 Access Token의 세션을 폐기하고 쿠키를 지우며, 이미 로그아웃한 상태여도 204를 줍니다.")
     @PostMapping("/logout")
     public ResponseEntity<Void> logout(
             @Parameter(description = "CSRF 방어용 고정 헤더. 쿠키가 있으면 필수, 값은 1", example = "1")
@@ -108,6 +102,13 @@ public class AuthController {
         return ResponseEntity.noContent()
                 .header(HttpHeaders.SET_COOKIE, expiredRefreshCookie().toString())
                 .build();
+    }
+
+    @Operation(summary = "내 정보 조회", description = "지금 로그인한 본인 계정의 이메일·역할·소속·명부 정보를 조회합니다.")
+    @GetMapping("/me")
+    public DataResponse<MeResponse> me(@AuthenticationPrincipal AuthenticatedAccount principal) {
+        // 이 주소는 로그인이 필요하므로(SecurityConfig) 여기까지 오면 principal은 null이 아니다.
+        return DataResponse.of(authService.me(principal));
     }
 
     private void requireCsrfHeader(String csrfHeader) {

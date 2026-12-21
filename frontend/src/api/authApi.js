@@ -44,3 +44,13 @@ export async function logout() {
     skipAuthRefresh: true,
   });
 }
+
+/**
+ * 내 정보(API-AUTH-007, GET /api/v1/auth/me). 지금 로그인한 본인 정보만 준다.
+ * @returns {Promise<{ accountId: number, email: string, role: string, companyId: number | null, employeeId: number | null, name: string | null, companyName: string | null, phoneNumber: string | null, googleLinked: boolean, passwordConfigured: boolean, emailVerified: boolean }>}
+ * @throws 401 AUTH_REQUIRED(로그아웃한 세션), 403 FORBIDDEN(비활성·소속 없음)
+ */
+export async function getMe() {
+  const response = await client.get("/auth/me");
+  return response.data.data;
+}

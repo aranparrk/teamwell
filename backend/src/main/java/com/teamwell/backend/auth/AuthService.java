@@ -17,7 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 로그인 세션을 만들고(API-AUTH-001), Refresh Token으로 Access Token을 다시 발급하고(API-AUTH-005), 세션을 폐기한다(API-AUTH-006).
+ * 로그인 세션을 만들고(API-AUTH-001), Refresh Token으로 Access Token을 다시 발급하고(API-AUTH-005), 세션을 폐기하고(API-AUTH-006), 내 정보를 준다(API-AUTH-007).
  * <p>
  * 계정 상태·역할·소속은 여기(로그인)와 토큰 갱신에서만 확인한다. 일반 요청은 JWT 서명·만료만 본다.
  */
@@ -150,6 +150,27 @@ public class AuthService {
         if (target != null) {
             target.revoke(LocalDateTime.now());   // 이미 폐기된 세션이면 처음 시각을 유지한다
         }
+    }
+
+    /**
+     * 지금 로그인한 사람의 정보를 준다. 요청 값이 아니라 토큰의 계정·세션으로만 찾는다(본인 정보만).
+     * <p>
+     * 화면을 처음 열 때 한 번 부르는 조회라, 일반 요청과 달리 세션·계정 상태·소속을 DB에서 다시 확인한다.
+     *
+     * @param principal Access Token을 검사한 결과
+     * @throws BusinessException 401 AUTH_REQUIRED: 세션이 폐기(로그아웃)·만료되었거나 다른 계정의 세션
+     *                           403 FORBIDDEN: 비활성 계정, 또는 운영자가 아닌데 현재 소속이 없음
+     */
+    @Transactional(readOnly = true)
+    public MeResponse me(AuthenticatedAccount principal) {
+        LocalDateTime now = LocalDateTime.now();
+        AuthSession session = authSessionRepository.findById(principal.sessionId())
+                .filter(found -> found.getAccount().getId().equals(principal.accountId()))
+                .filter(found -> found.isActive(now))
+                .orElseThrow(() -> new BusinessException(ErrorCode.AUTH_REQUIRED));
+        Account account = session.getAccount();
+        requireUsable(account);
+        return MeResponse.of(account);
     }
 
     /** 로그인·갱신 공통: 비활성 계정이거나, 운영자가 아닌데 현재 소속이 없으면 막는다. */

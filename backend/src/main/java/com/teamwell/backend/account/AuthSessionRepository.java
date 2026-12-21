@@ -19,6 +19,6 @@ public interface AuthSessionRepository extends JpaRepository<AuthSession, Long> 
      * 첫 번째가 해시를 바꾼 뒤라 두 번째는 행을 찾지 못하고 401이 된다(한 번만 성공).
      */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select s from AuthSession s where s.tokenHash = :tokenHash")
+    @Query("SELECT s FROM AuthSession s WHERE s.tokenHash = :tokenHash")
     Optional<AuthSession> findByTokenHashForUpdate(byte[] tokenHash);
 }
