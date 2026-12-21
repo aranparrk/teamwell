@@ -16,6 +16,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -62,6 +63,25 @@ public class AuthController {
         AuthService.LoginResult result = authService.login(request);
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())   // 토큰이 든 응답은 브라우저·프록시에 저장하지 않는다(AUTH 명세 1.2).
+                .header(HttpHeaders.SET_COOKIE, refreshCookie(result).toString())
+                .body(DataResponse.of(result.response()));
+    }
+
+    @Operation(summary = "Access Token 갱신",
+            description = "Refresh Token 쿠키로 Access Token을 다시 발급하고 Refresh Token을 새 값으로 바꿉니다. 세션 만료 시각(로그인 후 8시간)은 바뀌지 않습니다.")
+    @ApiResponse(responseCode = "401", description = "AUTH_REQUIRED: 쿠키 없음, 이미 쓴(회전된) 토큰, 만료·폐기된 세션")
+    @ApiResponse(responseCode = "403", description = "FORBIDDEN: 비활성 계정, 현재 소속 없음, 또는 X-CSRF-Protection 헤더 누락")
+    @PostMapping("/token/refresh")
+    public ResponseEntity<DataResponse<LoginResponse>> refresh(
+            @Parameter(description = "CSRF 방어용 고정 헤더. 값은 1", example = "1")
+            @RequestHeader(name = CSRF_HEADER, required = false) String csrfHeader,
+            @Parameter(hidden = true)   // 브라우저가 알아서 보내는 HttpOnly 쿠키라 Swagger 입력칸에서 숨긴다
+            @CookieValue(name = REFRESH_COOKIE_NAME, required = false) String refreshToken
+    ) {
+        requireCsrfHeader(csrfHeader);
+        AuthService.LoginResult result = authService.refresh(refreshToken);
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
                 .header(HttpHeaders.SET_COOKIE, refreshCookie(result).toString())
                 .body(DataResponse.of(result.response()));
     }

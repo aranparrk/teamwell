@@ -17,7 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 로그인 세션을 만든다(API-AUTH-001).
+ * 로그인 세션을 만들고(API-AUTH-001), Refresh Token으로 Access Token을 다시 발급한다(API-AUTH-005).
  * <p>
  * 계정 상태·역할·소속은 여기(로그인)와 토큰 갱신에서만 확인한다. 일반 요청은 JWT 서명·만료만 본다.
  */
@@ -76,13 +76,7 @@ public class AuthService {
         Account account = found.get();
 
         // 비밀번호가 맞은 다음에만 상태를 알려 준다. 틀린 비밀번호로는 계정 상태를 알아낼 수 없다.
-        if (account.getDisabledAt() != null) {
-            throw new BusinessException(ErrorCode.FORBIDDEN, DISABLED_ACCOUNT_MESSAGE);
-        }
-        Employee employee = account.getEmployee();
-        if (account.getRole() != AccountRole.OPERATOR && (employee == null || employee.getEndedAt() != null)) {
-            throw new BusinessException(ErrorCode.FORBIDDEN, AFFILIATION_REQUIRED_MESSAGE);
-        }
+        requireUsable(account);
 
         // Refresh Token은 원문을 쿠키로만 주고 DB에는 해시만 저장한다. 만료는 로그인 시점 기준 절대 시간이다.
         String refreshToken = refreshTokenProvider.createToken();
@@ -90,6 +84,54 @@ public class AuthService {
         AuthSession session = authSessionRepository.save(
                 AuthSession.create(account, refreshTokenProvider.hash(refreshToken), refreshExpiresAt));
 
+        return issue(account, session, refreshToken);
+    }
+
+    /**
+     * Refresh Token(쿠키)으로 Access Token을 다시 발급하고 Refresh Token을 새 값으로 바꾼다(회전).
+     * <p>
+     * 같은 세션 행의 해시만 바꾸고 만료 시각은 그대로 둔다(로그인 후 8시간 고정). 이전 토큰은 더 이상 찾히지 않아 401이 된다.
+     *
+     * @param refreshToken 쿠키 TW_REFRESH 값. 쿠키가 없으면 null
+     * @throws BusinessException 401 AUTH_REQUIRED: 쿠키 없음, 없는(이미 회전된) 토큰, 만료·폐기된 세션
+     *                           403 FORBIDDEN: 로그인 후 계정이 비활성되었거나 소속이 끝남
+     */
+    @Transactional
+    public LoginResult refresh(String refreshToken) {
+        if (refreshToken == null || refreshToken.isBlank()) {
+            throw new BusinessException(ErrorCode.AUTH_REQUIRED);
+        }
+        LocalDateTime now = LocalDateTime.now();
+        AuthSession session = authSessionRepository
+                .findByTokenHashForUpdate(refreshTokenProvider.hash(refreshToken))
+                .filter(found -> found.isActive(now))
+                // 없는 토큰·만료·폐기를 구분하지 않는다. 어느 경우든 다시 로그인해야 한다.
+                .orElseThrow(() -> new BusinessException(ErrorCode.AUTH_REQUIRED));
+
+        // 일반 요청은 DB를 다시 보지 않으므로, 계정 상태·소속 변화는 여기서 잡는다.
+        Account account = session.getAccount();
+        requireUsable(account);
+
+        String newRefreshToken = refreshTokenProvider.createToken();
+        session.rotate(refreshTokenProvider.hash(newRefreshToken));   // 트랜잭션이 끝나면 JPA가 UPDATE를 보낸다
+
+        return issue(account, session, newRefreshToken);
+    }
+
+    /** 로그인·갱신 공통: 비활성 계정이거나, 운영자가 아닌데 현재 소속이 없으면 막는다. */
+    private void requireUsable(Account account) {
+        if (account.getDisabledAt() != null) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, DISABLED_ACCOUNT_MESSAGE);
+        }
+        Employee employee = account.getEmployee();
+        if (account.getRole() != AccountRole.OPERATOR && (employee == null || employee.getEndedAt() != null)) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, AFFILIATION_REQUIRED_MESSAGE);
+        }
+    }
+
+    /** 로그인·갱신 공통: 세션 번호(sid)를 담은 Access Token을 만들고 응답을 꾸린다. */
+    private LoginResult issue(Account account, AuthSession session, String refreshToken) {
+        Employee employee = account.getEmployee();
         String accessToken = jwtTokenProvider.createAccessToken(account.getId(), session.getId(), account.getRole());
         // 만료 시각은 방금 만든 토큰에서 그대로 꺼내 응답과 토큰이 어긋나지 않게 한다.
         LoginResponse response = new LoginResponse(
@@ -100,11 +142,11 @@ public class AuthService {
                 account.getRole(),
                 employee != null ? employee.getCompany().getId() : null,
                 employee != null ? employee.getId() : null);
-        return new LoginResult(response, refreshToken, refreshExpiresAt);
+        return new LoginResult(response, refreshToken, session.getExpiresAt());
     }
 
     /**
-     * 로그인 결과. 컨트롤러가 response는 본문으로, refreshToken은 쿠키로 내려준다. API 응답 DTO가 아니다.
+     * 로그인·갱신 결과. 컨트롤러가 response는 본문으로, refreshToken은 쿠키로 내려준다. API 응답 DTO가 아니다.
      *
      * @param refreshTokenExpiresAt 쿠키 Max-Age 계산용 절대 만료 시각
      */
