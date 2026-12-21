@@ -16,6 +16,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -86,6 +87,29 @@ public class AuthController {
                 .body(DataResponse.of(result.response()));
     }
 
+    @Operation(summary = "로그아웃",
+            description = "Refresh Token 쿠키 또는 Access Token의 세션을 폐기하고 쿠키를 지웁니다. 이미 로그아웃했거나 아무 증표가 없어도 204를 줍니다.")
+    @ApiResponse(responseCode = "204", description = "로그아웃 완료(본문 없음)")
+    @ApiResponse(responseCode = "403", description = "FORBIDDEN: 쿠키가 있는데 X-CSRF-Protection 헤더 누락, 또는 쿠키와 Access Token이 서로 다른 세션")
+    @PostMapping("/logout")
+    public ResponseEntity<Void> logout(
+            @Parameter(description = "CSRF 방어용 고정 헤더. 쿠키가 있으면 필수, 값은 1", example = "1")
+            @RequestHeader(name = CSRF_HEADER, required = false) String csrfHeader,
+            @Parameter(hidden = true)
+            @CookieValue(name = REFRESH_COOKIE_NAME, required = false) String refreshToken,
+            @Parameter(hidden = true)   // 토큰이 없거나 만료됐으면 null이다(이 주소는 로그인 없이도 부를 수 있다)
+            @AuthenticationPrincipal AuthenticatedAccount principal
+    ) {
+        // 쿠키는 브라우저가 알아서 붙이므로 다른 사이트가 로그아웃을 시킬 수 있다. 쿠키가 올 때만 헤더를 확인한다.
+        if (refreshToken != null && !refreshToken.isBlank()) {
+            requireCsrfHeader(csrfHeader);
+        }
+        authService.logout(refreshToken, principal);
+        return ResponseEntity.noContent()
+                .header(HttpHeaders.SET_COOKIE, expiredRefreshCookie().toString())
+                .build();
+    }
+
     private void requireCsrfHeader(String csrfHeader) {
         if (!CSRF_HEADER_VALUE.equals(csrfHeader)) {
             throw new BusinessException(ErrorCode.FORBIDDEN, "잘못된 요청입니다. 페이지를 새로고침한 뒤 다시 시도해 주세요.");
@@ -95,7 +119,16 @@ public class AuthController {
     private ResponseCookie refreshCookie(AuthService.LoginResult result) {
         // 쿠키 수명을 세션의 절대 만료와 맞춘다. 브라우저가 만료된 쿠키를 알아서 버린다.
         Duration maxAge = Duration.between(LocalDateTime.now(), result.refreshTokenExpiresAt());
-        return ResponseCookie.from(REFRESH_COOKIE_NAME, result.refreshToken())
+        return refreshCookie(result.refreshToken(), maxAge);
+    }
+
+    /** 로그아웃용: 빈 값·Max-Age=0으로 덮어써 브라우저가 쿠키를 지우게 한다. 경로·속성이 같아야 같은 쿠키로 본다. */
+    private ResponseCookie expiredRefreshCookie() {
+        return refreshCookie("", Duration.ZERO);
+    }
+
+    private ResponseCookie refreshCookie(String value, Duration maxAge) {
+        return ResponseCookie.from(REFRESH_COOKIE_NAME, value)
                 .httpOnly(true)                 // 자바스크립트로 읽지 못하게 해 XSS로 토큰이 새지 않게 한다.
                 .secure(refreshCookieSecure)    // HTTPS에서만 보낸다. 내 PC(http) 개발은 local 프로필에서 끈다.
                 .sameSite("Strict")             // 다른 사이트에서 시작한 요청에는 쿠키를 붙이지 않는다.

@@ -30,3 +30,17 @@ export async function login({ email, password }) {
   );
   return response.data.data;
 }
+
+/**
+ * 로그아웃(API-AUTH-006, POST /api/v1/auth/logout).
+ * 서버가 세션을 폐기하고 쿠키(TW_REFRESH)를 지운다. 이미 로그아웃한 상태여도 성공(204)한다.
+ * @returns {Promise<void>}
+ * @throws 403 FORBIDDEN(쿠키와 토큰이 다른 세션), 네트워크 오류
+ */
+export async function logout() {
+  await client.post("/auth/logout", null, {
+    headers: { "X-CSRF-Protection": "1" },
+    // 로그아웃하려는데 토큰이 만료됐다고 갱신부터 할 필요는 없다. 쿠키만으로도 로그아웃된다.
+    skipAuthRefresh: true,
+  });
+}

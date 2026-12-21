@@ -17,7 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 로그인 세션을 만들고(API-AUTH-001), Refresh Token으로 Access Token을 다시 발급한다(API-AUTH-005).
+ * 로그인 세션을 만들고(API-AUTH-001), Refresh Token으로 Access Token을 다시 발급하고(API-AUTH-005), 세션을 폐기한다(API-AUTH-006).
  * <p>
  * 계정 상태·역할·소속은 여기(로그인)와 토큰 갱신에서만 확인한다. 일반 요청은 JWT 서명·만료만 본다.
  */
@@ -116,6 +116,40 @@ public class AuthService {
         session.rotate(refreshTokenProvider.hash(newRefreshToken));   // 트랜잭션이 끝나면 JPA가 UPDATE를 보낸다
 
         return issue(account, session, newRefreshToken);
+    }
+
+    /**
+     * 요청한 세션을 폐기한다. 같은 요청을 여러 번 보내도 결과가 같다(멱등).
+     * <p>
+     * 쿠키가 있으면 쿠키의 세션을, 없으면 Access Token의 sid 세션을 폐기한다. 둘 다 없거나 이미 폐기된 세션이면 아무것도 하지 않는다.
+     * 이미 발급된 Access Token은 만료(15분)까지 남는다. 일반 요청은 DB를 보지 않기로 했기 때문이다.
+     *
+     * @param refreshToken 쿠키 TW_REFRESH 값. 없으면 null
+     * @param principal    Access Token을 검사한 결과. 토큰이 없거나 만료됐으면 null
+     * @throws BusinessException 403 FORBIDDEN: 쿠키와 Access Token이 서로 다른 세션(남의 세션을 폐기하지 못하게)
+     */
+    @Transactional
+    public void logout(String refreshToken, AuthenticatedAccount principal) {
+        AuthSession fromCookie = null;
+        if (refreshToken != null && !refreshToken.isBlank()) {
+            fromCookie = authSessionRepository
+                    .findByTokenHashForUpdate(refreshTokenProvider.hash(refreshToken))
+                    .orElse(null);
+        }
+        if (fromCookie != null && principal != null && !fromCookie.getId().equals(principal.sessionId())) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, "잘못된 요청입니다. 다시 로그인해 주세요.");
+        }
+
+        AuthSession target = fromCookie;
+        if (target == null && principal != null) {
+            // 토큰의 sid가 정말 그 계정의 세션인지 한 번 더 확인한다.
+            target = authSessionRepository.findById(principal.sessionId())
+                    .filter(session -> session.getAccount().getId().equals(principal.accountId()))
+                    .orElse(null);
+        }
+        if (target != null) {
+            target.revoke(LocalDateTime.now());   // 이미 폐기된 세션이면 처음 시각을 유지한다
+        }
     }
 
     /** 로그인·갱신 공통: 비활성 계정이거나, 운영자가 아닌데 현재 소속이 없으면 막는다. */

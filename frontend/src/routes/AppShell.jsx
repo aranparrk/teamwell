@@ -57,8 +57,9 @@ export default function AppShell({ area }) {
       // TODO(#55): 내 정보 API(API-AUTH-007)가 생기면 실제 이름을 보여 준다.
       userName={`계정 ${account.accountId}`}
       roleLabel={ROLE_LABELS[account.role]}
-      onLogout={() => {
-        signOut();
+      onLogout={async () => {
+        // 서버가 쿠키를 지운 다음 이동해야, 로그인 화면이 남은 쿠키로 다시 로그인되지 않는다.
+        await signOut();
         navigate("/login", { replace: true });
       }}
       menuItems={menuItems}

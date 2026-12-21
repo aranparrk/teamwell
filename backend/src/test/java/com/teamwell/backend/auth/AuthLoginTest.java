@@ -104,6 +104,7 @@ class AuthLoginTest {
     @DisplayName("UT-BE-AUTH-010 퇴사로 소속이 끝난 임직원은 비밀번호가 맞아도 403이고 세션을 만들지 않는다")
     void endedEmployeeCannotLogin() {
         jdbcTemplate.update("UPDATE employees SET ended_at = NOW() WHERE work_email = ?", "employee2@teamwell.test");
+        int before = sessionCount("employee2@teamwell.test");
 
         MvcTestResult result = login("employee2@teamwell.test", SEED_PASSWORD, true);
 
@@ -111,13 +112,14 @@ class AuthLoginTest {
                 {"error": {"code": "FORBIDDEN"}}
                 """);
         assertThat(result.getResponse().getHeader(HttpHeaders.SET_COOKIE)).isNull();
-        assertThat(sessionCount("employee2@teamwell.test")).isZero();
+        assertThat(sessionCount("employee2@teamwell.test")).isEqualTo(before);
     }
 
     @Test
     @DisplayName("UT-BE-AUTH-011 비활성 계정은 비밀번호가 맞아도 403이다")
     void disabledAccountCannotLogin() {
         jdbcTemplate.update("UPDATE accounts SET disabled_at = NOW() WHERE email = ?", "health@teamwell.test");
+        int before = sessionCount("health@teamwell.test");
 
         assertThat(login("health@teamwell.test", SEED_PASSWORD, true))
                 .hasStatus(HttpStatus.FORBIDDEN)
@@ -125,16 +127,17 @@ class AuthLoginTest {
                 .isLenientlyEqualTo("""
                         {"error": {"code": "FORBIDDEN"}}
                         """);
-        assertThat(sessionCount("health@teamwell.test")).isZero();
+        assertThat(sessionCount("health@teamwell.test")).isEqualTo(before);
     }
 
     @Test
     @DisplayName("UT-BE-AUTH-012 X-CSRF-Protection 헤더가 없으면 403이고 로그인하지 않는다")
     void missingCsrfHeaderIsRejected() {
+        int before = sessionCount("employee1@teamwell.test");
         MvcTestResult result = login("employee1@teamwell.test", SEED_PASSWORD, false);
 
         assertThat(result).hasStatus(HttpStatus.FORBIDDEN);
-        assertThat(sessionCount("employee1@teamwell.test")).isZero();
+        assertThat(sessionCount("employee1@teamwell.test")).isEqualTo(before);
     }
 
     @Test
@@ -181,6 +184,7 @@ class AuthLoginTest {
         return objectMapper.readTree(result.getResponse().getContentAsByteArray());
     }
 
+    /** 그 계정의 세션 수. 같은 DB를 쓰는 로컬 앱에서 직접 로그인한 세션도 섞이므로, 테스트는 0이 아니라 전후를 비교한다. */
     private int sessionCount(String email) {
         return jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM auth_sessions s JOIN accounts a ON a.id = s.account_id WHERE a.email = ?",
