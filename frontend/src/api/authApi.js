@@ -2,11 +2,55 @@ import client from "./client";
 
 /**
  * 개발용 토큰 발급(백엔드 local 프로필 전용, POST /api/v1/dev/tokens).
- * 진짜 로그인(API-AUTH-001)이 생기기 전까지 쓴다.
+ * 비밀번호 없이 시드 계정으로 들어갈 때 쓴다. 진짜 로그인은 아래 login()이다.
  * @param {string} email 시드 계정 이메일
  * @returns {Promise<{ accessToken: string, accountId: number, role: string }>}
  */
 export async function issueDevToken(email) {
   const response = await client.post("/dev/tokens", { email });
   return response.data;
+}
+
+/**
+ * 일반 로그인(API-AUTH-001, POST /api/v1/auth/login).
+ * 성공하면 서버가 Refresh Token을 HttpOnly 쿠키(TW_REFRESH)로 내려준다. 화면에서는 쿠키를 다루지 않는다.
+ * @param {{ email: string, password: string }} credentials
+ * @returns {Promise<{ accessToken: string, tokenType: string, expiresAt: string, accountId: number, role: string, companyId: number | null, employeeId: number | null }>}
+ * @throws 401 INVALID_CREDENTIALS, 403 FORBIDDEN(비활성·소속 없음), 400 VALIDATION_FAILED
+ */
+export async function login({ email, password }) {
+  const response = await client.post(
+    "/auth/login",
+    { email, password },
+    {
+      headers: { "X-CSRF-Protection": "1" },
+      // 비밀번호가 틀려서 난 401은 토큰 만료가 아니므로 갱신을 시도하지 않는다.
+      skipAuthRefresh: true,
+    },
+  );
+  return response.data.data;
+}
+
+/**
+ * 로그아웃(API-AUTH-006, POST /api/v1/auth/logout).
+ * 서버가 세션을 폐기하고 쿠키(TW_REFRESH)를 지운다. 이미 로그아웃한 상태여도 성공(204)한다.
+ * @returns {Promise<void>}
+ * @throws 403 FORBIDDEN(쿠키와 토큰이 다른 세션), 네트워크 오류
+ */
+export async function logout() {
+  await client.post("/auth/logout", null, {
+    headers: { "X-CSRF-Protection": "1" },
+    // 로그아웃하려는데 토큰이 만료됐다고 갱신부터 할 필요는 없다. 쿠키만으로도 로그아웃된다.
+    skipAuthRefresh: true,
+  });
+}
+
+/**
+ * 내 정보(API-AUTH-007, GET /api/v1/auth/me). 지금 로그인한 본인 정보만 준다.
+ * @returns {Promise<{ accountId: number, email: string, role: string, companyId: number | null, employeeId: number | null, name: string | null, companyName: string | null, phoneNumber: string | null, googleLinked: boolean, passwordConfigured: boolean, emailVerified: boolean }>}
+ * @throws 401 AUTH_REQUIRED(로그아웃한 세션), 403 FORBIDDEN(비활성·소속 없음)
+ */
+export async function getMe() {
+  const response = await client.get("/auth/me");
+  return response.data.data;
 }

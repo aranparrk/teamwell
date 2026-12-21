@@ -8,7 +8,7 @@ export const AuthContext = createContext(null);
  *   status: "loading" | "authenticated" | "anonymous",
  *   account: { accountId: number, role: string, companyId?: number, employeeId?: number } | null,
  *   signIn: (loginData: object) => void,
- *   signOut: () => void,
+ *   signOut: () => Promise<void>,
  * }}
  */
 export function useAuth() {

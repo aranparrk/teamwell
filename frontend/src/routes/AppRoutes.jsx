@@ -4,6 +4,7 @@ import { useAuth } from "../auth/AuthContext";
 import { MY_HEALTH_ROLES, ROLES, getHomePath } from "../auth/roles";
 import Spinner from "../components/feedback/Spinner";
 import DevLoginPage from "../pages/auth/DevLoginPage";
+import LoginPage from "../pages/auth/LoginPage";
 import NotFoundPage from "../pages/NotFoundPage";
 import PlaceholderPage from "../pages/PlaceholderPage";
 import AppShell from "./AppShell";
@@ -45,7 +46,11 @@ export default function AppRoutes() {
   return (
     <Routes>
       <Route path="/" element={<HomeRedirect />} />
-      <Route path="/login" element={<DevLoginPage />} />
+      <Route path="/login" element={<LoginPage />} />
+      {/* 개발용 로그인(시드 계정)은 npm run dev에서만 연다. 배포 빌드에는 이 주소가 없다. */}
+      {import.meta.env.DEV && (
+        <Route path="/dev-login" element={<DevLoginPage />} />
+      )}
       {/* 공통 컴포넌트 미리보기(원래 첫 화면이던 App.jsx) */}
       <Route path="/preview" element={<App />} />
 

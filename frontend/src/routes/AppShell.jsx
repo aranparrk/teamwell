@@ -1,5 +1,7 @@
 import { ArrowLeftRight } from "lucide-react";
+import { useEffect, useState } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router";
+import { getMe } from "../api/authApi";
 import { useAuth } from "../auth/AuthContext";
 import {
   MY_HEALTH_SWITCH_ROLES,
@@ -27,6 +29,26 @@ export default function AppShell({ area }) {
   const { account, signOut } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
+  const [me, setMe] = useState(null);
+
+  // 헤더에 보여 줄 이름을 내 정보 API로 한 번 받아 온다. 운영자는 명부가 없어 이름 대신 이메일을 쓴다.
+  useEffect(() => {
+    let ignore = false;
+    getMe()
+      .then((data) => {
+        if (!ignore) {
+          setMe(data);
+        }
+      })
+      .catch((error) => {
+        // 이름을 못 받아도 화면은 쓸 수 있으므로 기본 표시를 유지하고 실패는 콘솔에 남긴다(COM-07).
+        // 세션이 끝난 401은 공통 클라이언트가 갱신·로그아웃 처리를 한다.
+        console.error("내 정보 조회 실패", error);
+      });
+    return () => {
+      ignore = true;
+    };
+  }, [account.accountId]);
 
   const canSwitch = MY_HEALTH_SWITCH_ROLES.includes(account.role);
   const switchItem =
@@ -54,11 +76,11 @@ export default function AppShell({ area }) {
 
   return (
     <AppLayout
-      // TODO(#55): 내 정보 API(API-AUTH-007)가 생기면 실제 이름을 보여 준다.
-      userName={`계정 ${account.accountId}`}
+      userName={me?.name ?? me?.email ?? `계정 ${account.accountId}`}
       roleLabel={ROLE_LABELS[account.role]}
-      onLogout={() => {
-        signOut();
+      onLogout={async () => {
+        // 서버가 쿠키를 지운 다음 이동해야, 로그인 화면이 남은 쿠키로 다시 로그인되지 않는다.
+        await signOut();
         navigate("/login", { replace: true });
       }}
       menuItems={menuItems}

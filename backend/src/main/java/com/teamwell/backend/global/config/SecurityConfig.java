@@ -9,6 +9,7 @@ import com.teamwell.backend.auth.SecurityErrorHandler;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.argon2.Argon2PasswordEncoder;
@@ -61,6 +62,9 @@ public class SecurityConfig {
                         .accessDeniedHandler(securityErrorHandler))       // 역할 안 맞음 → 403
                 .authorizeHttpRequests(auth -> {
                     auth.requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll();  // 로그인 없이 열 주소
+                    auth.requestMatchers(HttpMethod.POST, "/api/v1/auth/login").permitAll();  // 로그인은 토큰이 없을 때 부른다
+                    auth.requestMatchers(HttpMethod.POST, "/api/v1/auth/token/refresh").permitAll();  // Access Token이 만료된 뒤 쿠키로 부른다
+                    auth.requestMatchers(HttpMethod.POST, "/api/v1/auth/logout").permitAll();  // Access Token이 만료돼도 쿠키로 로그아웃할 수 있게 연다
                     if (local) {
                         // local이 아니면 이 줄이 없으므로 개발용 주소도 "로그인 필요"로 남는다.
                         auth.requestMatchers(DEV_PATH).permitAll();

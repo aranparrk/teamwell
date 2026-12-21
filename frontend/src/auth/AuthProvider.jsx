@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { clearAccessToken, setAccessToken } from "../api/accessToken";
+import { logout } from "../api/authApi";
 import { refreshAccessToken, setAuthHandlers } from "../api/client";
 import { AuthContext } from "./AuthContext";
 
@@ -57,11 +58,19 @@ export default function AuthProvider({ children }) {
         setAccount(toAccount(loginData));
         setStatus("authenticated");
       },
-      // TODO(#55): 로그아웃 API(API-AUTH-006) 호출을 추가한다. 지금은 메모리의 토큰만 지운다.
-      signOut: () => {
-        clearAccessToken();
-        setAccount(null);
-        setStatus("anonymous");
+      // 서버 세션을 폐기한 뒤 화면의 로그인 상태를 지운다.
+      signOut: async () => {
+        try {
+          await logout();
+        } catch (error) {
+          // 서버 호출이 실패해도 이 화면에서는 로그아웃시킨다. 사용자는 "로그아웃" 버튼을 눌렀기 때문이다.
+          // 서버 세션은 남지만 8시간 뒤 만료된다. 실패는 숨기지 않고 콘솔에 남긴다(COM-07).
+          console.error("로그아웃 요청 실패", error);
+        } finally {
+          clearAccessToken();
+          setAccount(null);
+          setStatus("anonymous");
+        }
       },
     }),
     [status, account],
