@@ -70,6 +70,7 @@ public class SecurityConfig {
                         auth.requestMatchers(DEV_PATH).permitAll();
                     }
                     auth.requestMatchers("/api/v1/ops/**").hasRole(AccountRole.OPERATOR.name());  // 운영자 전용
+                    auth.requestMatchers("/api/v1/exam-submissions/**").hasRole(AccountRole.HEALTH_MANAGER.name());  // 보건 담당자 전용(검진 결과)
                     auth.anyRequest().authenticated();    // 나머지는 전부 로그인 필요
                 })
                 .addFilterBefore(new JwtAuthenticationFilter(jwtTokenProvider),
