@@ -93,12 +93,13 @@ function PdfButtons({ detail }) {
   );
 }
 
-function PanelBody({ detail }) {
+function PanelBody({ detail, notice, onReviewed }) {
   const { employee, extractionStatus } = detail;
   const extractionMessage = EXTRACTION_MESSAGES[extractionStatus];
 
   return (
     <Stack $gap="section">
+      {notice && <Alert tone="success">{notice}</Alert>}
       <Alert>이 창이나 결과지 PDF를 열면 열람 기록이 남습니다.</Alert>
 
       <Card>
@@ -141,7 +142,7 @@ function PanelBody({ detail }) {
       )}
 
       <PdfButtons detail={detail} />
-      <ReviewSection detail={detail} />
+      <ReviewSection detail={detail} onReviewed={onReviewed} />
     </Stack>
   );
 }
@@ -149,8 +150,14 @@ function PanelBody({ detail }) {
 /**
  * 검진 결과 상세 창. state는 { status: "loading" | "ready" | "error", data, error }.
  * 상세는 서버가 열람 기록을 남기므로, 창을 열 때 한 번만 불러온다(부르는 쪽은 클릭 처리에서 호출).
+ * state.notice는 방금 처리한 결과 안내 문구다. onReviewed(message)는 승인·반려·취소가 성공했을 때 부른다.
  */
-export default function ExamResultPanel({ state, onRetry, onClose }) {
+export default function ExamResultPanel({
+  state,
+  onRetry,
+  onClose,
+  onReviewed,
+}) {
   return (
     <SidePanel
       title="검진 결과 상세"
@@ -167,7 +174,13 @@ export default function ExamResultPanel({ state, onRetry, onClose }) {
           onRetry={onRetry}
         />
       )}
-      {state.status === "ready" && <PanelBody detail={state.data} />}
+      {state.status === "ready" && (
+        <PanelBody
+          detail={state.data}
+          notice={state.notice}
+          onReviewed={onReviewed}
+        />
+      )}
     </SidePanel>
   );
 }

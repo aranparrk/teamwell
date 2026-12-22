@@ -124,6 +124,9 @@ public record ExamSubmissionDetailResponse(
             @Schema(description = "처리한 사람 이름", example = "김보건", nullable = true)
             String reviewerName,
 
+            @Schema(description = "보건 담당자가 못 읽은 검진일·판정을 직접 입력하고 승인했는지", example = "false")
+            boolean examInfoManuallyEntered,
+
             @Schema(description = "처리 시각(UTC)", example = "2026-12-18T01:00:00Z")
             Instant reviewedAt) {
     }

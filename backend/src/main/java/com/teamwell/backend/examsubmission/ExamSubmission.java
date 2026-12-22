@@ -20,7 +20,7 @@ import lombok.NoArgsConstructor;
 
 /**
  * 결과지 PDF 제출 한 건(exam_submissions). 재제출은 같은 검진 대상에 새 행으로 쌓인다.
- * 이 작업에서는 읽기만 한다. 제출(저장)은 임직원 제출 담당 범위다.
+ * 제출(저장)은 임직원 제출 담당 범위다. 여기서는 읽기와, 보건 담당자가 못 읽은 검진일을 채우는 일만 한다.
  */
 @Entity
 @Table(name = "exam_submissions")
@@ -61,4 +61,17 @@ public class ExamSubmission {
     // DB 기본값(CURRENT_TIMESTAMP)으로 채운다. 서버 시각(UTC) 기준이다.
     @Column(name = "submitted_at", nullable = false, insertable = false, updatable = false)
     private LocalDateTime submittedAt;
+
+    /**
+     * 기계가 못 읽은 검진일을 보건 담당자가 직접 채운다. 이미 읽은 값은 바꾸지 않는다.
+     *
+     * @return 실제로 채웠으면 true
+     */
+    public boolean fillExaminedOn(LocalDate value) {
+        if (examinedOn != null) {
+            return false;
+        }
+        examinedOn = value;
+        return true;
+    }
 }

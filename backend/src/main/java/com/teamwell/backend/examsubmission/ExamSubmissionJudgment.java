@@ -35,4 +35,9 @@ public class ExamSubmissionJudgment {
     @Enumerated(EnumType.STRING)
     @Column(name = "judgment_code", nullable = false)
     private JudgmentCode judgmentCode;
+
+    public ExamSubmissionJudgment(ExamSubmission examSubmission, JudgmentCode judgmentCode) {
+        this.examSubmission = examSubmission;
+        this.judgmentCode = judgmentCode;
+    }
 }

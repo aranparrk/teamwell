@@ -1,0 +1,59 @@
+package com.teamwell.backend.notification;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
+/**
+ * 임직원에게 가는 알림 한 건(notifications). 받는 사람은 연결된 검진 건의 직원이다.
+ * 이 작업에서는 검진 건에 연결되는 결과지 반려 알림만 만든다.
+ */
+@Entity
+@Table(name = "notifications")
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class Notification {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(name = "exam_assignment_id")
+    private Long examAssignmentId;
+
+    @Column(name = "created_by_account_id")
+    private Long createdByAccountId;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "notification_type", nullable = false)
+    private NotificationType notificationType;
+
+    @Column(nullable = false, length = 200)
+    private String title;
+
+    @Column(nullable = false, columnDefinition = "text")
+    private String body;
+
+    private Notification(Long examAssignmentId, Long createdByAccountId, NotificationType notificationType,
+            String title, String body) {
+        this.examAssignmentId = examAssignmentId;
+        this.createdByAccountId = createdByAccountId;
+        this.notificationType = notificationType;
+        this.title = title;
+        this.body = body;
+    }
+
+    /** 결과지 반려 알림. 검진 건에 연결한다(DB 검사: 이 종류는 검진 건에만 연결). */
+    public static Notification examRejected(Long examAssignmentId, Long createdByAccountId, String title,
+            String body) {
+        return new Notification(examAssignmentId, createdByAccountId, NotificationType.EXAM_REJECTED, title, body);
+    }
+}

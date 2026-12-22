@@ -55,6 +55,23 @@ export async function getExamSubmissionPdf(submissionId, download = false) {
   }
 }
 
+/**
+ * 결과지 승인·반려·승인 취소(API-HEALTH-004, POST /api/v1/exam-submissions/{id}/reviews).
+ * 이력이 한 줄 쌓이고, 반려하면 직원에게 알림이 간다. 승인은 알림 없이 검수 완료로만 표시된다.
+ * @param {number} submissionId
+ * @param {{ action: "APPROVED" | "REJECTED" | "APPROVAL_REVOKED", reason?: string, examinedOn?: string, judgments?: string[] }} review
+ *   반려·승인 취소는 reason이 필수(최대 500자). examinedOn(YYYY-MM-DD)·judgments는 승인할 때만, 기계가 못 읽은 값을 직접 입력할 때 보낸다.
+ * @returns {Promise<{ reviewId: number, submissionId: number, action: string, reviewStatus: string, reviewedAt: string, notificationId: number | null, deliveryStatus: string | null }>}
+ * @throws 400 VALIDATION_FAILED, 403 FORBIDDEN(본인 결과지), 404 RESOURCE_NOT_FOUND, 409 INVALID_STATE
+ */
+export async function reviewExamSubmission(submissionId, review) {
+  const response = await client.post(
+    `/exam-submissions/${submissionId}/reviews`,
+    review,
+  );
+  return response.data.data;
+}
+
 // Content-Disposition의 filename*=UTF-8''...(한글 파일명)에서 파일 이름을 꺼낸다.
 function parseFilename(disposition) {
   const encoded = disposition?.match(/filename\*=UTF-8''([^;]+)/i)?.[1];

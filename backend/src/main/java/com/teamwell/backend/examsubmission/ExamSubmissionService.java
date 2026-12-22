@@ -70,7 +70,7 @@ public class ExamSubmissionService {
     }
 
     /** 로그인한 보건 담당자 정보. */
-    private record Viewer(Long accountId, Long employeeId, Long companyId) {
+    record Viewer(Long accountId, Long employeeId, Long companyId) {
     }
 
     /**
@@ -145,7 +145,7 @@ public class ExamSubmissionService {
         List<ExamSubmissionDetailResponse.ReviewEntry> reviews = history.stream()
                 .map(review -> new ExamSubmissionDetailResponse.ReviewEntry(review.getId(), review.getAction(),
                         review.getReason(), reviewerName(review.getReviewerAccount()),
-                        toInstant(review.getReviewedAt())))
+                        review.isExamInfoManuallyEntered(), toInstant(review.getReviewedAt())))
                 .toList();
         ExamSubmissionDetailResponse.RejectionNotice rejectionNotice = submissionRepository
                 .findLatestRejectionNotice(assignment.getId())
@@ -189,7 +189,7 @@ public class ExamSubmissionService {
     }
 
     // 로그인한 계정이 재직 중인 보건 담당자인지 확인하고, 회사는 계정에서 찾는다(요청 값은 쓰지 않는다).
-    private Viewer viewer(AuthenticatedAccount principal) {
+    Viewer viewer(AuthenticatedAccount principal) {
         Account account = accountRepository.findById(principal.accountId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.AUTH_REQUIRED));
         Employee employee = account.getEmployee();
@@ -199,7 +199,7 @@ public class ExamSubmissionService {
         return new Viewer(account.getId(), employee.getId(), employee.getCompany().getId());
     }
 
-    private ExamSubmission findInCompany(Long submissionId, Viewer viewer) {
+    ExamSubmission findInCompany(Long submissionId, Viewer viewer) {
         return submissionRepository.findInCompany(submissionId, viewer.companyId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
     }

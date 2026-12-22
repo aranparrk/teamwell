@@ -13,6 +13,43 @@ export const REVIEW_ACTIONS = {
   APPROVAL_REVOKED: "승인 취소",
 };
 
+// 반려할 때 고르는 흔한 사유(HEALTH 명세 API-HEALTH-004 반려 기준). 고르면 사유 칸에 문장이 채워지고 고쳐 쓸 수 있다.
+export const REJECTION_REASONS = [
+  {
+    value: "NOT_OWNER",
+    label: "본인 결과지가 아님",
+    text: "본인의 결과지가 아닙니다(이름·생년월일 불일치). 본인의 결과지를 다시 제출해 주세요.",
+  },
+  {
+    value: "WRONG_YEAR",
+    label: "해당 연도 검진이 아님",
+    text: "해당 연도의 검진 결과지가 아닙니다. 해당 연도 결과지를 다시 제출해 주세요.",
+  },
+  {
+    value: "NOT_GENERAL_EXAM",
+    label: "일반건강진단 결과지가 아님",
+    text: "일반건강진단 결과지가 아닙니다. 일반건강진단 결과지를 다시 제출해 주세요.",
+  },
+  {
+    value: "UNREADABLE",
+    label: "글자를 읽을 수 없음",
+    text: "글자를 읽을 수 없습니다(흐림·잘림). 선명한 결과지를 다시 제출해 주세요.",
+  },
+  {
+    value: "MISSING_PAGES",
+    label: "쪽 누락",
+    text: "결과지의 일부 쪽이 빠져 있습니다. 모든 쪽이 담긴 결과지를 다시 제출해 주세요.",
+  },
+  {
+    value: "NO_JUDGMENT",
+    label: "판정이 없음",
+    text: "결과지에서 판정을 확인할 수 없습니다. 판정이 담긴 결과지를 다시 제출해 주세요.",
+  },
+];
+
+// 반려·승인 취소 사유 최대 글자 수(서버 제한과 같다)
+export const REASON_MAX_LENGTH = 500;
+
 export const SORT_OPTIONS = [
   { value: "submittedAt,desc", label: "최근 제출순" },
   { value: "submittedAt,asc", label: "오래된 제출순" },

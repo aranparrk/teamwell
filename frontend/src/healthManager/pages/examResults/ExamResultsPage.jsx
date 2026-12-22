@@ -88,13 +88,14 @@ export default function ExamResultsPage() {
   };
 
   // 상세는 서버가 열람 기록을 남기니 effect가 아니라 클릭할 때 한 번만 불러요.
-  const openDetail = useCallback(async (submissionId) => {
-    setDetail({ id: submissionId, status: "loading" });
+  // notice는 처리 직후 다시 불러올 때 상세 창 위에 보여 줄 결과 안내예요.
+  const openDetail = useCallback(async (submissionId, notice) => {
+    setDetail({ id: submissionId, status: "loading", notice });
     try {
       const data = await getExamSubmission(submissionId);
       setDetail((current) =>
         current?.id === submissionId
-          ? { id: submissionId, status: "ready", data }
+          ? { id: submissionId, status: "ready", data, notice }
           : current,
       );
     } catch (error) {
@@ -105,6 +106,12 @@ export default function ExamResultsPage() {
       );
     }
   }, []);
+
+  // 처리한 뒤에는 상태가 바뀌었으니 상세와 목록을 서버에서 다시 받아요.
+  const handleReviewed = (message) => {
+    openDetail(detail.id, message);
+    setReloadCount((count) => count + 1);
+  };
 
   return (
     <Stack>
@@ -198,6 +205,7 @@ export default function ExamResultsPage() {
           state={detail}
           onRetry={() => openDetail(detail.id)}
           onClose={() => setDetail(null)}
+          onReviewed={handleReviewed}
         />
       )}
     </Stack>
