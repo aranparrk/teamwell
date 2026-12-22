@@ -13,8 +13,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 /**
- * 임직원에게 가는 알림 한 건(notifications). 받는 사람은 연결된 검진 건의 직원이다.
- * 이 작업에서는 검진 건에 연결되는 결과지 반려 알림만 만든다.
+ * 임직원에게 가는 알림 한 건(notifications). 받는 사람은 연결된 검진 건 또는 사후관리 건의 직원이다.
+ * 지금은 검진 건에 연결되는 결과지 반려 알림과, 사후관리 건에 연결되는 사후관리 안내만 만든다.
  */
 @Entity
 @Table(name = "notifications")
@@ -28,6 +28,13 @@ public class Notification {
 
     @Column(name = "exam_assignment_id")
     private Long examAssignmentId;
+
+    @Column(name = "follow_up_case_id")
+    private Long followUpCaseId;
+
+    // AI 초안을 사용한 사후관리 안내에 연결한다.
+    @Column(name = "follow_up_draft_id")
+    private Long followUpDraftId;
 
     @Column(name = "created_by_account_id")
     private Long createdByAccountId;
@@ -49,6 +56,16 @@ public class Notification {
         this.notificationType = notificationType;
         this.title = title;
         this.body = body;
+    }
+
+    /** 사후관리 안내. 사후관리 건과 사용한 초안에 연결한다(DB 검사: 이 종류는 사후관리 건에만 연결). */
+    public static Notification followUpGuidance(Long followUpCaseId, Long followUpDraftId, Long createdByAccountId,
+            String title, String body) {
+        Notification notification = new Notification(null, createdByAccountId, NotificationType.FOLLOW_UP_GUIDANCE,
+                title, body);
+        notification.followUpCaseId = followUpCaseId;
+        notification.followUpDraftId = followUpDraftId;
+        return notification;
     }
 
     /** 결과지 반려 알림. 검진 건에 연결한다(DB 검사: 이 종류는 검진 건에만 연결). */

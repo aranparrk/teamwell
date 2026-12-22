@@ -72,7 +72,8 @@ public class SecurityConfig {
                     auth.requestMatchers("/api/v1/ops/**").hasRole(AccountRole.OPERATOR.name());  // 운영자 전용
                     auth.requestMatchers("/api/v1/exam-submissions/**").hasRole(AccountRole.HEALTH_MANAGER.name());  // 보건 담당자 전용(검진 결과)
                     auth.requestMatchers("/api/v1/dashboards/health", "/api/v1/follow-up-candidates/**",
-                            "/api/v1/follow-up-cases/**").hasRole(AccountRole.HEALTH_MANAGER.name());  // 보건 담당자 전용(대시보드·사후관리)
+                            "/api/v1/follow-up-cases/**", "/api/v1/follow-up-drafts/**")
+                            .hasRole(AccountRole.HEALTH_MANAGER.name());  // 보건 담당자 전용(대시보드·사후관리·안내 초안)
                     auth.anyRequest().authenticated();    // 나머지는 전부 로그인 필요
                 })
                 .addFilterBefore(new JwtAuthenticationFilter(jwtTokenProvider),

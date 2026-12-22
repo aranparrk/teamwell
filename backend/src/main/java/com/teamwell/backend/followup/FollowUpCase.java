@@ -24,7 +24,7 @@ import lombok.NoArgsConstructor;
 
 /**
  * 사후관리 건 한 개(follow_up_cases). 검진 건마다 취소되지 않은 건은 하나만 있을 수 있다.
- * 이 작업에서는 만들기(지정)와 읽기만 한다. 완료·취소는 API-HEALTH-010에서 다룬다.
+ * 지금은 만들기(지정), 읽기, 안내 첫 발송 성공 때의 "관리 중" 전환만 한다. 완료·취소는 API-HEALTH-010에서 다룬다.
  */
 @Entity
 @Table(name = "follow_up_cases")
@@ -91,6 +91,14 @@ public class FollowUpCase {
         this.designationReason = designationReason;
         this.status = FollowUpStatus.PENDING;
         this.createdAt = LocalDateTime.now(ZoneOffset.UTC);
+    }
+
+    /** 안내를 처음 보내는 데 성공했을 때 "안내 전"에서 "관리 중"으로 바꾼다(API-HEALTH-015). */
+    public void startManagement() {
+        if (status != FollowUpStatus.PENDING) {
+            throw new IllegalStateException("안내 전 상태에서만 관리 중으로 바꿀 수 있습니다.");
+        }
+        this.status = FollowUpStatus.IN_PROGRESS;
     }
 
     /** 승인된 결과지를 근거로 "안내 전" 상태의 사후관리 건을 만든다. */
