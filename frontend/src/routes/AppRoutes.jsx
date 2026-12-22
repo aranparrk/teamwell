@@ -5,6 +5,7 @@ import { MY_HEALTH_ROLES, ROLES, getHomePath } from "../auth/roles";
 import Spinner from "../components/feedback/Spinner";
 import DevLoginPage from "../pages/auth/DevLoginPage";
 import LoginPage from "../pages/auth/LoginPage";
+import MyHealthHomePage from "../pages/me/MyHealthHomePage";
 import NotFoundPage from "../pages/NotFoundPage";
 import PlaceholderPage from "../pages/PlaceholderPage";
 import AppShell from "./AppShell";
@@ -12,8 +13,12 @@ import { MENUS, flattenMenus } from "./menus";
 import RequireAuth from "./RequireAuth";
 
 // 영역별 메뉴마다 빈 화면 자리를 만든다. 담당자는 element를 실제 화면으로 바꾸고, 하위 화면(상세 등)을 추가한다.
-function placeholderRoutes(area) {
+// skipPaths에 적은 주소는 이미 실제 화면을 따로 연결했으므로 빈 화면을 만들지 않는다.
+function placeholderRoutes(area, skipPaths = []) {
   return flattenMenus(MENUS[area]).map(({ label, title = label, path }) => {
+    if (skipPaths.includes(path)) {
+      return null;
+    }
     const child = path.split("/").slice(2).join("/");
     return child ? (
       <Route
@@ -74,7 +79,9 @@ export default function AppRoutes() {
 
       <Route element={<RequireAuth allowedRoles={MY_HEALTH_ROLES} />}>
         <Route path="/me" element={<AppShell area="me" />}>
-          {placeholderRoutes("me")}
+          {/* 나의 건강 홈(#94). 나머지 영역은 해당 이슈에서 이어 붙인다. */}
+          <Route index element={<MyHealthHomePage />} />
+          {placeholderRoutes("me", ["/me"])}
         </Route>
       </Route>
 
