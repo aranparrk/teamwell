@@ -64,7 +64,7 @@ class ExamSubmissionAccessLogFailureTest {
     }
 
     @Test
-    @DisplayName("열람 기록 저장에 실패하면 상세 내용을 돌려주지 않고 500 INTERNAL_ERROR다")
+    @DisplayName("UT-BE-HEALTH-018 열람 기록 저장에 실패하면 상세 내용을 돌려주지 않고 500 INTERNAL_ERROR다")
     void detailIsNotReturnedWhenLogFails() {
         MvcTestResult result = get("/api/v1/exam-submissions/" + submission);
 
@@ -76,7 +76,7 @@ class ExamSubmissionAccessLogFailureTest {
     }
 
     @Test
-    @DisplayName("열람 기록 저장에 실패하면 PDF 파일도 보내지 않고 500 INTERNAL_ERROR다")
+    @DisplayName("UT-BE-HEALTH-019 열람 기록 저장에 실패하면 PDF 파일도 보내지 않고 500 INTERNAL_ERROR다")
     void pdfIsNotReturnedWhenLogFails() {
         MvcTestResult result = get("/api/v1/exam-submissions/" + submission + "/pdf");
 

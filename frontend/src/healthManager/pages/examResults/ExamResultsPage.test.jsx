@@ -94,7 +94,7 @@ const detail = (overrides = {}) => ({
 });
 
 describe("건강검진 결과 화면", () => {
-  it("목록을 불러와 이름, 판정, 확인 상태를 표에 보여 준다", async () => {
+  it("UT-FE-HEALTH-005 목록을 불러와 이름, 판정, 확인 상태를 표에 보여 준다", async () => {
     vi.mocked(getExamSubmissions).mockResolvedValue(page([row()]));
 
     render(<ExamResultsPage />);
@@ -110,7 +110,7 @@ describe("건강검진 결과 화면", () => {
     );
   });
 
-  it("결과가 없으면 빈 목록 안내를 보여 준다", async () => {
+  it("UT-FE-HEALTH-006 결과가 없으면 빈 목록 안내를 보여 준다", async () => {
     vi.mocked(getExamSubmissions).mockResolvedValue(page([]));
 
     render(<ExamResultsPage />);
@@ -120,7 +120,7 @@ describe("건강검진 결과 화면", () => {
     ).toBeInTheDocument();
   });
 
-  it("목록을 못 불러오면 서버 문구와 다시 시도 버튼을 보여 준다", async () => {
+  it("UT-FE-HEALTH-007 목록을 못 불러오면 서버 문구와 다시 시도 버튼을 보여 준다", async () => {
     vi.mocked(getExamSubmissions).mockRejectedValueOnce({
       response: {
         data: {
@@ -140,7 +140,7 @@ describe("건강검진 결과 화면", () => {
     expect(await screen.findByText("테스트직원일")).toBeInTheDocument();
   });
 
-  it("확인 상태를 고르면 그 조건으로 목록을 다시 부르고 첫 쪽으로 돌아간다", async () => {
+  it("UT-FE-HEALTH-008 확인 상태를 고르면 그 조건으로 목록을 다시 부르고 첫 쪽으로 돌아간다", async () => {
     vi.mocked(getExamSubmissions).mockResolvedValue(page([row()]));
     const user = userEvent.setup();
 
@@ -158,7 +158,7 @@ describe("건강검진 결과 화면", () => {
     );
   });
 
-  it("이름을 누르면 상세를 한 번만 불러와 수치와 검수 이력을 보여 준다", async () => {
+  it("UT-FE-HEALTH-009 이름을 누르면 상세를 한 번만 불러와 수치와 검수 이력을 보여 준다", async () => {
     vi.mocked(getExamSubmissions).mockResolvedValue(page([row()]));
     vi.mocked(getExamSubmission).mockResolvedValue(detail());
     const user = userEvent.setup();
@@ -178,7 +178,7 @@ describe("건강검진 결과 화면", () => {
     expect(getExamSubmission).toHaveBeenCalledWith(501);
   });
 
-  it("상세를 못 불러오면 서버 문구를 보여 주고 결과지 내용은 보여 주지 않는다", async () => {
+  it("UT-FE-HEALTH-010 상세를 못 불러오면 서버 문구를 보여 주고 결과지 내용은 보여 주지 않는다", async () => {
     vi.mocked(getExamSubmissions).mockResolvedValue(page([row()]));
     vi.mocked(getExamSubmission).mockRejectedValue({
       response: {
@@ -203,7 +203,7 @@ describe("건강검진 결과 화면", () => {
     expect(screen.queryByText("공복혈당")).not.toBeInTheDocument();
   });
 
-  it("PDF 내려받기가 실패하면 서버 문구를 보여 준다", async () => {
+  it("UT-FE-HEALTH-011 PDF 내려받기가 실패하면 서버 문구를 보여 준다", async () => {
     vi.mocked(getExamSubmissions).mockResolvedValue(page([row()]));
     vi.mocked(getExamSubmission).mockResolvedValue(detail());
     vi.mocked(getExamSubmissionPdf).mockRejectedValue({

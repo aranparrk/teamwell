@@ -70,7 +70,7 @@ class ExamSubmissionDetailTest {
     }
 
     @Test
-    @DisplayName("상세를 열면 판정·검사 항목·종합 소견·검수 이력을 주고 VIEW_RESULT 기록을 한 줄 남긴다")
+    @DisplayName("UT-BE-HEALTH-010 상세를 열면 판정·검사 항목·종합 소견·검수 이력을 주고 VIEW_RESULT 기록을 한 줄 남긴다")
     void detailReturnsContentAndWritesAccessLog() {
         long submission = support.insertSubmission(assignmentId, employeeAccountId, "2026-12-17 05:00:00",
                 "SUCCEEDED", "2026-11-20", "sample.pdf");
@@ -105,7 +105,7 @@ class ExamSubmissionDetailTest {
     }
 
     @Test
-    @DisplayName("재제출한 검진 건의 이전 결과지는 latest가 false다")
+    @DisplayName("UT-BE-HEALTH-011 재제출한 검진 건의 이전 결과지는 latest가 false다")
     void olderSubmissionIsNotLatest() {
         long older = support.insertSubmission(assignmentId, employeeAccountId, "2026-12-10 01:00:00",
                 "SUCCEEDED", "2026-11-20", "sample.pdf");
@@ -119,7 +119,7 @@ class ExamSubmissionDetailTest {
     }
 
     @Test
-    @DisplayName("보건 담당자 본인의 결과지는 ownRecord가 true다")
+    @DisplayName("UT-BE-HEALTH-012 보건 담당자 본인의 결과지는 ownRecord가 true다")
     void ownRecordIsMarked() {
         long ownAssignment = support.regularAssignmentId(
                 support.employeeIdByEmail(ExamSubmissionTestSupport.HEALTH_EMAIL));
@@ -133,7 +133,7 @@ class ExamSubmissionDetailTest {
     }
 
     @Test
-    @DisplayName("반려한 결과지는 반려 알림과 발송 결과를 함께 준다")
+    @DisplayName("UT-BE-HEALTH-013 반려한 결과지는 반려 알림과 발송 결과를 함께 준다")
     void rejectedSubmissionShowsRejectionNotice() {
         long submission = support.insertSubmission(assignmentId, employeeAccountId, "2026-12-17 05:00:00",
                 "SUCCEEDED", "2026-11-20", "sample.pdf");
@@ -153,7 +153,7 @@ class ExamSubmissionDetailTest {
     }
 
     @Test
-    @DisplayName("다른 회사·퇴사한 직원·없는 결과지는 404이고 열람 기록도 남기지 않는다")
+    @DisplayName("UT-BE-HEALTH-014 다른 회사·퇴사한 직원·없는 결과지는 404이고 열람 기록도 남기지 않는다")
     void hiddenSubmissionsAreNotFound() {
         long otherAssignment = support.insertOtherCompanyAssignment(year);
         long otherSubmission = support.insertSubmission(otherAssignment, employeeAccountId,
@@ -177,7 +177,7 @@ class ExamSubmissionDetailTest {
     }
 
     @Test
-    @DisplayName("원본 PDF를 보면 VIEW_PDF, 내려받으면 DOWNLOAD_PDF가 각각 기록된다")
+    @DisplayName("UT-BE-HEALTH-015 원본 PDF를 보면 VIEW_PDF, 내려받으면 DOWNLOAD_PDF가 각각 기록된다")
     void pdfViewAndDownloadAreLoggedSeparately() {
         long submission = support.insertSubmission(assignmentId, employeeAccountId, "2026-12-17 05:00:00",
                 "SUCCEEDED", "2026-11-20", "sample.pdf");
@@ -198,7 +198,7 @@ class ExamSubmissionDetailTest {
     }
 
     @Test
-    @DisplayName("PDF 파일을 읽지 못하면 500 INTERNAL_ERROR이고 내부 경로를 응답에 싣지 않는다")
+    @DisplayName("UT-BE-HEALTH-016 PDF 파일을 읽지 못하면 500 INTERNAL_ERROR이고 내부 경로를 응답에 싣지 않는다")
     void missingPdfFileIsInternalError() {
         long submission = support.insertSubmission(assignmentId, employeeAccountId, "2026-12-17 05:00:00",
                 "SUCCEEDED", "2026-11-20", "no-such-file.pdf");
@@ -213,7 +213,7 @@ class ExamSubmissionDetailTest {
     }
 
     @Test
-    @DisplayName("인사 담당자·임직원은 상세와 PDF 모두 403이고 로그인하지 않으면 401이다")
+    @DisplayName("UT-BE-HEALTH-017 인사 담당자·임직원은 상세와 PDF 모두 403이고 로그인하지 않으면 401이다")
     void otherRolesAreForbidden() {
         long submission = support.insertSubmission(assignmentId, employeeAccountId, "2026-12-17 05:00:00",
                 "SUCCEEDED", "2026-11-20", "sample.pdf");

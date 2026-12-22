@@ -20,7 +20,7 @@ class LocalFolderPdfStorageTest {
     Path root;
 
     @Test
-    @DisplayName("저장 폴더 안의 PDF는 읽는다")
+    @DisplayName("UT-BE-HEALTH-020 저장 폴더 안의 PDF는 읽는다")
     void readsFileInsideStorageDir() throws IOException {
         Files.writeString(root.resolve("a.pdf"), "가짜");
 
@@ -28,7 +28,7 @@ class LocalFolderPdfStorageTest {
     }
 
     @Test
-    @DisplayName("저장 폴더 밖을 가리키는 위치(..)는 읽지 않고 실패한다")
+    @DisplayName("UT-BE-HEALTH-021 저장 폴더 밖을 가리키는 위치(..)는 읽지 않고 실패한다")
     void rejectsPathOutsideStorageDir() throws IOException {
         Path storage = Files.createDirectory(root.resolve("storage"));
         Files.writeString(root.resolve("secret.txt"), "가짜 비밀");
@@ -38,7 +38,7 @@ class LocalFolderPdfStorageTest {
     }
 
     @Test
-    @DisplayName("폴더 설정이 비어 있거나 파일이 없으면 실패한다")
+    @DisplayName("UT-BE-HEALTH-022 폴더 설정이 비어 있거나 파일이 없으면 실패한다")
     void failsWhenNotConfiguredOrMissing() {
         assertThatThrownBy(() -> new LocalFolderPdfStorage("").load("a.pdf"))
                 .isInstanceOf(PdfStorageException.class);

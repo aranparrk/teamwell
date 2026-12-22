@@ -60,7 +60,7 @@ class ExamSubmissionListTest {
     }
 
     @Test
-    @DisplayName("같은 검진을 다시 낸 경우 목록에는 최신 결과지 한 장만 한 줄로 나온다")
+    @DisplayName("UT-BE-HEALTH-001 같은 검진을 다시 낸 경우 목록에는 최신 결과지 한 장만 한 줄로 나온다")
     void resubmittedExamShowsOnlyLatestSubmission() {
         long older = support.insertSubmission(assignmentId, employeeAccountId, "2026-12-10 01:00:00",
                 "SUCCEEDED", "2026-11-20", "old.pdf");
@@ -83,7 +83,7 @@ class ExamSubmissionListTest {
     }
 
     @Test
-    @DisplayName("다른 회사 직원과 퇴사한 직원의 결과지는 목록에 나오지 않는다")
+    @DisplayName("UT-BE-HEALTH-002 다른 회사 직원과 퇴사한 직원의 결과지는 목록에 나오지 않는다")
     void otherCompanyAndEndedEmployeesAreHidden() {
         support.insertSubmission(assignmentId, employeeAccountId, "2026-12-17 05:00:00", "SUCCEEDED",
                 "2026-11-20", "mine.pdf");
@@ -103,7 +103,7 @@ class ExamSubmissionListTest {
     }
 
     @Test
-    @DisplayName("결과지가 하나도 없으면 오류가 아니라 200과 빈 목록이다")
+    @DisplayName("UT-BE-HEALTH-003 결과지가 하나도 없으면 오류가 아니라 200과 빈 목록이다")
     void noSubmissionsReturnsEmptyList() {
         MvcTestResult result = list("?examYear=" + year);
 
@@ -113,7 +113,7 @@ class ExamSubmissionListTest {
     }
 
     @Test
-    @DisplayName("결과지 상태는 추출 단계와 최신 검수 이력으로 계산하고 검진일·판정이 없으면 추출 확인 필요가 켜진다")
+    @DisplayName("UT-BE-HEALTH-004 결과지 상태는 추출 단계와 최신 검수 이력으로 계산하고 검진일·판정이 없으면 추출 확인 필요가 켜진다")
     void statusAndNeedsCheckAreComputed() {
         long extracting = submissionOf("employee1@teamwell.test", "2026-12-17 01:00:00", "PROCESSING",
                 "2026-11-20");
@@ -139,7 +139,7 @@ class ExamSubmissionListTest {
     }
 
     @Test
-    @DisplayName("반려한 뒤 다시 낸 결과지는 검수 대기이고, 반려만 있으면 반려다")
+    @DisplayName("UT-BE-HEALTH-005 반려한 뒤 다시 낸 결과지는 검수 대기이고, 반려만 있으면 반려다")
     void rejectedThenResubmittedIsPendingAgain() {
         long reviewer = support.accountIdByEmail(ExamSubmissionTestSupport.HEALTH_EMAIL);
         long rejectedOnly = submissionOf("employee1@teamwell.test", "2026-12-17 01:00:00", "SUCCEEDED",
@@ -162,7 +162,7 @@ class ExamSubmissionListTest {
     }
 
     @Test
-    @DisplayName("이름·사번으로 찾고 쪽 나누기를 하며 정렬을 바꿀 수 있다")
+    @DisplayName("UT-BE-HEALTH-006 이름·사번으로 찾고 쪽 나누기를 하며 정렬을 바꿀 수 있다")
     void keywordPagingAndSortWork() {
         submissionOf("employee1@teamwell.test", "2026-12-17 01:00:00", "SUCCEEDED", "2026-11-20");
         submissionOf("employee2@teamwell.test", "2026-12-17 02:00:00", "SUCCEEDED", "2026-11-20");
@@ -182,7 +182,7 @@ class ExamSubmissionListTest {
     }
 
     @Test
-    @DisplayName("목록을 보는 것만으로는 건강정보 열람 기록을 남기지 않는다")
+    @DisplayName("UT-BE-HEALTH-007 목록을 보는 것만으로는 건강정보 열람 기록을 남기지 않는다")
     void listingDoesNotWriteAccessLog() {
         submissionOf("employee1@teamwell.test", "2026-12-17 01:00:00", "SUCCEEDED", "2026-11-20");
         int before = support.totalAccessLogCount();
@@ -193,7 +193,7 @@ class ExamSubmissionListTest {
     }
 
     @Test
-    @DisplayName("size가 100을 넘거나 허용하지 않는 값이면 400 VALIDATION_FAILED다")
+    @DisplayName("UT-BE-HEALTH-008 size가 100을 넘거나 허용하지 않는 값이면 400 VALIDATION_FAILED다")
     void invalidQueryIsRejected() {
         List<String> notRejected = new ArrayList<>();
         for (String query : new String[] {"?size=101", "?size=0", "?page=-1", "?reviewStatus=UNKNOWN",
@@ -207,7 +207,7 @@ class ExamSubmissionListTest {
     }
 
     @Test
-    @DisplayName("보건 담당자가 아니면 403이고 로그인하지 않으면 401이다")
+    @DisplayName("UT-BE-HEALTH-009 보건 담당자가 아니면 403이고 로그인하지 않으면 401이다")
     void onlyHealthManagerCanList() {
         assertThat(mvc.get().uri(LIST_PATH)
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + support.login(ExamSubmissionTestSupport.HR_EMAIL))

@@ -50,7 +50,7 @@ describe("보건 담당자 라우트", () => {
     });
   });
 
-  it("/health/exam-results는 빈 화면 자리가 아니라 검진 결과 화면을 연다", async () => {
+  it("UT-FE-HEALTH-012 /health/exam-results는 빈 화면 자리가 아니라 검진 결과 화면을 연다", async () => {
     renderAt("/health/exam-results");
 
     expect(

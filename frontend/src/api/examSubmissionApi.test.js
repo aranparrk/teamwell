@@ -34,7 +34,7 @@ describe("검진 결과 API 함수", () => {
     client.defaults.adapter = undefined;
   });
 
-  it("목록은 값이 있는 조건만 쿼리로 보내고 data를 꺼내 준다", async () => {
+  it("UT-FE-HEALTH-001 목록은 값이 있는 조건만 쿼리로 보내고 data를 꺼내 준다", async () => {
     const calls = mockServer(() => ({
       status: 200,
       data: {
@@ -64,7 +64,7 @@ describe("검진 결과 API 함수", () => {
     });
   });
 
-  it("상세는 결과지 번호 주소를 부르고 data를 꺼내 준다", async () => {
+  it("UT-FE-HEALTH-002 상세는 결과지 번호 주소를 부르고 data를 꺼내 준다", async () => {
     const calls = mockServer(() => ({
       status: 200,
       data: { data: { submissionId: 501 } },
@@ -76,7 +76,7 @@ describe("검진 결과 API 함수", () => {
     expect(calls[0].url).toBe("/exam-submissions/501");
   });
 
-  it("PDF는 파일로 받고 한글 파일명을 풀어서 돌려준다", async () => {
+  it("UT-FE-HEALTH-003 PDF는 파일로 받고 한글 파일명을 풀어서 돌려준다", async () => {
     const calls = mockServer(() => ({
       status: 200,
       data: new Blob(["%PDF"], { type: "application/pdf" }),
@@ -94,7 +94,7 @@ describe("검진 결과 API 함수", () => {
     expect(calls[0].responseType).toBe("blob");
   });
 
-  it("PDF 요청이 실패하면 Blob 오류 본문을 풀어서 서버 문구를 읽을 수 있다", async () => {
+  it("UT-FE-HEALTH-004 PDF 요청이 실패하면 Blob 오류 본문을 풀어서 서버 문구를 읽을 수 있다", async () => {
     mockServer(() => ({
       status: 500,
       data: new Blob(
