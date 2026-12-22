@@ -5,6 +5,7 @@ import { MY_HEALTH_ROLES, ROLES, getHomePath } from "../auth/roles";
 import Spinner from "../components/feedback/Spinner";
 import DevLoginPage from "../pages/auth/DevLoginPage";
 import LoginPage from "../pages/auth/LoginPage";
+import ExamResultsPage from "../healthManager/pages/examResults/ExamResultsPage";
 import NotFoundPage from "../pages/NotFoundPage";
 import PlaceholderPage from "../pages/PlaceholderPage";
 import AppShell from "./AppShell";
@@ -68,6 +69,8 @@ export default function AppRoutes() {
 
       <Route element={<RequireAuth allowedRoles={[ROLES.HEALTH_MANAGER]} />}>
         <Route path="/health" element={<AppShell area="health" />}>
+          {/* 먼저 적은 길이 우선이라, 같은 주소의 빈 화면 자리보다 실제 화면이 열린다. */}
+          <Route path="exam-results" element={<ExamResultsPage />} />
           {placeholderRoutes("health")}
         </Route>
       </Route>

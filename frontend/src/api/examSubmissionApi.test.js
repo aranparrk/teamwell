@@ -1,0 +1,117 @@
+import { AxiosError } from "axios";
+import { beforeEach, describe, expect, it } from "vitest";
+import client from "./client";
+import { getErrorMessage } from "./errorMessage";
+import {
+  getExamSubmission,
+  getExamSubmissionPdf,
+  getExamSubmissions,
+} from "./examSubmissionApi";
+
+// 실제 서버 대신 요청을 기록하고 정해 둔 응답을 돌려주는 가짜 adapter
+function mockServer(respond) {
+  const calls = [];
+  client.defaults.adapter = async (config) => {
+    calls.push(config);
+    const { status, data, headers = {} } = respond(config);
+    const response = { status, data, headers, config, statusText: "" };
+    if (status >= 400) {
+      throw new AxiosError(
+        "요청 실패",
+        "ERR_BAD_REQUEST",
+        config,
+        null,
+        response,
+      );
+    }
+    return response;
+  };
+  return calls;
+}
+
+describe("검진 결과 API 함수", () => {
+  beforeEach(() => {
+    client.defaults.adapter = undefined;
+  });
+
+  it("목록은 값이 있는 조건만 쿼리로 보내고 data를 꺼내 준다", async () => {
+    const calls = mockServer(() => ({
+      status: 200,
+      data: {
+        data: { items: [], page: 0, size: 10, totalCount: 0, totalPages: 0 },
+      },
+    }));
+
+    const result = await getExamSubmissions({
+      examYear: 2026,
+      examType: "",
+      reviewStatus: "APPROVED",
+      needsCheck: undefined,
+      keyword: "",
+      page: 0,
+      size: 10,
+      sort: "submittedAt,desc",
+    });
+
+    expect(result.totalCount).toBe(0);
+    expect(calls[0].url).toBe("/exam-submissions");
+    expect(calls[0].params).toEqual({
+      examYear: 2026,
+      reviewStatus: "APPROVED",
+      page: 0,
+      size: 10,
+      sort: "submittedAt,desc",
+    });
+  });
+
+  it("상세는 결과지 번호 주소를 부르고 data를 꺼내 준다", async () => {
+    const calls = mockServer(() => ({
+      status: 200,
+      data: { data: { submissionId: 501 } },
+    }));
+
+    const detail = await getExamSubmission(501);
+
+    expect(detail.submissionId).toBe(501);
+    expect(calls[0].url).toBe("/exam-submissions/501");
+  });
+
+  it("PDF는 파일로 받고 한글 파일명을 풀어서 돌려준다", async () => {
+    const calls = mockServer(() => ({
+      status: 200,
+      data: new Blob(["%PDF"], { type: "application/pdf" }),
+      headers: {
+        "content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent("검진결과.pdf")}`,
+      },
+    }));
+
+    const { blob, filename } = await getExamSubmissionPdf(501, true);
+
+    expect(blob).toBeInstanceOf(Blob);
+    expect(filename).toBe("검진결과.pdf");
+    expect(calls[0].url).toBe("/exam-submissions/501/pdf");
+    expect(calls[0].params).toEqual({ download: true });
+    expect(calls[0].responseType).toBe("blob");
+  });
+
+  it("PDF 요청이 실패하면 Blob 오류 본문을 풀어서 서버 문구를 읽을 수 있다", async () => {
+    mockServer(() => ({
+      status: 500,
+      data: new Blob(
+        [
+          JSON.stringify({
+            error: {
+              code: "INTERNAL_ERROR",
+              message: "PDF 파일을 불러오지 못했습니다.",
+            },
+          }),
+        ],
+        { type: "application/json" },
+      ),
+    }));
+
+    const error = await getExamSubmissionPdf(501).catch((caught) => caught);
+
+    expect(getErrorMessage(error)).toBe("PDF 파일을 불러오지 못했습니다.");
+  });
+});
