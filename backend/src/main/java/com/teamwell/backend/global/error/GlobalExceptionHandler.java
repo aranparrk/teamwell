@@ -1,5 +1,6 @@
 package com.teamwell.backend.global.error;
 
+import jakarta.validation.ConstraintViolationException;
 import java.util.List;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
@@ -40,6 +41,25 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     public ResponseEntity<ErrorResponse> handleBusinessException(BusinessException ex) {
         ErrorCode code = ex.getErrorCode();
         return ResponseEntity.status(code.getStatus()).body(ErrorResponse.of(code, ex.getMessage()));
+    }
+
+    /**
+     * 클래스에 @Validated를 붙인 컨트롤러의 @RequestParam·@PathVariable 검증 실패.
+     * 이 예외는 스프링 MVC 예외가 아니라서 상위 클래스가 받지 못하므로 따로 400으로 바꾼다.
+     */
+    @ExceptionHandler(ConstraintViolationException.class)
+    public ResponseEntity<ErrorResponse> handleConstraintViolation(ConstraintViolationException ex) {
+        List<ErrorResponse.FieldError> fieldErrors = ex.getConstraintViolations().stream()
+                .map(violation -> {
+                    String path = violation.getPropertyPath().toString();
+                    // "list.size"처럼 메서드 이름이 앞에 붙으므로 마지막 이름만 field로 쓴다.
+                    return new ErrorResponse.FieldError(
+                            path.substring(path.lastIndexOf('.') + 1), violation.getMessage());
+                })
+                .toList();
+        ErrorCode code = ErrorCode.VALIDATION_FAILED;
+        return ResponseEntity.status(code.getStatus())
+                .body(ErrorResponse.of(code, code.getDefaultMessage(), fieldErrors));
     }
 
     /** 예상하지 못한 오류: 내부 정보(SQL, 경로, 스택)는 응답에 넣지 않고 로그에만 남긴다. */
