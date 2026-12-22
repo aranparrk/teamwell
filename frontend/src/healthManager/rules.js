@@ -28,7 +28,15 @@ export const FOLLOW_UP_STATUSES = {
   PENDING: { label: "안내 전", color: "var(--color-warning-text)" },
   IN_PROGRESS: { label: "관리 중", color: "var(--color-info-text)" },
   COMPLETED: { label: "관리 완료", color: "var(--color-success-text)" },
+  CANCELED: { label: "지정 취소", color: "var(--color-text-muted)" },
 };
+
+// 건수를 세는 진행 상태. 지정 취소는 건수에 넣지 않아요(API-HEALTH-005, 008).
+export const COUNTED_FOLLOW_UP_STATUSES = [
+  "PENDING",
+  "IN_PROGRESS",
+  "COMPLETED",
+];
 
 export const EXTRACTION_STATUSES = {
   PENDING: { label: "대기", tone: "neutral" },

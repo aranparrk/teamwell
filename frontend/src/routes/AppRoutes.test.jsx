@@ -3,6 +3,8 @@ import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getMe } from "../api/authApi";
 import { getExamSubmissions } from "../api/examSubmissionApi";
+import { getFollowUpCases, getFollowUpCandidates } from "../api/followUpApi";
+import { getHealthDashboard } from "../api/healthDashboardApi";
 import { AuthContext } from "../auth/AuthContext";
 import ThemeProvider from "../theme/ThemeProvider";
 import AppRoutes from "./AppRoutes";
@@ -13,6 +15,11 @@ vi.mock("../api/examSubmissionApi", () => ({
   getExamSubmissions: vi.fn(),
   getExamSubmission: vi.fn(),
   getExamSubmissionPdf: vi.fn(),
+}));
+vi.mock("../api/healthDashboardApi", () => ({ getHealthDashboard: vi.fn() }));
+vi.mock("../api/followUpApi", () => ({
+  getFollowUpCases: vi.fn(),
+  getFollowUpCandidates: vi.fn(),
 }));
 
 function renderAt(path) {
@@ -48,6 +55,32 @@ describe("보건 담당자 라우트", () => {
       totalCount: 0,
       totalPages: 0,
     });
+    getHealthDashboard.mockResolvedValue({
+      assignmentCount: 0,
+      notSubmittedCount: 0,
+      pendingReviewCount: 0,
+      needsCheckCount: 0,
+      followUp: { pending: 0, inProgress: 0, completed: 0 },
+      completionRate: null,
+      unsentDraftCount: 0,
+      unreadOver7DaysCount: 0,
+      recentGuidances: [],
+    });
+    getFollowUpCases.mockResolvedValue({
+      counts: { pending: 0, inProgress: 0, completed: 0 },
+      items: [],
+      page: 0,
+      size: 10,
+      totalCount: 0,
+      totalPages: 0,
+    });
+    getFollowUpCandidates.mockResolvedValue({
+      items: [],
+      page: 0,
+      size: 10,
+      totalCount: 0,
+      totalPages: 0,
+    });
   });
 
   it("UT-FE-HEALTH-012 /health/exam-results는 빈 화면 자리가 아니라 검진 결과 화면을 연다", async () => {
@@ -57,5 +90,22 @@ describe("보건 담당자 라우트", () => {
       await screen.findByText("조건에 맞는 결과지가 없어요."),
     ).toBeInTheDocument();
     expect(getExamSubmissions).toHaveBeenCalled();
+  });
+
+  it("UT-FE-HEALTH-051 /health는 빈 화면 자리가 아니라 보건관리 대시보드를 연다", async () => {
+    renderAt("/health");
+
+    expect(await screen.findByText("정기검진 대상자")).toBeInTheDocument();
+    expect(getHealthDashboard).toHaveBeenCalled();
+  });
+
+  it("UT-FE-HEALTH-052 /health/follow-up-cases는 빈 화면 자리가 아니라 사후관리 대상자 화면을 연다", async () => {
+    renderAt("/health/follow-up-cases");
+
+    expect(
+      await screen.findByText("조건에 맞는 대상자가 없어요."),
+    ).toBeInTheDocument();
+    expect(getFollowUpCases).toHaveBeenCalled();
+    expect(getFollowUpCandidates).toHaveBeenCalled();
   });
 });
