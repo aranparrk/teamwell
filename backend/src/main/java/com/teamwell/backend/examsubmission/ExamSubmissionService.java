@@ -69,8 +69,8 @@ public class ExamSubmissionService {
     public record PdfFile(Resource resource, String filename) {
     }
 
-    /** 로그인한 보건 담당자 정보. */
-    record Viewer(Long accountId, Long employeeId, Long companyId) {
+    /** 로그인한 보건 담당자 정보. 사후관리 등 다른 기능도 같은 확인을 쓰도록 공개한다. */
+    public record Viewer(Long accountId, Long employeeId, Long companyId) {
     }
 
     /**
@@ -189,7 +189,7 @@ public class ExamSubmissionService {
     }
 
     // 로그인한 계정이 재직 중인 보건 담당자인지 확인하고, 회사는 계정에서 찾는다(요청 값은 쓰지 않는다).
-    Viewer viewer(AuthenticatedAccount principal) {
+    public Viewer viewer(AuthenticatedAccount principal) {
         Account account = accountRepository.findById(principal.accountId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.AUTH_REQUIRED));
         Employee employee = account.getEmployee();
@@ -239,8 +239,9 @@ public class ExamSubmissionService {
      * 추출 확인 필요 여부. 추출이 끝난 뒤 검진일이 없거나 판정이 0건이거나 추출이 실패했으면 true.
      * 아직 추출 중인 결과지는 값이 비어 있는 게 당연하므로 false다.
      * 이름은 읽은 값을 담을 DB 칸이 없어(명세 4장 미정) 판단에 쓰지 못한다.
+     * 대시보드가 같은 기준으로 세도록 공개한다.
      */
-    private boolean needsCheck(ExamSubmission submission, List<JudgmentCode> judgments) {
+    public boolean needsCheck(ExamSubmission submission, List<JudgmentCode> judgments) {
         if (!submission.getExtractionStatus().isFinished()) {
             return false;
         }
