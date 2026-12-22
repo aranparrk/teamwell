@@ -116,7 +116,7 @@ describe("검진 결과 API 함수", () => {
     expect(getErrorMessage(error)).toBe("PDF 파일을 불러오지 못했습니다.");
   });
 
-  it("검수 처리는 POST로 보내고 data를 꺼내 준다", async () => {
+  it("UT-FE-HEALTH-013 검수 처리는 POST로 보내고 data를 꺼내 준다", async () => {
     const calls = mockServer(() => ({
       status: 201,
       data: {
@@ -146,7 +146,7 @@ describe("검진 결과 API 함수", () => {
     expect(result.deliveryStatus).toBe("SENT");
   });
 
-  it("검수 처리가 409이면 서버가 준 한국어 문구를 읽을 수 있게 그대로 던진다", async () => {
+  it("UT-FE-HEALTH-014 검수 처리가 409이면 서버가 준 한국어 문구를 읽을 수 있게 그대로 던진다", async () => {
     mockServer(() => ({
       status: 409,
       data: {

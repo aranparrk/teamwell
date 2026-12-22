@@ -66,7 +66,7 @@ class ExamSubmissionReviewTest {
     }
 
     @Test
-    @DisplayName("검수 대기 결과지를 승인하면 201 APPROVED이고 알림은 없으며 수검 상태도 그대로다")
+    @DisplayName("UT-BE-HEALTH-026 검수 대기 결과지를 승인하면 201 APPROVED이고 알림은 없으며 수검 상태도 그대로다")
     void approveWritesReviewWithoutNotification() {
         String attendanceBefore = attendanceStatus();
 
@@ -90,7 +90,7 @@ class ExamSubmissionReviewTest {
     }
 
     @Test
-    @DisplayName("반려하면 사유와 처리한 사람이 남고 EXAM_REJECTED 알림 1건과 SENT 발송 기록이 생긴다")
+    @DisplayName("UT-BE-HEALTH-027 반려하면 사유와 처리한 사람이 남고 EXAM_REJECTED 알림 1건과 SENT 발송 기록이 생긴다")
     void rejectWritesReviewAndNotification() {
         MvcTestResult result = review(submission, """
                 {"action": "REJECTED", "reason": "  글자를 읽을 수 없습니다(흐림·잘림).  "}
@@ -116,7 +116,7 @@ class ExamSubmissionReviewTest {
     }
 
     @Test
-    @DisplayName("승인을 취소하면 검수 대기로 돌아가고 승인→취소→재승인 이력이 모두 남는다")
+    @DisplayName("UT-BE-HEALTH-028 승인을 취소하면 검수 대기로 돌아가고 승인→취소→재승인 이력이 모두 남는다")
     void revokeReturnsToPendingAndKeepsHistory() {
         review(submission, "{\"action\": \"APPROVED\"}");
 
@@ -134,7 +134,7 @@ class ExamSubmissionReviewTest {
     }
 
     @Test
-    @DisplayName("반려·승인 취소에 사유가 없거나 공백뿐이거나 501자이면 400이고 아무것도 저장하지 않는다")
+    @DisplayName("UT-BE-HEALTH-029 반려·승인 취소에 사유가 없거나 공백뿐이거나 501자이면 400이고 아무것도 저장하지 않는다")
     void reasonIsRequiredAndLimited() {
         String tooLong = "가".repeat(501);
         for (String body : List.of(
@@ -158,7 +158,7 @@ class ExamSubmissionReviewTest {
     }
 
     @Test
-    @DisplayName("허용하지 않는 처리 종류와 승인 외 처리에 검진일·판정을 보내면 400이다")
+    @DisplayName("UT-BE-HEALTH-030 허용하지 않는 처리 종류와 승인 외 처리에 검진일·판정을 보내면 400이다")
     void invalidActionAndManualValuesOutsideApproval() {
         assertThat(review(submission, "{\"action\": \"DELETE\"}")).hasStatus(HttpStatus.BAD_REQUEST);
         assertThat(review(submission, "{}")).hasStatus(HttpStatus.BAD_REQUEST);
@@ -172,7 +172,7 @@ class ExamSubmissionReviewTest {
     }
 
     @Test
-    @DisplayName("보건 담당자 본인의 결과지는 승인·반려·승인 취소 모두 403이다")
+    @DisplayName("UT-BE-HEALTH-031 보건 담당자 본인의 결과지는 승인·반려·승인 취소 모두 403이다")
     void ownSubmissionIsForbidden() {
         long ownAssignment = support.regularAssignmentId(
                 support.employeeIdByEmail(ExamSubmissionTestSupport.HEALTH_EMAIL));
@@ -191,7 +191,7 @@ class ExamSubmissionReviewTest {
     }
 
     @Test
-    @DisplayName("검진일이 비었는데 입력 없이 승인하면 409이고, 판정이 비어도 같다")
+    @DisplayName("UT-BE-HEALTH-032 검진일이 비었는데 입력 없이 승인하면 409이고, 판정이 비어도 같다")
     void approveWithoutRequiredValuesIsConflict() {
         long noDate = support.insertSubmission(support.regularAssignmentId(
                 support.employeeIdByEmail("employee2@teamwell.test")),
@@ -216,7 +216,7 @@ class ExamSubmissionReviewTest {
     }
 
     @Test
-    @DisplayName("못 읽은 판정을 입력하고 승인하면 판정이 저장되고 직접 입력 표시가 켜진다")
+    @DisplayName("UT-BE-HEALTH-033 못 읽은 판정을 입력하고 승인하면 판정이 저장되고 직접 입력 표시가 켜진다")
     void approveWithManualJudgments() {
         long noJudgment = support.insertSubmission(support.regularAssignmentId(
                 support.employeeIdByEmail("employee2@teamwell.test")),
@@ -236,7 +236,7 @@ class ExamSubmissionReviewTest {
     }
 
     @Test
-    @DisplayName("못 읽은 검진일을 입력하고 승인하면 검진일이 저장되고, 기계가 읽은 값은 바꾸지 않는다")
+    @DisplayName("UT-BE-HEALTH-034 못 읽은 검진일을 입력하고 승인하면 검진일이 저장되고, 기계가 읽은 값은 바꾸지 않는다")
     void approveWithManualDateKeepsMachineValues() {
         long noDate = support.insertSubmission(support.regularAssignmentId(
                 support.employeeIdByEmail("employee2@teamwell.test")),
@@ -264,7 +264,7 @@ class ExamSubmissionReviewTest {
     }
 
     @Test
-    @DisplayName("이미 처리된 건과 검수 대기가 아닌 건은 다시 승인·반려할 수 없고 승인 상태가 아니면 취소할 수 없다")
+    @DisplayName("UT-BE-HEALTH-035 이미 처리된 건과 검수 대기가 아닌 건은 다시 승인·반려할 수 없고 승인 상태가 아니면 취소할 수 없다")
     void invalidStateTransitionsAreConflict() {
         assertThat(review(submission, "{\"action\": \"APPROVAL_REVOKED\", \"reason\": \"사유\"}"))
                 .as("검수 대기에서 취소").hasStatus(HttpStatus.CONFLICT);
@@ -280,7 +280,7 @@ class ExamSubmissionReviewTest {
     }
 
     @Test
-    @DisplayName("글자를 아직 읽는 중인 결과지는 승인·반려할 수 없다")
+    @DisplayName("UT-BE-HEALTH-036 글자를 아직 읽는 중인 결과지는 승인·반려할 수 없다")
     void extractingSubmissionIsConflict() {
         long extracting = support.insertSubmission(support.regularAssignmentId(
                 support.employeeIdByEmail("employee2@teamwell.test")),
@@ -294,7 +294,7 @@ class ExamSubmissionReviewTest {
     }
 
     @Test
-    @DisplayName("재제출로 최신이 아니게 된 결과지는 어떤 처리도 409이고 새 결과지는 처리할 수 있다")
+    @DisplayName("UT-BE-HEALTH-037 재제출로 최신이 아니게 된 결과지는 어떤 처리도 409이고 새 결과지는 처리할 수 있다")
     void olderSubmissionIsConflict() {
         long newer = support.insertSubmission(assignmentId, employeeAccountId, "2026-12-18 05:00:00", "SUCCEEDED",
                 "2026-11-20", "sample.pdf");
@@ -307,7 +307,7 @@ class ExamSubmissionReviewTest {
     }
 
     @Test
-    @DisplayName("사후관리 대상으로 지정된 뒤에는 승인을 취소할 수 없다")
+    @DisplayName("UT-BE-HEALTH-038 사후관리 대상으로 지정된 뒤에는 승인을 취소할 수 없다")
     void revokeAfterFollowUpIsConflict() {
         review(submission, "{\"action\": \"APPROVED\"}");
         jdbc.update("INSERT INTO follow_up_cases (exam_assignment_id, exam_submission_id, employee_id, "
@@ -322,7 +322,7 @@ class ExamSubmissionReviewTest {
     }
 
     @Test
-    @DisplayName("다른 회사·퇴사한 직원·없는 결과지는 404이다")
+    @DisplayName("UT-BE-HEALTH-039 다른 회사·퇴사한 직원·없는 결과지는 404이다")
     void hiddenSubmissionsAreNotFound() {
         int year = support.examYear(assignmentId);
         long other = support.insertSubmission(support.insertOtherCompanyAssignment(year), employeeAccountId,
@@ -343,7 +343,7 @@ class ExamSubmissionReviewTest {
     }
 
     @Test
-    @DisplayName("인사 담당자·임직원은 403이고 로그인하지 않으면 401이다")
+    @DisplayName("UT-BE-HEALTH-040 인사 담당자·임직원은 403이고 로그인하지 않으면 401이다")
     void otherRolesAreForbidden() {
         for (String email : new String[] {ExamSubmissionTestSupport.HR_EMAIL,
                 ExamSubmissionTestSupport.EMPLOYEE_EMAIL}) {
@@ -359,7 +359,7 @@ class ExamSubmissionReviewTest {
     }
 
     @Test
-    @DisplayName("승인하면 상세의 상태가 검수 완료로, 반려하면 반려로 바뀌어 보이고 반려 알림 정보가 함께 온다")
+    @DisplayName("UT-BE-HEALTH-041 승인하면 상세의 상태가 검수 완료로, 반려하면 반려로 바뀌어 보이고 반려 알림 정보가 함께 온다")
     void detailReflectsReview() {
         review(submission, "{\"action\": \"APPROVED\"}");
         assertThat(detail(submission)).bodyJson().isLenientlyEqualTo("""

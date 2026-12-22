@@ -257,7 +257,7 @@ describe("건강검진 결과 화면", () => {
       return user;
     }
 
-    it("검수 대기 결과지는 승인하면 처리하고 상세를 다시 불러와 결과를 알려 준다", async () => {
+    it("UT-FE-HEALTH-015 검수 대기 결과지는 승인하면 처리하고 상세를 다시 불러와 결과를 알려 준다", async () => {
       const user = await openPending();
       vi.mocked(reviewExamSubmission).mockResolvedValue({});
       vi.mocked(getExamSubmission).mockResolvedValue(
@@ -276,7 +276,7 @@ describe("건강검진 결과 화면", () => {
       expect(getExamSubmissions).toHaveBeenCalledTimes(2);
     });
 
-    it("서버 답이 오기 전에는 버튼이 눌리지 않아 두 번 보내지 않는다", async () => {
+    it("UT-FE-HEALTH-016 서버 답이 오기 전에는 버튼이 눌리지 않아 두 번 보내지 않는다", async () => {
       const user = await openPending();
       let finish;
       vi.mocked(reviewExamSubmission).mockReturnValue(
@@ -294,7 +294,7 @@ describe("건강검진 결과 화면", () => {
       finish({});
     });
 
-    it("반려는 자주 쓰는 사유를 고르면 문장이 채워지고, 사유를 보내며 알림 안내를 보여 준다", async () => {
+    it("UT-FE-HEALTH-017 반려는 자주 쓰는 사유를 고르면 문장이 채워지고, 사유를 보내며 알림 안내를 보여 준다", async () => {
       const user = await openPending();
       vi.mocked(reviewExamSubmission).mockResolvedValue({});
 
@@ -320,7 +320,7 @@ describe("건강검진 결과 화면", () => {
       ).toBeInTheDocument();
     });
 
-    it("사유가 비어 있으면 서버를 부르지 않고 입력 안내를 보여 주며 공백뿐인 사유도 막는다", async () => {
+    it("UT-FE-HEALTH-018 사유가 비어 있으면 서버를 부르지 않고 입력 안내를 보여 주며 공백뿐인 사유도 막는다", async () => {
       const user = await openPending();
 
       await user.click(screen.getByRole("button", { name: "반려" }));
@@ -336,7 +336,7 @@ describe("건강검진 결과 화면", () => {
       expect(reviewExamSubmission).not.toHaveBeenCalled();
     });
 
-    it("사유 칸은 500자까지만 받는다", async () => {
+    it("UT-FE-HEALTH-019 사유 칸은 500자까지만 받는다", async () => {
       const user = await openPending();
 
       await user.click(screen.getByRole("button", { name: "반려" }));
@@ -346,7 +346,7 @@ describe("건강검진 결과 화면", () => {
       ).toHaveAttribute("maxlength", "500");
     });
 
-    it("승인된 결과지는 사유를 적어 승인을 취소할 수 있다", async () => {
+    it("UT-FE-HEALTH-020 승인된 결과지는 사유를 적어 승인을 취소할 수 있다", async () => {
       const user = await openPending({
         reviewStatus: "APPROVED",
         reviews: [
@@ -376,7 +376,7 @@ describe("건강검진 결과 화면", () => {
       });
     });
 
-    it("사후관리 대상으로 지정된 결과지는 승인 취소 버튼이 꺼지고 이유를 알려 준다", async () => {
+    it("UT-FE-HEALTH-021 사후관리 대상으로 지정된 결과지는 승인 취소 버튼이 꺼지고 이유를 알려 준다", async () => {
       await openPending({ reviewStatus: "APPROVED", followUpCaseId: 701 });
 
       expect(screen.getByRole("button", { name: "승인 취소" })).toBeDisabled();
@@ -387,7 +387,7 @@ describe("건강검진 결과 화면", () => {
       ).toBeInTheDocument();
     });
 
-    it("본인 결과지는 세 버튼이 모두 꺼진다", async () => {
+    it("UT-FE-HEALTH-022 본인 결과지는 세 버튼이 모두 꺼진다", async () => {
       await openPending({ ownRecord: true });
 
       for (const name of ["승인", "반려", "승인 취소"]) {
@@ -398,7 +398,7 @@ describe("건강검진 결과 화면", () => {
       ).toBeInTheDocument();
     });
 
-    it("이미 반려했거나 다시 제출 전의 결과지는 처리 버튼이 모두 꺼진다", async () => {
+    it("UT-FE-HEALTH-023 이미 반려했거나 다시 제출 전의 결과지는 처리 버튼이 모두 꺼진다", async () => {
       await openPending({ reviewStatus: "REJECTED" });
 
       for (const name of ["승인", "반려", "승인 취소"]) {
@@ -406,7 +406,7 @@ describe("건강검진 결과 화면", () => {
       }
     });
 
-    it("검진일과 판정을 못 읽었으면 입력 없이 승인할 수 없고, 입력하면 함께 보낸다", async () => {
+    it("UT-FE-HEALTH-024 검진일과 판정을 못 읽었으면 입력 없이 승인할 수 없고, 입력하면 함께 보낸다", async () => {
       const user = await openPending({
         examinedOn: null,
         judgments: [],
@@ -441,7 +441,7 @@ describe("건강검진 결과 화면", () => {
       });
     });
 
-    it("이미 읽힌 값은 입력 칸을 보여 주지 않고 보내지도 않는다", async () => {
+    it("UT-FE-HEALTH-025 이미 읽힌 값은 입력 칸을 보여 주지 않고 보내지도 않는다", async () => {
       await openPending();
 
       expect(screen.queryByLabelText(/검진일/)).not.toBeInTheDocument();
@@ -450,7 +450,7 @@ describe("건강검진 결과 화면", () => {
       ).not.toBeInTheDocument();
     });
 
-    it("처리에 실패하면 서버 문구를 보여 주고 버튼을 다시 쓸 수 있다", async () => {
+    it("UT-FE-HEALTH-026 처리에 실패하면 서버 문구를 보여 주고 버튼을 다시 쓸 수 있다", async () => {
       const user = await openPending();
       vi.mocked(reviewExamSubmission).mockRejectedValue({
         response: {
@@ -474,7 +474,7 @@ describe("건강검진 결과 화면", () => {
       expect(getExamSubmission).toHaveBeenCalledTimes(1);
     });
 
-    it("직접 입력으로 승인한 이력에는 직접 입력 표시가 붙는다", async () => {
+    it("UT-FE-HEALTH-027 직접 입력으로 승인한 이력에는 직접 입력 표시가 붙는다", async () => {
       await openPending({
         reviewStatus: "APPROVED",
         followUpCaseId: 701,
