@@ -42,6 +42,8 @@ dependencies {
     // Argon2id 비밀번호 해시(Spring Security Argon2PasswordEncoder가 내부에서 사용)
     implementation 'org.bouncycastle:bcprov-jdk18on:1.87'
     testImplementation 'org.springframework.boot:spring-boot-starter-security-test'
+    // 이메일 발송
+    implementation 'org.springframework.boot:spring-boot-starter-mail'
 }
 
 tasks.named('test') {
