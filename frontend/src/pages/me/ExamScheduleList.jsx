@@ -1,6 +1,8 @@
+import { useNavigate } from "react-router";
 import Card from "../../components/display/Card";
 import DataTable from "../../components/display/DataTable";
 import StatusBadge from "../../components/display/StatusBadge";
+import Button from "../../components/form/Button";
 import {
   ATTENDANCE_STATUS_VIEW,
   EXAM_TYPE_LABELS,
@@ -49,11 +51,29 @@ const COLUMNS = [
  * @param {{ items: object[] }} props API-EMP-002의 data.items
  */
 export default function ExamScheduleList({ items }) {
+  const navigate = useNavigate();
+  const columns = [
+    ...COLUMNS,
+    {
+      key: "submission",
+      header: "결과지",
+      render: ({ assignmentId, examYear, examType }) => (
+        <Button
+          variant="outline"
+          size="sm"
+          aria-label={`${examYear}년 ${EXAM_TYPE_LABELS[examType] ?? examType} 결과지 제출`}
+          onClick={() => navigate(`/me/exams/${assignmentId}/submit`)}
+        >
+          결과지 제출
+        </Button>
+      ),
+    },
+  ];
   return (
     <Card title="검진 일정">
       <DataTable
         label="내 검진 일정"
-        columns={COLUMNS}
+        columns={columns}
         rows={items}
         bleed
         getRowKey={(row) => row.assignmentId}
