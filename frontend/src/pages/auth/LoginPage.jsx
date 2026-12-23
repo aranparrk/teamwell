@@ -23,6 +23,16 @@ const Form = styled.form`
   gap: var(--space-lg);
 `;
 
+const Footer = styled.div`
+  display: grid;
+  gap: var(--space-sm);
+`;
+
+const SignupLink = styled(Link)`
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-brand);
+`;
+
 const DevLink = styled(Link)`
   font-size: var(--font-size-caption);
   color: var(--color-text-muted);
@@ -79,12 +89,20 @@ export default function LoginPage() {
       title="로그인"
       description="TeamWell 계정 이메일과 비밀번호를 입력해 주세요."
       footer={
-        // 개발용 로그인은 내 PC 개발 서버(npm run dev)에서만 보인다. 배포 빌드에는 없다.
-        import.meta.env.DEV && (
-          <DevLink to="/dev-login">개발용 로그인(시드 계정)</DevLink>
-        )
+        <Footer>
+          <p>
+            처음 이용하시나요? <SignupLink to="/signup">회원가입</SignupLink>
+          </p>
+          {/* 개발용 로그인은 내 PC 개발 서버(npm run dev)에서만 보인다. 배포 빌드에는 없다. */}
+          {import.meta.env.DEV && (
+            <DevLink to="/dev-login">개발용 로그인(시드 계정)</DevLink>
+          )}
+        </Footer>
       }
     >
+      {location.state?.signupCompleted && !errorMessage && (
+        <Alert tone="success">가입이 완료되었습니다.</Alert>
+      )}
       <Form onSubmit={handleSubmit} noValidate>
         <FormField id="login-email" label="이메일" error={fieldErrors.email}>
           <Input
