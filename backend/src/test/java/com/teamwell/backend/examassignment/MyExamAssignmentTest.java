@@ -64,7 +64,7 @@ class MyExamAssignmentTest {
     }
 
     @Test
-    @DisplayName("목록은 본인 일정만 기한이 늦은 순으로 준다")
+    @DisplayName("UT-BE-EMP-001 목록은 본인 일정만 기한이 늦은 순으로 준다")
     void listReturnsOnlyMineOrderedByDueOnDesc() {
         long lastYearId = insertCompleted(year - 1);
 
@@ -88,7 +88,7 @@ class MyExamAssignmentTest {
     }
 
     @Test
-    @DisplayName("연도·종류·수검 상태로 거르고, 맞는 일정이 없으면 빈 목록을 준다")
+    @DisplayName("UT-BE-EMP-002 연도·종류·수검 상태로 거르고, 맞는 일정이 없으면 빈 목록을 준다")
     void listFilters() {
         long lastYearId = insertCompleted(year - 1);
 
@@ -102,7 +102,7 @@ class MyExamAssignmentTest {
     }
 
     @Test
-    @DisplayName("정렬 방향과 페이지를 지정할 수 있다")
+    @DisplayName("UT-BE-EMP-003 정렬 방향과 페이지를 지정할 수 있다")
     void listSortsAndPages() {
         long lastYearId = insertCompleted(year - 1);
 
@@ -114,16 +114,16 @@ class MyExamAssignmentTest {
         assertThat(second.path("items").get(0).path("assignmentId").asLong()).isEqualTo(regularId);
     }
 
-    @ParameterizedTest
+    @ParameterizedTest(name = "UT-BE-EMP-004 [{index}] {0}")
     @ValueSource(strings = {"size=101", "size=0", "page=-1", "sort=name,asc", "examType=WRONG",
             "attendanceStatus=WRONG", "examYear=99999"})
-    @DisplayName("허용하지 않은 조회 조건은 400 VALIDATION_FAILED")
+    @DisplayName("UT-BE-EMP-004 허용하지 않은 조회 조건은 400 VALIDATION_FAILED")
     void listRejectsInvalidQuery(String query) {
         assertError(get(BASE_URI + "?" + query, token), HttpStatus.BAD_REQUEST, "VALIDATION_FAILED");
     }
 
     @Test
-    @DisplayName("상세는 본인 일정 한 건을 주고, 정기검진은 사후관리 ID가 null이다")
+    @DisplayName("UT-BE-EMP-005 상세는 본인 일정 한 건을 주고, 정기검진은 사후관리 ID가 null이다")
     void detailReturnsMine() {
         JsonNode data = getData(BASE_URI + "/" + regularId);
 
@@ -136,7 +136,7 @@ class MyExamAssignmentTest {
     }
 
     @Test
-    @DisplayName("다른 사람의 일정과 없는 일정은 똑같이 404 RESOURCE_NOT_FOUND")
+    @DisplayName("UT-BE-EMP-006 다른 사람의 일정과 없는 일정은 똑같이 404 RESOURCE_NOT_FOUND")
     void detailHidesOthers() {
         long othersId = regularAssignmentId(employeeIdByEmail(EMPLOYEE2_EMAIL));
 
@@ -145,14 +145,14 @@ class MyExamAssignmentTest {
     }
 
     @Test
-    @DisplayName("숫자가 아닌 일정 ID는 400 VALIDATION_FAILED")
+    @DisplayName("UT-BE-EMP-007 숫자가 아닌 일정 ID는 400 VALIDATION_FAILED")
     void detailRejectsNonNumericId() {
         assertError(get(BASE_URI + "/abc", token), HttpStatus.BAD_REQUEST, "VALIDATION_FAILED");
     }
 
-    @ParameterizedTest
+    @ParameterizedTest(name = "UT-BE-EMP-008 [{index}] {0}")
     @ValueSource(strings = {"hr@teamwell.test", "health@teamwell.test"})
-    @DisplayName("인사·보건 담당자도 본인 일정을 본다")
+    @DisplayName("UT-BE-EMP-008 인사·보건 담당자도 본인 일정을 본다")
     void managersSeeTheirOwn(String email) {
         long ownId = regularAssignmentId(employeeIdByEmail(email));
 
@@ -163,7 +163,7 @@ class MyExamAssignmentTest {
     }
 
     @Test
-    @DisplayName("소속이 없는 운영자와 로그인 뒤 퇴사한 임직원은 403 FORBIDDEN")
+    @DisplayName("UT-BE-EMP-009 소속이 없는 운영자와 로그인 뒤 퇴사한 임직원은 403 FORBIDDEN")
     void rejectsWithoutAffiliation() {
         assertError(get(BASE_URI, login("operator@teamwell.test")), HttpStatus.FORBIDDEN, "FORBIDDEN");
 
@@ -175,7 +175,7 @@ class MyExamAssignmentTest {
     }
 
     @Test
-    @DisplayName("로그인하지 않으면 401 AUTH_REQUIRED")
+    @DisplayName("UT-BE-EMP-010 로그인하지 않으면 401 AUTH_REQUIRED")
     void requiresLogin() {
         assertError(mvc.get().uri(BASE_URI).exchange(), HttpStatus.UNAUTHORIZED, "AUTH_REQUIRED");
     }
