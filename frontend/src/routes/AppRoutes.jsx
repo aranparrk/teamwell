@@ -6,6 +6,10 @@ import Spinner from "../components/feedback/Spinner";
 import DevLoginPage from "../pages/auth/DevLoginPage";
 import LoginPage from "../pages/auth/LoginPage";
 import MyHealthHomePage from "../pages/me/MyHealthHomePage";
+import AiReviewsPage from "../healthManager/pages/aiReviews/AiReviewsPage";
+import DashboardPage from "../healthManager/pages/dashboard/DashboardPage";
+import ExamResultsPage from "../healthManager/pages/examResults/ExamResultsPage";
+import FollowUpCasesPage from "../healthManager/pages/followUps/FollowUpCasesPage";
 import NotFoundPage from "../pages/NotFoundPage";
 import PlaceholderPage from "../pages/PlaceholderPage";
 import AppShell from "./AppShell";
@@ -73,6 +77,11 @@ export default function AppRoutes() {
 
       <Route element={<RequireAuth allowedRoles={[ROLES.HEALTH_MANAGER]} />}>
         <Route path="/health" element={<AppShell area="health" />}>
+          {/* 먼저 적은 길이 우선이라, 같은 주소의 빈 화면 자리보다 실제 화면이 열린다. */}
+          <Route index element={<DashboardPage />} />
+          <Route path="exam-results" element={<ExamResultsPage />} />
+          <Route path="follow-up-cases" element={<FollowUpCasesPage />} />
+          <Route path="ai-reviews" element={<AiReviewsPage />} />
           {placeholderRoutes("health")}
         </Route>
       </Route>
