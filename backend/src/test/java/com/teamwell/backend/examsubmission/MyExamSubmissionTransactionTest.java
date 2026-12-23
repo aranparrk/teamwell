@@ -96,7 +96,7 @@ class MyExamSubmissionTransactionTest {
     }
 
     @Test
-    @DisplayName("같은 검진 건에 동시에 두 번 내면 한 번만 접수되고 나머지는 409, 파일도 하나만 남는다")
+    @DisplayName("UT-BE-EMP-022 같은 검진 건에 동시에 두 번 내면 한 번만 접수되고 나머지는 409, 파일도 하나만 남는다")
     void concurrentSubmissionIsAcceptedOnce() throws Exception {
         long before = fileCount();
         Callable<String> request = () -> {
@@ -130,7 +130,7 @@ class MyExamSubmissionTransactionTest {
     }
 
     @Test
-    @DisplayName("DB 저장이 취소되면 저장했던 파일을 지운다")
+    @DisplayName("UT-BE-EMP-023 DB 저장이 취소되면 저장했던 파일을 지운다")
     void deletesFileWhenRolledBack() throws IOException {
         long before = fileCount();
 

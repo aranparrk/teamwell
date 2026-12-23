@@ -88,7 +88,7 @@ class MyExamSubmissionTest {
     }
 
     @Test
-    @DisplayName("동의하고 PDF를 처음 내면 202 PENDING으로 접수하고 동의 버전·시각과 파일을 저장한다")
+    @DisplayName("UT-BE-EMP-011 동의하고 PDF를 처음 내면 202 PENDING으로 접수하고 동의 버전·시각과 파일을 저장한다")
     void firstSubmissionIsAccepted() throws IOException {
         byte[] content = pdfBytes(2000);
         String examinedOn = LocalDate.now(ZoneId.of("Asia/Seoul")).toString();
@@ -115,9 +115,9 @@ class MyExamSubmissionTest {
                 assignmentId)).isEqualTo("NOT_EXAMINED");
     }
 
-    @ParameterizedTest
+    @ParameterizedTest(name = "UT-BE-EMP-012 [{index}] {0}")
     @ValueSource(strings = {"false", "missing"})
-    @DisplayName("동의하지 않았거나 동의 값이 없으면 400이고 파일도 제출 행도 만들지 않는다")
+    @DisplayName("UT-BE-EMP-012 동의하지 않았거나 동의 값이 없으면 400이고 파일도 제출 행도 만들지 않는다")
     void rejectsWithoutConsent(String consent) throws IOException {
         Map<String, String> params = consent.equals("missing")
                 ? Map.of("consentPolicyVersion", consentVersion)
@@ -127,14 +127,14 @@ class MyExamSubmissionTest {
     }
 
     @Test
-    @DisplayName("동의문 버전이 다르면 409 CONSENT_VERSION_MISMATCH이고 아무것도 저장하지 않는다")
+    @DisplayName("UT-BE-EMP-013 동의문 버전이 다르면 409 CONSENT_VERSION_MISMATCH이고 아무것도 저장하지 않는다")
     void rejectsOldConsentVersion() throws IOException {
         assertRejected(submit(pdf(), Map.of("consentAgreed", "true", "consentPolicyVersion", "old-version")),
                 HttpStatus.CONFLICT, "CONSENT_VERSION_MISMATCH");
     }
 
     @Test
-    @DisplayName("파일이 없거나 비었거나 검진일이 미래·잘못된 형식이면 400")
+    @DisplayName("UT-BE-EMP-014 파일이 없거나 비었거나 검진일이 미래·잘못된 형식이면 400")
     void rejectsInvalidInput() throws IOException {
         assertRejected(submit(null, consent()), HttpStatus.BAD_REQUEST, "VALIDATION_FAILED");
         assertRejected(submit(pdf("empty.pdf", new byte[0]), consent()), HttpStatus.BAD_REQUEST,
@@ -147,7 +147,7 @@ class MyExamSubmissionTest {
     }
 
     @Test
-    @DisplayName("10,485,760바이트는 받고 1바이트라도 넘으면 413 FILE_TOO_LARGE")
+    @DisplayName("UT-BE-EMP-015 10,485,760바이트는 받고 1바이트라도 넘으면 413 FILE_TOO_LARGE")
     void checksSizeBoundary() throws IOException {
         assertRejected(submit(pdf("big.pdf", pdfBytes(MAX_BYTES + 1)), consent()), HttpStatus.CONTENT_TOO_LARGE,
                 "FILE_TOO_LARGE");
@@ -155,7 +155,7 @@ class MyExamSubmissionTest {
     }
 
     @Test
-    @DisplayName("형식 이름이나 파일 앞부분이 PDF가 아니면 415 UNSUPPORTED_MEDIA_TYPE")
+    @DisplayName("UT-BE-EMP-016 형식 이름이나 파일 앞부분이 PDF가 아니면 415 UNSUPPORTED_MEDIA_TYPE")
     void rejectsNonPdf() throws IOException {
         assertRejected(submit(new MockMultipartFile("file", "a.png", "image/png", pdfBytes(100)), consent()),
                 HttpStatus.UNSUPPORTED_MEDIA_TYPE, "UNSUPPORTED_MEDIA_TYPE");
@@ -163,19 +163,19 @@ class MyExamSubmissionTest {
                 HttpStatus.UNSUPPORTED_MEDIA_TYPE, "UNSUPPORTED_MEDIA_TYPE");
     }
 
-    @ParameterizedTest
+    @ParameterizedTest(name = "UT-BE-EMP-017 [{index}] {0} {1}")
     @CsvSource({"PENDING,", "PROCESSING,", "SUCCEEDED,", "SUCCEEDED,APPROVED", "SUCCEEDED,APPROVAL_REVOKED",
             "FAILED,APPROVED", "FAILED,APPROVAL_REVOKED"})
-    @DisplayName("추출 중·검수 대기(승인 취소 포함)·승인 상태에서 다시 내면 409 INVALID_STATE")
+    @DisplayName("UT-BE-EMP-017 추출 중·검수 대기(승인 취소 포함)·승인 상태에서 다시 내면 409 INVALID_STATE")
     void rejectsResubmissionInProgress(String extractionStatus, String reviewAction) throws IOException {
         insertPrevious(extractionStatus, reviewAction);
 
         assertRejected(submit(pdf(), consent()), HttpStatus.CONFLICT, "INVALID_STATE");
     }
 
-    @ParameterizedTest
+    @ParameterizedTest(name = "UT-BE-EMP-018 [{index}] {0} {1}")
     @CsvSource({"SUCCEEDED,REJECTED", "FAILED,REJECTED", "FAILED,"})
-    @DisplayName("반려되거나 추출에 실패한 건은 새 행으로 다시 내고 이전 제출은 남는다")
+    @DisplayName("UT-BE-EMP-018 반려되거나 추출에 실패한 건은 새 행으로 다시 내고 이전 제출은 남는다")
     void acceptsResubmission(String extractionStatus, String reviewAction) {
         long previousId = insertPrevious(extractionStatus, reviewAction);
 
@@ -187,7 +187,7 @@ class MyExamSubmissionTest {
     }
 
     @Test
-    @DisplayName("다른 사람의 일정과 없는 일정은 404 RESOURCE_NOT_FOUND")
+    @DisplayName("UT-BE-EMP-019 다른 사람의 일정과 없는 일정은 404 RESOURCE_NOT_FOUND")
     void hidesOthers() throws IOException {
         long othersId = support.regularAssignmentId(support.employeeIdByEmail("employee2@teamwell.test"));
 
@@ -196,7 +196,7 @@ class MyExamSubmissionTest {
     }
 
     @Test
-    @DisplayName("보건 담당자도 본인 결과지를 낸다")
+    @DisplayName("UT-BE-EMP-020 보건 담당자도 본인 결과지를 낸다")
     void healthManagerSubmitsOwn() {
         long ownId = insertAssignment(ExamSubmissionTestSupport.HEALTH_EMAIL);
 
@@ -205,7 +205,7 @@ class MyExamSubmissionTest {
     }
 
     @Test
-    @DisplayName("운영자·퇴사자는 403, 로그인하지 않으면 401")
+    @DisplayName("UT-BE-EMP-021 운영자·퇴사자는 403, 로그인하지 않으면 401")
     void requiresAffiliation() throws IOException {
         assertRejected(submit(assignmentId, pdf(), consent(), support.login("operator@teamwell.test")),
                 HttpStatus.FORBIDDEN, "FORBIDDEN");

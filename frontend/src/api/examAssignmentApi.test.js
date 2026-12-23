@@ -42,7 +42,7 @@ describe("getExamAssignment", () => {
     client.defaults.adapter = originalAdapter;
   });
 
-  it("일정 ID를 주소에 넣고 응답의 data를 꺼내 준다", async () => {
+  it("UT-FE-EMP-011 일정 ID를 주소에 넣고 응답의 data를 꺼내 준다", async () => {
     let sent;
     client.defaults.adapter = async (config) => {
       sent = config;

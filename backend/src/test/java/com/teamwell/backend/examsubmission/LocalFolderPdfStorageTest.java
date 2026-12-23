@@ -53,7 +53,7 @@ class LocalFolderPdfStorageTest {
     }
 
     @Test
-    @DisplayName("저장하면 새 이름으로 쓰고, 지우면 없어지며, 없는 파일을 지워도 실패하지 않는다")
+    @DisplayName("UT-BE-EMP-024 저장하면 새 이름으로 쓰고, 지우면 없어지며, 없는 파일을 지워도 실패하지 않는다")
     void storesAndDeletes() throws IOException {
         LocalFolderPdfStorage storage = new LocalFolderPdfStorage(root.resolve("new-dir").toString());
 
@@ -70,7 +70,7 @@ class LocalFolderPdfStorageTest {
     }
 
     @Test
-    @DisplayName("쓰다가 실패하면 쓰다 만 파일을 남기지 않는다")
+    @DisplayName("UT-BE-EMP-025 쓰다가 실패하면 쓰다 만 파일을 남기지 않는다")
     void leavesNoPartialFile() throws IOException {
         InputStreamSource broken = () -> new SequenceInputStream(
                 new ByteArrayInputStream("%PDF-".getBytes(StandardCharsets.US_ASCII)),
@@ -87,7 +87,7 @@ class LocalFolderPdfStorageTest {
     }
 
     @Test
-    @DisplayName("저장 폴더 밖의 파일은 지우지 않는다")
+    @DisplayName("UT-BE-EMP-026 저장 폴더 밖의 파일은 지우지 않는다")
     void doesNotDeleteOutsideStorageDir() throws IOException {
         Path storage = Files.createDirectory(root.resolve("storage"));
         Path secret = Files.writeString(root.resolve("secret.txt"), "가짜 비밀");

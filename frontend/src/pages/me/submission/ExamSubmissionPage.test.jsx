@@ -68,7 +68,7 @@ describe("ExamSubmissionPage", () => {
     vi.mocked(submitExamResult).mockReset();
   });
 
-  it("동의해야 제출할 수 있고, 접수되면 완료를 알린다", async () => {
+  it("UT-FE-EMP-017 동의해야 제출할 수 있고, 접수되면 완료를 알린다", async () => {
     vi.mocked(submitExamResult).mockResolvedValue({ submissionId: 31 });
     renderPage();
     await openConsent();
@@ -91,7 +91,7 @@ describe("ExamSubmissionPage", () => {
     expect(screen.getByText("나의 건강 홈 화면")).toBeInTheDocument();
   });
 
-  it("동의 팝업을 취소하면 보내지 않고, 다시 열면 동의가 풀려 있다", async () => {
+  it("UT-FE-EMP-018 동의 팝업을 취소하면 보내지 않고, 다시 열면 동의가 풀려 있다", async () => {
     renderPage();
     await openConsent();
     await userEvent.click(screen.getByRole("checkbox"));
@@ -104,7 +104,7 @@ describe("ExamSubmissionPage", () => {
     expect(screen.getByRole("checkbox")).not.toBeChecked();
   });
 
-  it("파일을 고르지 않으면 동의 팝업을 열지 않고 안내한다", async () => {
+  it("UT-FE-EMP-019 파일을 고르지 않으면 동의 팝업을 열지 않고 안내한다", async () => {
     renderPage();
     await userEvent.click(
       await screen.findByRole("button", { name: "제출하기" }),
@@ -114,7 +114,7 @@ describe("ExamSubmissionPage", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
-  it("서버가 거절하면 서버가 준 문구를 보여 주고 완료로 바꾸지 않는다", async () => {
+  it("UT-FE-EMP-020 서버가 거절하면 서버가 준 문구를 보여 주고 완료로 바꾸지 않는다", async () => {
     const message = "이미 낸 결과지를 읽고 있습니다.";
     vi.mocked(submitExamResult).mockRejectedValue({
       response: { data: { error: { code: "INVALID_STATE", message } } },
@@ -128,7 +128,7 @@ describe("ExamSubmissionPage", () => {
     expect(screen.getByRole("button", { name: "동의하고 제출" })).toBeEnabled();
   });
 
-  it("일정을 불러오지 못하면 다시 시도할 수 있다", async () => {
+  it("UT-FE-EMP-021 일정을 불러오지 못하면 다시 시도할 수 있다", async () => {
     vi.mocked(getExamAssignment)
       .mockReset()
       .mockRejectedValueOnce(new Error("network"))

@@ -25,7 +25,7 @@ describe("submitExamResult", () => {
     return captured;
   }
 
-  it("파일과 동의 값을 폼으로 보내고 응답의 data를 꺼내 준다", async () => {
+  it("UT-FE-EMP-012 파일과 동의 값을 폼으로 보내고 응답의 data를 꺼내 준다", async () => {
     const captured = captureRequest();
 
     const result = await submitExamResult(12, {
@@ -43,7 +43,7 @@ describe("submitExamResult", () => {
     expect(result).toEqual({ submissionId: 31 });
   });
 
-  it("검진일을 비우면 보내지 않는다", async () => {
+  it("UT-FE-EMP-013 검진일을 비우면 보내지 않는다", async () => {
     const captured = captureRequest();
 
     await submitExamResult(12, {
