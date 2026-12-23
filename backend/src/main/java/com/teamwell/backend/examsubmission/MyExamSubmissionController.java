@@ -59,7 +59,7 @@ public class MyExamSubmissionController {
             @RequestParam(required = false)
             @NotNull(message = "건강정보 처리에 동의해 주세요.")
             @AssertTrue(message = "건강정보 처리에 동의해 주세요.") Boolean consentAgreed,
-            @Parameter(description = "화면에 보여 준 동의문 버전", example = "v0.1")
+            @Parameter(description = "화면에 보여 준 동의문 버전", example = "v0.2")
             @RequestParam(required = false)
             @NotBlank(message = "동의문 버전이 없습니다. 화면을 새로 불러와 주세요.")
             @Size(max = 30, message = "동의문 버전은 30자 이내여야 합니다.") String consentPolicyVersion
