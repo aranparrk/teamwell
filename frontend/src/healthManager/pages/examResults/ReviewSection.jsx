@@ -5,9 +5,10 @@ import {
   REVIEW_STATUSES,
   formatSubmittedAt,
 } from "./examResultLabels";
+import ReviewActions from "./ReviewActions";
 
-/** 결과지 확인 상태와 승인·반려 이력을 보여 줘요. 승인·반려 버튼은 다른 이슈에서 붙여요. */
-export default function ReviewSection({ detail }) {
+/** 결과지 확인 상태, 승인·반려·승인 취소 버튼, 처리 이력을 보여 줘요. */
+export default function ReviewSection({ detail, onReviewed }) {
   const { reviewStatus, reviews, rejectionNotice } = detail;
   const { label, tone } = REVIEW_STATUSES[reviewStatus];
   const lastRejection = reviews.findLast(({ action }) => action === "REJECTED");
@@ -19,6 +20,8 @@ export default function ReviewSection({ detail }) {
         <Badge tone={tone}>{label}</Badge>
         {!detail.latest && <Badge tone="neutral">다시 제출 전의 결과지</Badge>}
       </Row>
+
+      <ReviewActions detail={detail} onReviewed={onReviewed} />
 
       {reviewStatus === "REJECTED" && lastRejection?.reason && (
         <Body>반려 사유: {lastRejection.reason}</Body>
@@ -41,6 +44,7 @@ export default function ReviewSection({ detail }) {
                 {REVIEW_ACTIONS[review.action]}
                 {review.reviewerName && ` · ${review.reviewerName}`}
                 {review.reason && ` · ${review.reason}`}
+                {review.examInfoManuallyEntered && " · 검진일·판정 직접 입력"}
               </Muted>
             </li>
           ))}

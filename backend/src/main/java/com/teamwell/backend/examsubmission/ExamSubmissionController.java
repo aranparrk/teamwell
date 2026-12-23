@@ -9,6 +9,7 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Pattern;
@@ -16,29 +17,36 @@ import org.springframework.core.io.Resource;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 보건 담당자의 검진 결과 조회 API(API-HEALTH-001~003). 접근 역할은 SecurityConfig가 HEALTH_MANAGER로 막는다.
+ * 보건 담당자의 검진 결과 API(API-HEALTH-001~004). 접근 역할은 SecurityConfig가 HEALTH_MANAGER로 막는다.
  */
-@Tag(name = "검진 결과 API", description = "검진 결과 목록 조회, 검진 결과 상세 조회, 원본 PDF 보기·내려받기")
+@Tag(name = "검진 결과 API",
+        description = "검진 결과 목록 조회, 검진 결과 상세 조회, 원본 PDF 보기·내려받기, 결과지 승인·반려·승인 취소")
 @Validated
 @RestController
 @RequestMapping("/api/v1/exam-submissions")
 public class ExamSubmissionController {
 
     private final ExamSubmissionService examSubmissionService;
+    private final ExamSubmissionReviewService reviewService;
 
-    public ExamSubmissionController(ExamSubmissionService examSubmissionService) {
+    public ExamSubmissionController(ExamSubmissionService examSubmissionService,
+            ExamSubmissionReviewService reviewService) {
         this.examSubmissionService = examSubmissionService;
+        this.reviewService = reviewService;
     }
 
     @Operation(summary = "검진 결과 목록 조회",
@@ -105,5 +113,21 @@ public class ExamSubmissionController {
                 .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
                 .cacheControl(CacheControl.noStore())   // 건강정보라 브라우저·프록시에 저장하지 않는다.
                 .body(pdf.resource());
+    }
+
+    @Operation(summary = "결과지 승인·반려·승인 취소",
+            description = "결과지에 승인, 반려, 승인 취소 중 하나를 검수 이력으로 추가하고, 반려하면 임직원에게 알림을 보냅니다.")
+    @ApiResponse(responseCode = "403", description = "보건 담당자 본인의 결과지 (FORBIDDEN)")
+    @ApiResponse(responseCode = "404", description = "없는 결과지이거나 다른 기업·퇴사 직원의 결과지 (RESOURCE_NOT_FOUND)")
+    @ApiResponse(responseCode = "409",
+            description = "최신 결과지가 아님, 현재 상태에서 할 수 없는 처리, 검진일·판정이 비었는데 입력 없이 승인, 사후관리 지정 후 승인 취소 (INVALID_STATE)")
+    @PostMapping("/{submissionId}/reviews")
+    public ResponseEntity<DataResponse<ExamSubmissionReviewResponse>> createReview(
+            @AuthenticationPrincipal AuthenticatedAccount principal,
+            @PathVariable Long submissionId,
+            @Valid @RequestBody ExamSubmissionReviewRequest request
+    ) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(DataResponse.of(reviewService.review(principal, submissionId, request)));
     }
 }

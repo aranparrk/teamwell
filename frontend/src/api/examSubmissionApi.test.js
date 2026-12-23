@@ -6,6 +6,7 @@ import {
   getExamSubmission,
   getExamSubmissionPdf,
   getExamSubmissions,
+  reviewExamSubmission,
 } from "./examSubmissionApi";
 
 // 실제 서버 대신 요청을 기록하고 정해 둔 응답을 돌려주는 가짜 adapter
@@ -113,5 +114,50 @@ describe("검진 결과 API 함수", () => {
     const error = await getExamSubmissionPdf(501).catch((caught) => caught);
 
     expect(getErrorMessage(error)).toBe("PDF 파일을 불러오지 못했습니다.");
+  });
+
+  it("UT-FE-HEALTH-013 검수 처리는 POST로 보내고 data를 꺼내 준다", async () => {
+    const calls = mockServer(() => ({
+      status: 201,
+      data: {
+        data: {
+          reviewId: 701,
+          submissionId: 501,
+          action: "REJECTED",
+          reviewStatus: "REJECTED",
+          notificationId: 801,
+          deliveryStatus: "SENT",
+        },
+      },
+    }));
+
+    const result = await reviewExamSubmission(501, {
+      action: "REJECTED",
+      reason: "쪽 누락",
+    });
+
+    expect(calls[0].method).toBe("post");
+    expect(calls[0].url).toBe("/exam-submissions/501/reviews");
+    expect(JSON.parse(calls[0].data)).toEqual({
+      action: "REJECTED",
+      reason: "쪽 누락",
+    });
+    expect(result.reviewStatus).toBe("REJECTED");
+    expect(result.deliveryStatus).toBe("SENT");
+  });
+
+  it("UT-FE-HEALTH-014 검수 처리가 409이면 서버가 준 한국어 문구를 읽을 수 있게 그대로 던진다", async () => {
+    mockServer(() => ({
+      status: 409,
+      data: {
+        error: { code: "INVALID_STATE", message: "이미 처리된 결과지예요." },
+      },
+    }));
+
+    const error = await reviewExamSubmission(501, {
+      action: "APPROVED",
+    }).catch((caught) => caught);
+
+    expect(getErrorMessage(error)).toBe("이미 처리된 결과지예요.");
   });
 });
