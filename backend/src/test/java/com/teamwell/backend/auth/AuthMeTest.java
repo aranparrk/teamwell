@@ -116,6 +116,24 @@ class AuthMeTest {
         assertThat(mvc.get().uri(ME_PATH).exchange()).hasStatus(HttpStatus.UNAUTHORIZED);
     }
 
+    @Test
+    @DisplayName("UT-BE-AUTH-032 개발용 토큰(세션 없음)으로도 내 정보를 받고, 로그아웃은 204다")
+    void devTokenWithoutSessionWorks() {
+        MvcTestResult issued = mvc.post().uri("/api/v1/dev/tokens")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\": \"hr@teamwell.test\"}")
+                .exchange();
+        String devToken = objectMapper.readTree(issued.getResponse().getContentAsByteArray())
+                .path("accessToken").asString();
+
+        assertThat(me(devToken)).hasStatus(HttpStatus.OK).bodyJson().isLenientlyEqualTo("""
+                {"data": {"email": "hr@teamwell.test", "role": "COMPANY_ADMIN", "name": "테스트인사"}}
+                """);
+        assertThat(mvc.post().uri("/api/v1/auth/logout")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + devToken))
+                .hasStatus(HttpStatus.NO_CONTENT);
+    }
+
     private String loginAndGetAccessToken(String email) {
         MvcTestResult result = mvc.post().uri("/api/v1/auth/login")
                 .contentType(MediaType.APPLICATION_JSON)
