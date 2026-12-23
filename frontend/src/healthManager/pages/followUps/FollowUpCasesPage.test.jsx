@@ -1,5 +1,6 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter, Route, Routes } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createFollowUpCase,
@@ -7,6 +8,7 @@ import {
   getFollowUpCase,
   getFollowUpCases,
 } from "../../../api/followUpApi";
+import { createFollowUpDraft } from "../../../api/followUpDraftApi";
 import FollowUpCasesPage from "./FollowUpCasesPage";
 
 // 서버를 부르지 않고 API 결과를 직접 정한다.
@@ -15,6 +17,10 @@ vi.mock("../../../api/followUpApi", () => ({
   createFollowUpCase: vi.fn(),
   getFollowUpCases: vi.fn(),
   getFollowUpCase: vi.fn(),
+}));
+
+vi.mock("../../../api/followUpDraftApi", () => ({
+  createFollowUpDraft: vi.fn(),
 }));
 
 // jsdom에는 <dialog>의 showModal이 없어서 열림만 흉내 낸다.
@@ -29,6 +35,7 @@ beforeEach(() => {
   vi.mocked(createFollowUpCase).mockReset();
   vi.mocked(getFollowUpCases).mockReset();
   vi.mocked(getFollowUpCase).mockReset();
+  vi.mocked(createFollowUpDraft).mockReset();
   vi.mocked(getFollowUpCases).mockResolvedValue(casePage([caseRow()]));
   vi.mocked(getFollowUpCandidates).mockResolvedValue(
     candidatePage([candidate()]),
@@ -159,7 +166,7 @@ const casesTable = () =>
 
 describe("사후관리 대상자 화면", () => {
   it("UT-FE-HEALTH-040 대상자 목록과 상태별 인원을 보여 준다", async () => {
-    render(<FollowUpCasesPage />);
+    render(<FollowUpCasesPage />, { wrapper: MemoryRouter });
 
     const table = await casesTable();
     expect(within(table).getByText("테스트직원일")).toBeInTheDocument();
@@ -180,7 +187,7 @@ describe("사후관리 대상자 화면", () => {
   it("UT-FE-HEALTH-041 진행 상태를 고르면 그 조건으로 목록을 다시 부르고 첫 쪽으로 돌아간다", async () => {
     const user = userEvent.setup();
 
-    render(<FollowUpCasesPage />);
+    render(<FollowUpCasesPage />, { wrapper: MemoryRouter });
     await casesTable();
     await user.selectOptions(
       screen.getByRole("combobox", { name: "진행 상태" }),
@@ -198,7 +205,7 @@ describe("사후관리 대상자 화면", () => {
     vi.mocked(getFollowUpCase).mockResolvedValue(caseDetail());
     const user = userEvent.setup();
 
-    render(<FollowUpCasesPage />);
+    render(<FollowUpCasesPage />, { wrapper: MemoryRouter });
     await user.click(
       await screen.findByRole("button", { name: "테스트직원일" }),
     );
@@ -222,7 +229,7 @@ describe("사후관리 대상자 화면", () => {
     );
     const user = userEvent.setup();
 
-    render(<FollowUpCasesPage />);
+    render(<FollowUpCasesPage />, { wrapper: MemoryRouter });
     await user.click(
       await screen.findByRole("button", { name: "테스트직원일" }),
     );
@@ -239,7 +246,7 @@ describe("사후관리 대상자 화면", () => {
     );
     const user = userEvent.setup();
 
-    render(<FollowUpCasesPage />);
+    render(<FollowUpCasesPage />, { wrapper: MemoryRouter });
 
     expect(
       await screen.findByText("접근 권한이 없습니다."),
@@ -258,7 +265,7 @@ describe("사후관리 후보와 지정", () => {
   it("UT-FE-HEALTH-045 지정 후보 탭에 후보와 판정을 보여 준다", async () => {
     const user = userEvent.setup();
 
-    render(<FollowUpCasesPage />);
+    render(<FollowUpCasesPage />, { wrapper: MemoryRouter });
     const table = await openCandidates(user);
 
     expect(within(table).getByText("테스트직원이")).toBeInTheDocument();
@@ -274,7 +281,7 @@ describe("사후관리 후보와 지정", () => {
     vi.mocked(getFollowUpCandidates).mockResolvedValue(candidatePage([]));
     const user = userEvent.setup();
 
-    render(<FollowUpCasesPage />);
+    render(<FollowUpCasesPage />, { wrapper: MemoryRouter });
     await openCandidates(user);
 
     expect(
@@ -285,7 +292,7 @@ describe("사후관리 후보와 지정", () => {
   it("UT-FE-HEALTH-047 지정 사유를 비워 두면 서버를 부르지 않고 입력 안내를 보여 준다", async () => {
     const user = userEvent.setup();
 
-    render(<FollowUpCasesPage />);
+    render(<FollowUpCasesPage />, { wrapper: MemoryRouter });
     await openCandidates(user);
     await user.click(
       screen.getByRole("button", {
@@ -309,7 +316,7 @@ describe("사후관리 후보와 지정", () => {
     });
     const user = userEvent.setup();
 
-    render(<FollowUpCasesPage />);
+    render(<FollowUpCasesPage />, { wrapper: MemoryRouter });
     await openCandidates(user);
     await user.click(
       screen.getByRole("button", {
@@ -348,7 +355,7 @@ describe("사후관리 후보와 지정", () => {
     );
     const user = userEvent.setup();
 
-    render(<FollowUpCasesPage />);
+    render(<FollowUpCasesPage />, { wrapper: MemoryRouter });
     await openCandidates(user);
     await user.click(
       screen.getByRole("button", {
@@ -376,7 +383,7 @@ describe("사후관리 후보와 지정", () => {
     );
     const user = userEvent.setup();
 
-    render(<FollowUpCasesPage />);
+    render(<FollowUpCasesPage />, { wrapper: MemoryRouter });
     await openCandidates(user);
     await user.click(
       screen.getByRole("button", {
@@ -400,5 +407,102 @@ describe("사후관리 후보와 지정", () => {
         screen.getByText("테스트직원이님을 사후관리 대상으로 지정했어요."),
       ).toBeInTheDocument(),
     );
+  });
+});
+
+describe("AI 초안 만들기 버튼", () => {
+  const renderWithReviewRoute = () =>
+    render(
+      <MemoryRouter initialEntries={["/health/follow-up-cases"]}>
+        <Routes>
+          <Route
+            path="/health/follow-up-cases"
+            element={<FollowUpCasesPage />}
+          />
+          <Route
+            path="/health/ai-reviews"
+            element={<p>AI 분석 및 검토 화면 도착</p>}
+          />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+  const openDetail = async (user) => {
+    await user.click(
+      await screen.findByRole("button", { name: "테스트직원일" }),
+    );
+    return screen.findByRole("button", { name: "AI 초안 만들기" });
+  };
+
+  it("UT-FE-HEALTH-073 AI 초안 만들기를 누르면 해당 건으로 초안을 만들고, 기다리는 동안 버튼을 막으며, 성공하면 검토 화면으로 이동한다", async () => {
+    vi.mocked(getFollowUpCase).mockResolvedValue(caseDetail());
+    let finish;
+    vi.mocked(createFollowUpDraft).mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const user = userEvent.setup();
+
+    renderWithReviewRoute();
+    const button = await openDetail(user);
+    await user.click(button);
+
+    expect(createFollowUpDraft).toHaveBeenCalledWith(901);
+    expect(
+      screen.getByRole("button", { name: "AI 초안 만들기" }),
+    ).toBeDisabled();
+    expect(screen.getByText(/최대 1분/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "AI 초안 만들기" }));
+    expect(createFollowUpDraft).toHaveBeenCalledTimes(1);
+
+    finish({ draftId: 1001 });
+    expect(
+      await screen.findByText("AI 분석 및 검토 화면 도착"),
+    ).toBeInTheDocument();
+  });
+
+  it("UT-FE-HEALTH-074 AI 서비스 오류(503)면 서버 문구를 보여 주고 이동하지 않으며 다시 누를 수 있다", async () => {
+    vi.mocked(getFollowUpCase).mockResolvedValue(caseDetail());
+    vi.mocked(createFollowUpDraft).mockRejectedValue(
+      serverError(
+        503,
+        "SERVICE_UNAVAILABLE",
+        "AI 서비스를 사용할 수 없습니다. 잠시 후 다시 시도해 주세요.",
+      ),
+    );
+    const user = userEvent.setup();
+
+    renderWithReviewRoute();
+    await user.click(await openDetail(user));
+
+    expect(
+      await screen.findByText(
+        "AI 서비스를 사용할 수 없습니다. 잠시 후 다시 시도해 주세요.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("AI 분석 및 검토 화면 도착")).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "AI 초안 만들기" }),
+    ).toBeEnabled();
+  });
+
+  it("UT-FE-HEALTH-076 완료·취소된 건에는 AI 초안 만들기 버튼이 없다", async () => {
+    const user = userEvent.setup();
+
+    for (const status of ["COMPLETED", "CANCELED"]) {
+      vi.mocked(getFollowUpCase).mockResolvedValue(caseDetail({ status }));
+
+      const { unmount } = renderWithReviewRoute();
+      await user.click(
+        await screen.findByRole("button", { name: "테스트직원일" }),
+      );
+
+      expect(await screen.findByText(/지정 사유/)).toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: "AI 초안 만들기" }),
+      ).toBeNull();
+      unmount();
+    }
   });
 });

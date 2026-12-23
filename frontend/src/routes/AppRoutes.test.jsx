@@ -3,6 +3,7 @@ import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getMe } from "../api/authApi";
 import { getExamSubmissions } from "../api/examSubmissionApi";
+import { getFollowUpDrafts } from "../api/followUpDraftApi";
 import { getFollowUpCases, getFollowUpCandidates } from "../api/followUpApi";
 import { getHealthDashboard } from "../api/healthDashboardApi";
 import { AuthContext } from "../auth/AuthContext";
@@ -17,6 +18,13 @@ vi.mock("../api/examSubmissionApi", () => ({
   getExamSubmissionPdf: vi.fn(),
 }));
 vi.mock("../api/healthDashboardApi", () => ({ getHealthDashboard: vi.fn() }));
+vi.mock("../api/followUpDraftApi", () => ({
+  getFollowUpDrafts: vi.fn(),
+  getFollowUpDraft: vi.fn(),
+  updateFollowUpDraft: vi.fn(),
+  sendFollowUpGuidance: vi.fn(),
+  createFollowUpDraft: vi.fn(),
+}));
 vi.mock("../api/followUpApi", () => ({
   getFollowUpCases: vi.fn(),
   getFollowUpCandidates: vi.fn(),
@@ -81,6 +89,13 @@ describe("보건 담당자 라우트", () => {
       totalCount: 0,
       totalPages: 0,
     });
+    getFollowUpDrafts.mockResolvedValue({
+      items: [],
+      page: 0,
+      size: 10,
+      totalCount: 0,
+      totalPages: 0,
+    });
   });
 
   it("UT-FE-HEALTH-012 /health/exam-results는 빈 화면 자리가 아니라 검진 결과 화면을 연다", async () => {
@@ -107,5 +122,18 @@ describe("보건 담당자 라우트", () => {
     ).toBeInTheDocument();
     expect(getFollowUpCases).toHaveBeenCalled();
     expect(getFollowUpCandidates).toHaveBeenCalled();
+  });
+
+  it("UT-FE-HEALTH-075 /health/ai-reviews는 빈 화면 자리가 아니라 AI 분석 및 검토 화면을 연다", async () => {
+    renderAt("/health/ai-reviews");
+
+    expect(
+      await screen.findByText("아직 검토할 안내 초안이 없어요."),
+    ).toBeInTheDocument();
+    expect(getFollowUpDrafts).toHaveBeenCalledWith({
+      unsent: true,
+      page: 0,
+      size: 10,
+    });
   });
 });

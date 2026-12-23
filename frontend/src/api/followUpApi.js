@@ -1,7 +1,7 @@
 import client from "./client";
 
 // 비어 있는 조건은 보내지 않는다(서버가 "조건 없음"으로 본다).
-function withoutEmpty(params) {
+export function withoutEmpty(params) {
   return Object.fromEntries(
     Object.entries(params).filter(
       ([, value]) => value !== undefined && value !== null && value !== "",
