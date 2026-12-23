@@ -29,6 +29,7 @@ import {
   REVIEW_STATUSES,
   formatSubmittedAt,
 } from "../examResults/examResultLabels";
+import CloseCaseActions from "./CloseCaseActions";
 import { DELIVERY_STATUSES } from "./followUpLabels";
 
 const List = styled.ul`
@@ -87,7 +88,7 @@ function DraftCreateAction({ caseId }) {
   );
 }
 
-function PanelBody({ detail }) {
+function PanelBody({ detail, onClosed, onStale }) {
   const {
     employee,
     drafts,
@@ -130,8 +131,16 @@ function PanelBody({ detail }) {
           </Muted>
         )}
         {detail.canceledAt && (
-          <Muted>지정 취소 {formatSubmittedAt(detail.canceledAt)}</Muted>
+          <Muted>
+            지정 취소 {formatSubmittedAt(detail.canceledAt)}
+            {detail.closureNote ? ` · ${detail.closureNote}` : ""}
+          </Muted>
         )}
+        <CloseCaseActions
+          detail={detail}
+          onClosed={onClosed}
+          onStale={onStale}
+        />
       </Stack>
 
       {detail.items.length > 0 && (
@@ -249,7 +258,13 @@ function PanelBody({ detail }) {
  * 사후관리 대상 상세 창. state는 { status: "loading" | "ready" | "error", data, error }.
  * 상세는 서버가 열람 기록을 남기므로, 창을 열 때 한 번만 불러온다(부르는 쪽은 클릭 처리에서 호출).
  */
-export default function FollowUpCasePanel({ state, onRetry, onClose }) {
+export default function FollowUpCasePanel({
+  state,
+  onRetry,
+  onClose,
+  onClosed,
+  onStale,
+}) {
   return (
     <SidePanel
       title="사후관리 대상 상세"
@@ -266,7 +281,9 @@ export default function FollowUpCasePanel({ state, onRetry, onClose }) {
           onRetry={onRetry}
         />
       )}
-      {state.status === "ready" && <PanelBody detail={state.data} />}
+      {state.status === "ready" && (
+        <PanelBody detail={state.data} onClosed={onClosed} onStale={onStale} />
+      )}
     </SidePanel>
   );
 }
