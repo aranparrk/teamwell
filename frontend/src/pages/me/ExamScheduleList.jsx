@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router";
+import styled from "styled-components";
 import Card from "../../components/display/Card";
 import DataTable from "../../components/display/DataTable";
 import StatusBadge from "../../components/display/StatusBadge";
@@ -8,6 +9,11 @@ import {
   EXAM_TYPE_LABELS,
   formatDate,
 } from "./examScheduleUtils";
+
+const RowActions = styled.div`
+  display: flex;
+  gap: var(--space-sm);
+`;
 
 const COLUMNS = [
   {
@@ -57,16 +63,29 @@ export default function ExamScheduleList({ items }) {
     {
       key: "submission",
       header: "결과지",
-      render: ({ assignmentId, examYear, examType }) => (
-        <Button
-          variant="outline"
-          size="sm"
-          aria-label={`${examYear}년 ${EXAM_TYPE_LABELS[examType] ?? examType} 결과지 제출`}
-          onClick={() => navigate(`/me/exams/${assignmentId}/submit`)}
-        >
-          결과지 제출
-        </Button>
-      ),
+      render: ({ assignmentId, examYear, examType }) => {
+        const examName = `${examYear}년 ${EXAM_TYPE_LABELS[examType] ?? examType}`;
+        return (
+          <RowActions>
+            <Button
+              variant="outline"
+              size="sm"
+              aria-label={`${examName} 결과지 제출`}
+              onClick={() => navigate(`/me/exams/${assignmentId}/submit`)}
+            >
+              결과지 제출
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              aria-label={`${examName} 제출 현황`}
+              onClick={() => navigate(`/me/exams/${assignmentId}/submissions`)}
+            >
+              제출 현황
+            </Button>
+          </RowActions>
+        );
+      },
     },
   ];
   return (

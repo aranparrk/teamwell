@@ -8,6 +8,9 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 import com.teamwell.backend.account.Account;
 import com.teamwell.backend.account.AccountRepository;
@@ -21,6 +24,9 @@ import jakarta.persistence.PersistenceContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -30,7 +36,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.web.multipart.MultipartFile;
 
 /**
- * 임직원 본인의 결과지 제출·재제출(API-EMP-005).
+ * 임직원 본인의 결과지 제출·재제출과 제출 이력·상태 조회(API-EMP-005~007).
  * 누구의 검진 건인지는 요청 값이 아니라 로그인한 계정으로 정한다(BE-23).
  */
 @Service
@@ -111,6 +117,63 @@ public class MyExamSubmissionService {
         entityManager.refresh(submission);
         // TODO(#95): AI 추출(AI-1)이 생기면 커밋된 뒤 추출을 요청한다. 그전까지는 PENDING으로 남는다.
         return MyExamSubmissionResponse.from(submission);
+    }
+
+    /** 제출 이력 조건. keyword가 null이면 조건 없음이다. */
+    public record HistoryCondition(String keyword, int page, int size, String sort) {
+    }
+
+    /**
+     * 본인 검진 건의 제출 이력(API-EMP-006). 제출이 없으면 빈 목록을 준다.
+     *
+     * @throws BusinessException AUTH_REQUIRED, FORBIDDEN, RESOURCE_NOT_FOUND(없거나 다른 사람의 일정)
+     */
+    @Transactional(readOnly = true)
+    public MyExamSubmissionPageResponse getHistory(AuthenticatedAccount principal, Long assignmentId,
+            HistoryCondition condition) {
+        Long employeeId = currentEmployeeAccount(principal).getEmployee().getId();
+        examAssignmentRepository.findByIdAndEmployeeId(assignmentId, employeeId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
+
+        String keyword = condition.keyword() == null ? "" : condition.keyword().strip();
+        Page<ExamSubmission> found = submissionRepository.findByExamAssignmentIdAndOriginalFilenameContaining(
+                assignmentId, keyword, PageRequest.of(condition.page(), condition.size(), toSort(condition.sort())));
+        Map<Long, ReviewAction> lastActions = latestActions(found.getContent());
+        return new MyExamSubmissionPageResponse(
+                found.getContent().stream()
+                        .map(s -> MyExamSubmissionListItemResponse.from(s, lastActions.get(s.getId())))
+                        .toList(),
+                condition.page(), condition.size(), found.getTotalElements(), found.getTotalPages());
+    }
+
+    /**
+     * 본인 제출 한 건의 추출·검수 상태(API-EMP-007).
+     *
+     * @throws BusinessException AUTH_REQUIRED, FORBIDDEN, RESOURCE_NOT_FOUND(없거나 다른 사람의 제출)
+     */
+    @Transactional(readOnly = true)
+    public MyExamSubmissionStatusResponse getStatus(AuthenticatedAccount principal, Long submissionId) {
+        Long employeeId = currentEmployeeAccount(principal).getEmployee().getId();
+        ExamSubmission submission = submissionRepository.findByIdAndExamAssignmentEmployeeId(submissionId, employeeId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
+        return MyExamSubmissionStatusResponse.from(submission,
+                reviewRepository.findFirstByExamSubmissionIdOrderByIdDesc(submissionId).orElse(null));
+    }
+
+    // 이력이 오래된 순이라 같은 제출은 뒤의 값이 남는다.
+    private Map<Long, ReviewAction> latestActions(List<ExamSubmission> submissions) {
+        List<Long> ids = submissions.stream().map(ExamSubmission::getId).toList();
+        Map<Long, ReviewAction> actions = new HashMap<>();
+        reviewRepository.findByExamSubmissionIdInOrderByIdAsc(ids)
+                .forEach(review -> actions.put(review.getExamSubmission().getId(), review.getAction()));
+        return actions;
+    }
+
+    // sort 예: "submittedAt,desc". 허용 값은 컨트롤러에서 이미 검사했다. 같은 시각이면 id로 순서를 정한다.
+    private Sort toSort(String sort) {
+        String[] parts = sort.split(",");
+        Sort.Direction direction = parts.length > 1 ? Sort.Direction.fromString(parts[1]) : Sort.Direction.DESC;
+        return Sort.by(direction, "submittedAt", "id");
     }
 
     // 역할은 보지 않는다. 인사·보건 담당자도 소속 임직원으로서 본인 결과지를 낸다.
