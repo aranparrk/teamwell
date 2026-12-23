@@ -24,3 +24,31 @@ export async function submitExamResult(
   );
   return response.data.data;
 }
+
+/**
+ * 제출 이력 조회(API-EMP-006). 최신순이다.
+ * @param {number | string} assignmentId
+ * @param {{ keyword?: string, page?: number, size?: number, sort?: string }} [params]
+ * @returns {Promise<{ items: object[], page: number, size: number, totalCount: number, totalPages: number }>}
+ * @throws 404 RESOURCE_NOT_FOUND(없거나 다른 사람의 일정)
+ */
+export async function getExamSubmissions(assignmentId, params) {
+  const response = await client.get(
+    `/employees/me/exam-assignments/${assignmentId}/submissions`,
+    { params },
+  );
+  return response.data.data;
+}
+
+/**
+ * 제출·추출·검수 상태 조회(API-EMP-007).
+ * @param {number | string} submissionId
+ * @returns {Promise<{ submissionId: number, extraction: object, review: object }>}
+ * @throws 404 RESOURCE_NOT_FOUND(없거나 다른 사람의 제출)
+ */
+export async function getExamSubmissionStatus(submissionId) {
+  const response = await client.get(
+    `/employees/me/submissions/${submissionId}/status`,
+  );
+  return response.data.data;
+}

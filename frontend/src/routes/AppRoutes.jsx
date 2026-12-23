@@ -13,6 +13,7 @@ import FollowUpCasesPage from "../healthManager/pages/followUps/FollowUpCasesPag
 import GuidancesPage from "../healthManager/pages/guidances/GuidancesPage";
 import MyHealthHomePage from "../pages/me/MyHealthHomePage";
 import ExamSubmissionPage from "../pages/me/submission/ExamSubmissionPage";
+import SubmissionHistoryPage from "../pages/me/submission/SubmissionHistoryPage";
 import NotFoundPage from "../pages/NotFoundPage";
 import PlaceholderPage from "../pages/PlaceholderPage";
 import AppShell from "./AppShell";
@@ -95,6 +96,11 @@ export default function AppRoutes() {
           <Route
             path="exams/:assignmentId/submit"
             element={<ExamSubmissionPage />}
+          />
+          {/* 제출 이력·검수 상태(#96) */}
+          <Route
+            path="exams/:assignmentId/submissions"
+            element={<SubmissionHistoryPage />}
           />
           {placeholderRoutes("me")}
         </Route>
