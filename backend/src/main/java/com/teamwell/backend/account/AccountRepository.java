@@ -10,4 +10,7 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
     Optional<Account> findByEmail(String email);
 
     Optional<Account> findByGoogleSubject(String googleSubject);
+
+    /** 명부 한 행에 이미 계정이 연결되어 있는지 확인한다. */
+    boolean existsByEmployeeId(Long employeeId);
 }

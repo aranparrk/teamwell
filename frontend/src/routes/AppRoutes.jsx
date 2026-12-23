@@ -5,11 +5,12 @@ import { MY_HEALTH_ROLES, ROLES, getHomePath } from "../auth/roles";
 import Spinner from "../components/feedback/Spinner";
 import DevLoginPage from "../pages/auth/DevLoginPage";
 import LoginPage from "../pages/auth/LoginPage";
-import MyHealthHomePage from "../pages/me/MyHealthHomePage";
+import SignupPage from "../pages/auth/signup/SignupPage";
 import AiReviewsPage from "../healthManager/pages/aiReviews/AiReviewsPage";
 import DashboardPage from "../healthManager/pages/dashboard/DashboardPage";
 import ExamResultsPage from "../healthManager/pages/examResults/ExamResultsPage";
 import FollowUpCasesPage from "../healthManager/pages/followUps/FollowUpCasesPage";
+import MyHealthHomePage from "../pages/me/MyHealthHomePage";
 import NotFoundPage from "../pages/NotFoundPage";
 import PlaceholderPage from "../pages/PlaceholderPage";
 import AppShell from "./AppShell";
@@ -17,12 +18,8 @@ import { MENUS, flattenMenus } from "./menus";
 import RequireAuth from "./RequireAuth";
 
 // 영역별 메뉴마다 빈 화면 자리를 만든다. 담당자는 element를 실제 화면으로 바꾸고, 하위 화면(상세 등)을 추가한다.
-// skipPaths에 적은 주소는 이미 실제 화면을 따로 연결했으므로 빈 화면을 만들지 않는다.
-function placeholderRoutes(area, skipPaths = []) {
+function placeholderRoutes(area) {
   return flattenMenus(MENUS[area]).map(({ label, title = label, path }) => {
-    if (skipPaths.includes(path)) {
-      return null;
-    }
     const child = path.split("/").slice(2).join("/");
     return child ? (
       <Route
@@ -56,6 +53,7 @@ export default function AppRoutes() {
     <Routes>
       <Route path="/" element={<HomeRedirect />} />
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/signup" element={<SignupPage />} />
       {/* 개발용 로그인(시드 계정)은 npm run dev에서만 연다. 배포 빌드에는 이 주소가 없다. */}
       {import.meta.env.DEV && (
         <Route path="/dev-login" element={<DevLoginPage />} />
@@ -90,7 +88,7 @@ export default function AppRoutes() {
         <Route path="/me" element={<AppShell area="me" />}>
           {/* 나의 건강 홈(#94). 나머지 영역은 해당 이슈에서 이어 붙인다. */}
           <Route index element={<MyHealthHomePage />} />
-          {placeholderRoutes("me", ["/me"])}
+          {placeholderRoutes("me")}
         </Route>
       </Route>
 

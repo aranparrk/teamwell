@@ -54,3 +54,84 @@ export async function getMe() {
   const response = await client.get("/auth/me");
   return response.data.data;
 }
+
+// 아래는 가입 전에 부르는 API다. 로그인 전이라 401이 토큰 만료가 아니므로 갱신을 시도하지 않는다.
+
+/**
+ * 기업코드·사번 소속 확인(API-AUTH-009, POST /api/v1/auth/affiliations/verify).
+ * @param {{ companyCode: string, employeeNo: string }} input
+ * @returns {Promise<{ affiliationToken: string, phoneLast4: string, expiresAt: string }>}
+ * @throws 404 RESOURCE_NOT_FOUND(기업코드·사번 불일치), 429 RATE_LIMITED, 400 VALIDATION_FAILED
+ */
+export async function verifyAffiliation({ companyCode, employeeNo }) {
+  const response = await client.post(
+    "/auth/affiliations/verify",
+    { companyCode, employeeNo },
+    { skipAuthRefresh: true },
+  );
+  return response.data.data;
+}
+
+/**
+ * 가입 인증번호 발송·재발송(API-AUTH-010, POST /api/v1/auth/sms-verifications).
+ * @param {string} affiliationToken 소속 확인 증표
+ * @returns {Promise<{ verificationToken: string, expiresAt: string, resendAvailableAt: string, remainingAttempts: number }>}
+ * @throws 401 AUTH_REQUIRED(소속 확인 만료), 429 RATE_LIMITED, 503 SERVICE_UNAVAILABLE(발송 실패)
+ */
+export async function sendSmsVerification(affiliationToken) {
+  const response = await client.post(
+    "/auth/sms-verifications",
+    { affiliationToken },
+    { skipAuthRefresh: true },
+  );
+  return response.data.data;
+}
+
+/**
+ * 가입 인증번호 확인(API-AUTH-011, POST /api/v1/auth/sms-verifications/confirm).
+ * @param {{ affiliationToken: string, verificationToken: string, code: string }} input
+ * @returns {Promise<{ signupToken: string, registrationType: string, expiresAt: string }>}
+ * @throws 400 VALIDATION_FAILED(번호 불일치), 401 AUTH_REQUIRED(만료), 429 RATE_LIMITED(5회 실패)
+ */
+export async function confirmSmsVerification({
+  affiliationToken,
+  verificationToken,
+  code,
+}) {
+  const response = await client.post(
+    "/auth/sms-verifications/confirm",
+    { affiliationToken, verificationToken, code },
+    { skipAuthRefresh: true },
+  );
+  return response.data.data;
+}
+
+/**
+ * 가입 약관 조회(API-AUTH-012, GET /api/v1/auth/terms).
+ * @returns {Promise<Array<{ termCode: string, termVersion: string, title: string, content: string, required: boolean }>>}
+ */
+export async function getTerms() {
+  const response = await client.get("/auth/terms", { skipAuthRefresh: true });
+  return response.data.data.items;
+}
+
+/**
+ * 이메일·비밀번호 회원가입(API-AUTH-013, POST /api/v1/auth/registrations).
+ * @param {{ signupToken: string, email: string, password: string, passwordConfirmation: string, consents: Array<{ termCode: string, termVersion: string }> }} input
+ * @returns {Promise<{ accountId: number, role: string, registrationType: string, loginRequired: boolean }>}
+ * @throws 401 AUTH_REQUIRED(가입 증표 만료), 409 DUPLICATE_RESOURCE(이미 쓰는 이메일), 409 INVALID_STATE(약관 변경 등), 400 VALIDATION_FAILED
+ */
+export async function register({
+  signupToken,
+  email,
+  password,
+  passwordConfirmation,
+  consents,
+}) {
+  const response = await client.post(
+    "/auth/registrations",
+    { signupToken, email, password, passwordConfirmation, consents },
+    { headers: { "X-CSRF-Protection": "1" }, skipAuthRefresh: true },
+  );
+  return response.data.data;
+}
