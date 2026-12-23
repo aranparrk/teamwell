@@ -14,7 +14,7 @@ import lombok.NoArgsConstructor;
 
 /**
  * 임직원에게 가는 알림 한 건(notifications). 받는 사람은 연결된 검진 건 또는 사후관리 건의 직원이다.
- * 지금은 검진 건에 연결되는 결과지 반려 알림과, 사후관리 건에 연결되는 사후관리 안내만 만든다.
+ * 지금은 검진 건에 연결되는 결과지 반려 알림·추가검진 재안내와, 사후관리 건에 연결되는 사후관리 안내만 만든다.
  */
 @Entity
 @Table(name = "notifications")
@@ -66,6 +66,12 @@ public class Notification {
         notification.followUpCaseId = followUpCaseId;
         notification.followUpDraftId = followUpDraftId;
         return notification;
+    }
+
+    /** 추가검진 미제출 재안내. 검진 건에 연결한다. 자동 알림은 만든 사람이 없다(createdByAccountId가 null). */
+    public static Notification examReminder(Long examAssignmentId, Long createdByAccountId, String title,
+            String body) {
+        return new Notification(examAssignmentId, createdByAccountId, NotificationType.EXAM_REMINDER, title, body);
     }
 
     /** 결과지 반려 알림. 검진 건에 연결한다(DB 검사: 이 종류는 검진 건에만 연결). */
