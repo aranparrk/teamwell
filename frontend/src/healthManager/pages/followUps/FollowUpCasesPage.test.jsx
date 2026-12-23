@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  closeFollowUpCase,
   createFollowUpCase,
   getFollowUpCandidates,
   getFollowUpCase,
@@ -15,6 +16,7 @@ import FollowUpCasesPage from "./FollowUpCasesPage";
 vi.mock("../../../api/followUpApi", () => ({
   getFollowUpCandidates: vi.fn(),
   createFollowUpCase: vi.fn(),
+  closeFollowUpCase: vi.fn(),
   getFollowUpCases: vi.fn(),
   getFollowUpCase: vi.fn(),
 }));
@@ -33,6 +35,7 @@ beforeEach(() => {
   });
   vi.mocked(getFollowUpCandidates).mockReset();
   vi.mocked(createFollowUpCase).mockReset();
+  vi.mocked(closeFollowUpCase).mockReset();
   vi.mocked(getFollowUpCases).mockReset();
   vi.mocked(getFollowUpCase).mockReset();
   vi.mocked(createFollowUpDraft).mockReset();
@@ -504,5 +507,286 @@ describe("AI 초안 만들기 버튼", () => {
       ).toBeNull();
       unmount();
     }
+  });
+});
+
+describe("관리 완료·지정 취소", () => {
+  const openDetail = async (user) => {
+    await user.click(
+      await screen.findByRole("button", { name: "테스트직원일" }),
+    );
+    await screen.findByText(/지정 사유/);
+  };
+
+  const completedResult = {
+    caseId: 901,
+    status: "COMPLETED",
+    closureReason: "CONFIRMED",
+    completedAt: "2027-01-20T01:00:00Z",
+    canceledAt: null,
+  };
+
+  it("UT-FE-HEALTH-079 관리 중인 건에는 관리 완료 버튼만, 안내 전인 건에는 지정 취소 버튼만, 닫힌 건에는 둘 다 없다", async () => {
+    const user = userEvent.setup();
+    const expected = {
+      IN_PROGRESS: { complete: true, cancel: false },
+      PENDING: { complete: false, cancel: true },
+      COMPLETED: { complete: false, cancel: false },
+      CANCELED: { complete: false, cancel: false },
+    };
+
+    for (const [status, buttons] of Object.entries(expected)) {
+      vi.mocked(getFollowUpCase).mockResolvedValue(caseDetail({ status }));
+      const { unmount } = render(<FollowUpCasesPage />, {
+        wrapper: MemoryRouter,
+      });
+      await openDetail(user);
+
+      expect(!!screen.queryByRole("button", { name: "관리 완료" })).toBe(
+        buttons.complete,
+      );
+      expect(!!screen.queryByRole("button", { name: "지정 취소" })).toBe(
+        buttons.cancel,
+      );
+      unmount();
+    }
+  });
+
+  it("UT-FE-HEALTH-080 메모를 적고 관리 완료로 바꾸면 완료 요청을 보내고 상세·목록이 바뀐다", async () => {
+    vi.mocked(getFollowUpCase).mockResolvedValue(
+      caseDetail({
+        additionalExams: [
+          {
+            assignmentId: 302,
+            roundNo: 1,
+            dueOn: "2027-01-18",
+            submissionId: 9,
+            reviewStatus: "APPROVED",
+          },
+        ],
+      }),
+    );
+    vi.mocked(closeFollowUpCase).mockResolvedValue(completedResult);
+    const user = userEvent.setup();
+
+    render(<FollowUpCasesPage />, { wrapper: MemoryRouter });
+    await openDetail(user);
+    await user.click(screen.getByRole("button", { name: "관리 완료" }));
+    // 추가검진이 승인됐으니 "그래도 닫을까요?"는 묻지 않는다.
+    expect(screen.queryByText(/그래도 닫을까요/)).toBeNull();
+    await user.type(
+      screen.getByRole("textbox", { name: /확인한 내용/ }),
+      " 확진검사 결과 확인함 ",
+    );
+    await user.click(
+      screen.getByRole("button", { name: "관리 완료로 바꾸기" }),
+    );
+
+    await waitFor(() =>
+      expect(closeFollowUpCase).toHaveBeenCalledWith(901, {
+        status: "COMPLETED",
+        closureNote: "확진검사 결과 확인함",
+      }),
+    );
+    expect(await screen.findByText(/확진검사 결과 확인함/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "관리 완료" })).toBeNull();
+    // 상세는 다시 부르지 않고(열람 기록 방지) 목록만 다시 받는다.
+    expect(getFollowUpCase).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(getFollowUpCases).toHaveBeenCalledTimes(2));
+  });
+
+  it("UT-FE-HEALTH-081 추가검진을 요청하지 않았고 메모도 비우면 메모 없이, 확인 창 없이 보낸다", async () => {
+    vi.mocked(getFollowUpCase).mockResolvedValue(
+      caseDetail({ additionalExams: [] }),
+    );
+    vi.mocked(closeFollowUpCase).mockResolvedValue(completedResult);
+    const user = userEvent.setup();
+
+    render(<FollowUpCasesPage />, { wrapper: MemoryRouter });
+    await openDetail(user);
+    await user.click(screen.getByRole("button", { name: "관리 완료" }));
+    expect(screen.queryByText(/그래도 닫을까요/)).toBeNull();
+    await user.click(
+      screen.getByRole("button", { name: "관리 완료로 바꾸기" }),
+    );
+
+    await waitFor(() =>
+      expect(closeFollowUpCase).toHaveBeenCalledWith(901, {
+        status: "COMPLETED",
+      }),
+    );
+  });
+
+  it("UT-FE-HEALTH-082 추가검진 결과지가 승인 전이면 그래도 닫을까요? 확인을 한 번 보여 주고 확인하면 닫는다", async () => {
+    vi.mocked(getFollowUpCase).mockResolvedValue(caseDetail());
+    vi.mocked(closeFollowUpCase).mockResolvedValue(completedResult);
+    const user = userEvent.setup();
+
+    render(<FollowUpCasesPage />, { wrapper: MemoryRouter });
+    await openDetail(user);
+    await user.click(screen.getByRole("button", { name: "관리 완료" }));
+
+    expect(screen.getByText(/그래도 닫을까요/)).toBeInTheDocument();
+    expect(closeFollowUpCase).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "그래도 닫기" }));
+
+    await waitFor(() => expect(closeFollowUpCase).toHaveBeenCalledTimes(1));
+  });
+
+  it("UT-FE-HEALTH-083 안내 전 건은 지정 취소로 바꾸고 취소 요청과 사유를 보낸다", async () => {
+    vi.mocked(getFollowUpCase).mockResolvedValue(
+      caseDetail({ status: "PENDING", additionalExams: [] }),
+    );
+    vi.mocked(closeFollowUpCase).mockResolvedValue({
+      caseId: 901,
+      status: "CANCELED",
+      closureReason: null,
+      completedAt: null,
+      canceledAt: "2027-01-20T01:00:00Z",
+    });
+    const user = userEvent.setup();
+
+    render(<FollowUpCasesPage />, { wrapper: MemoryRouter });
+    await openDetail(user);
+    await user.click(screen.getByRole("button", { name: "지정 취소" }));
+    await user.type(
+      screen.getByRole("textbox", { name: /취소 사유/ }),
+      "잘못 지정함",
+    );
+    await user.click(screen.getByRole("button", { name: "지정 취소하기" }));
+
+    await waitFor(() =>
+      expect(closeFollowUpCase).toHaveBeenCalledWith(901, {
+        status: "CANCELED",
+        closureNote: "잘못 지정함",
+      }),
+    );
+    expect(
+      await screen.findByText(/지정 취소 .*잘못 지정함/),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "지정 취소" })).toBeNull();
+  });
+
+  it("UT-FE-HEALTH-084 요청을 보내는 동안에는 버튼을 막아 두 번 눌리지 않게 한다", async () => {
+    vi.mocked(getFollowUpCase).mockResolvedValue(
+      caseDetail({ additionalExams: [] }),
+    );
+    let finish;
+    vi.mocked(closeFollowUpCase).mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const user = userEvent.setup();
+
+    render(<FollowUpCasesPage />, { wrapper: MemoryRouter });
+    await openDetail(user);
+    await user.click(screen.getByRole("button", { name: "관리 완료" }));
+    await user.click(
+      screen.getByRole("button", { name: "관리 완료로 바꾸기" }),
+    );
+
+    expect(
+      screen.getByRole("button", { name: "관리 완료로 바꾸기" }),
+    ).toBeDisabled();
+    await user.click(
+      screen.getByRole("button", { name: "관리 완료로 바꾸기" }),
+    );
+    expect(closeFollowUpCase).toHaveBeenCalledTimes(1);
+    finish(completedResult);
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "관리 완료" })).toBeNull(),
+    );
+  });
+
+  it("UT-FE-HEALTH-085 이미 처리된 건(409)이면 서버 문구를 보여 주고 창을 닫을 때 목록을 새로 받고 상세를 닫는다", async () => {
+    vi.mocked(getFollowUpCase).mockResolvedValue(
+      caseDetail({ additionalExams: [] }),
+    );
+    vi.mocked(closeFollowUpCase).mockRejectedValue(
+      serverError(
+        409,
+        "INVALID_STATE",
+        "관리 중인 건만 관리 완료로 바꿀 수 있습니다. 새로고침해 주세요.",
+      ),
+    );
+    const user = userEvent.setup();
+
+    render(<FollowUpCasesPage />, { wrapper: MemoryRouter });
+    await openDetail(user);
+    await user.click(screen.getByRole("button", { name: "관리 완료" }));
+    await user.click(
+      screen.getByRole("button", { name: "관리 완료로 바꾸기" }),
+    );
+
+    expect(
+      await screen.findByText(
+        "관리 중인 건만 관리 완료로 바꿀 수 있습니다. 새로고침해 주세요.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "관리 완료로 바꾸기" }),
+    ).toBeDisabled();
+    expect(getFollowUpCases).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole("button", { name: "닫기" }));
+    await waitFor(() => expect(getFollowUpCases).toHaveBeenCalledTimes(2));
+    expect(screen.queryByText(/지정 사유/)).toBeNull();
+  });
+
+  it("UT-FE-HEALTH-088 추가검진은 가장 최근 차수만 보고, 취소할 때는 그래도 닫을까요?를 묻지 않는다", async () => {
+    const exam = (roundNo, reviewStatus) => ({
+      assignmentId: 300 + roundNo,
+      roundNo,
+      dueOn: "2027-01-18",
+      submissionId: reviewStatus ? 9 : null,
+      reviewStatus,
+    });
+    const user = userEvent.setup();
+
+    // 앞 차수는 승인 전이어도 마지막 차수가 승인이면 묻지 않는다.
+    vi.mocked(getFollowUpCase).mockResolvedValue(
+      caseDetail({
+        additionalExams: [exam(1, "PENDING_REVIEW"), exam(2, "APPROVED")],
+      }),
+    );
+    const first = render(<FollowUpCasesPage />, { wrapper: MemoryRouter });
+    await openDetail(user);
+    await user.click(screen.getByRole("button", { name: "관리 완료" }));
+    expect(screen.queryByText(/그래도 닫을까요/)).toBeNull();
+    first.unmount();
+
+    // 지정 취소는 안내 전 건이라 추가검진이 없으니 묻지 않는다.
+    vi.mocked(getFollowUpCase).mockResolvedValue(
+      caseDetail({ status: "PENDING", additionalExams: [exam(1, null)] }),
+    );
+    render(<FollowUpCasesPage />, { wrapper: MemoryRouter });
+    await openDetail(user);
+    await user.click(screen.getByRole("button", { name: "지정 취소" }));
+    expect(screen.queryByText(/그래도 닫을까요/)).toBeNull();
+  });
+
+  it("UT-FE-HEALTH-089 서버 오류(500)면 문구를 보여 주고 버튼을 다시 누를 수 있다", async () => {
+    vi.mocked(getFollowUpCase).mockResolvedValue(
+      caseDetail({ additionalExams: [] }),
+    );
+    vi.mocked(closeFollowUpCase).mockRejectedValue(
+      serverError(500, "INTERNAL_ERROR", "잠시 후 다시 시도해 주세요."),
+    );
+    const user = userEvent.setup();
+
+    render(<FollowUpCasesPage />, { wrapper: MemoryRouter });
+    await openDetail(user);
+    await user.click(screen.getByRole("button", { name: "관리 완료" }));
+    await user.click(
+      screen.getByRole("button", { name: "관리 완료로 바꾸기" }),
+    );
+
+    expect(
+      await screen.findByText("잠시 후 다시 시도해 주세요."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "관리 완료로 바꾸기" }),
+    ).toBeEnabled();
   });
 });

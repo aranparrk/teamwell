@@ -24,7 +24,7 @@ import lombok.NoArgsConstructor;
 
 /**
  * 사후관리 건 한 개(follow_up_cases). 검진 건마다 취소되지 않은 건은 하나만 있을 수 있다.
- * 지금은 만들기(지정), 읽기, 안내 첫 발송 성공 때의 "관리 중" 전환만 한다. 완료·취소는 API-HEALTH-010에서 다룬다.
+ * 만들기(지정), 안내 첫 발송 성공 때의 "관리 중" 전환, 관리 완료, 지정 취소를 한다. 완료·취소 뒤 되돌리기는 1차에 없다.
  */
 @Entity
 @Table(name = "follow_up_cases")
@@ -78,6 +78,10 @@ public class FollowUpCase {
     @Column(name = "completed_at")
     private LocalDateTime completedAt;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "canceled_by_account_id")
+    private Account canceledBy;
+
     @Column(name = "canceled_at")
     private LocalDateTime canceledAt;
 
@@ -99,6 +103,28 @@ public class FollowUpCase {
             throw new IllegalStateException("안내 전 상태에서만 관리 중으로 바꿀 수 있습니다.");
         }
         this.status = FollowUpStatus.IN_PROGRESS;
+    }
+
+    /** 관리 중인 건을 확인 완료로 닫는다(API-HEALTH-010). 퇴사 종료(RESIGNED)는 퇴사 처리가 따로 만든다. */
+    public void complete(String note) {
+        if (status != FollowUpStatus.IN_PROGRESS) {
+            throw new IllegalStateException("관리 중인 건만 관리 완료로 바꿀 수 있습니다.");
+        }
+        this.status = FollowUpStatus.COMPLETED;
+        this.closureReason = ClosureReason.CONFIRMED;
+        this.closureNote = note;
+        this.completedAt = LocalDateTime.now(ZoneOffset.UTC);
+    }
+
+    /** 안내 전인 건의 지정을 취소한다. 건은 지우지 않고 취소한 사람과 시각을 남긴다(API-HEALTH-010). */
+    public void cancel(Account canceledBy, String note) {
+        if (status != FollowUpStatus.PENDING) {
+            throw new IllegalStateException("안내 전인 건만 지정을 취소할 수 있습니다.");
+        }
+        this.status = FollowUpStatus.CANCELED;
+        this.closureNote = note;
+        this.canceledBy = canceledBy;
+        this.canceledAt = LocalDateTime.now(ZoneOffset.UTC);
     }
 
     /** 승인된 결과지를 근거로 "안내 전" 상태의 사후관리 건을 만든다. */

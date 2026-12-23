@@ -36,7 +36,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 보건 담당자의 사후관리 대상 지정·목록·상세(API-HEALTH-007~009).
+ * 보건 담당자의 사후관리 대상 지정·목록·상세(API-HEALTH-007~010).
  * 어느 기업의 자료를 볼지는 요청 값이 아니라 로그인한 계정으로 정한다(BE-23).
  * 다른 기업·퇴사자·없는 건은 모두 404로 답해 존재 여부를 알 수 없게 한다.
  */
@@ -123,6 +123,39 @@ public class FollowUpCaseService {
             // 두 사람이 동시에 지정하면 DB의 "검진 건당 취소 제외 하나" 제약이 두 번째를 막는다.
             throw new BusinessException(ErrorCode.DUPLICATE_RESOURCE, "이미 사후관리 대상으로 지정된 검진 건입니다.");
         }
+    }
+
+    /**
+     * 관리 완료·지정 취소(API-HEALTH-010). 검사 순서: 건 확인(404) → 건 상태(409).
+     * 안내 발송(API-HEALTH-015)과 같은 행 잠금으로 건을 읽으므로, 안내를 보내는 순간에 취소를 눌러도
+     * 한 요청씩 차례로 처리되고 나중 요청은 앞 요청이 바꾼 최신 상태를 본다.
+     * 이 API는 열람 기록을 남기지 않는다(목록·상세와 달리 건강정보를 내보내지 않는다).
+     */
+    @Transactional
+    public FollowUpCaseCloseResponse close(AuthenticatedAccount principal, Long caseId,
+            FollowUpCaseCloseRequest request) {
+        ExamSubmissionService.Viewer viewer = examSubmissionService.viewer(principal);
+        FollowUpCase followUpCase = caseRepository.findInCompanyForUpdate(caseId, viewer.companyId())
+                .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
+        String note = request.closureNote() == null || request.closureNote().isBlank()
+                ? null : request.closureNote().strip();
+
+        if (request.targetStatus() == FollowUpStatus.COMPLETED) {
+            if (followUpCase.getStatus() != FollowUpStatus.IN_PROGRESS) {
+                throw new BusinessException(ErrorCode.INVALID_STATE, "관리 중인 건만 관리 완료로 바꿀 수 있습니다. 새로고침해 주세요.");
+            }
+            followUpCase.complete(note);
+        } else {
+            if (followUpCase.getStatus() != FollowUpStatus.PENDING) {
+                throw new BusinessException(ErrorCode.INVALID_STATE, "안내 전인 건만 지정을 취소할 수 있습니다. 새로고침해 주세요.");
+            }
+            Account canceler = accountRepository.findById(viewer.accountId())
+                    .orElseThrow(() -> new BusinessException(ErrorCode.AUTH_REQUIRED));
+            followUpCase.cancel(canceler, note);
+        }
+        return new FollowUpCaseCloseResponse(followUpCase.getId(), followUpCase.getStatus(),
+                followUpCase.getClosureReason(), UtcTimes.toInstant(followUpCase.getCompletedAt()),
+                UtcTimes.toInstant(followUpCase.getCanceledAt()));
     }
 
     /**

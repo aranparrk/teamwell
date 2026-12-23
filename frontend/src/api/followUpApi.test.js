@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import client from "./client";
 import { getErrorCode, getErrorMessage } from "./errorMessage";
 import {
+  closeFollowUpCase,
   createFollowUpCase,
   getFollowUpCandidates,
   getFollowUpCase,
@@ -151,5 +152,51 @@ describe("사후관리 API 함수", () => {
     expect(getErrorMessage(error)).toBe(
       "이미 사후관리 대상으로 지정된 검진 건입니다.",
     );
+  });
+});
+
+describe("사후관리 관리 완료·지정 취소 API", () => {
+  it("UT-FE-HEALTH-086 PATCH로 상태와 메모를 보내고 data를 벗겨 돌려준다", async () => {
+    const calls = mockServer(() => ({
+      status: 200,
+      data: {
+        data: {
+          caseId: 901,
+          status: "COMPLETED",
+          closureReason: "CONFIRMED",
+          completedAt: "2027-01-20T01:00:00Z",
+          canceledAt: null,
+        },
+      },
+    }));
+
+    const result = await closeFollowUpCase(901, {
+      status: "COMPLETED",
+      closureNote: "확인함",
+    });
+
+    expect(result.status).toBe("COMPLETED");
+    expect(calls[0].method).toBe("patch");
+    expect(calls[0].url).toBe("/follow-up-cases/901");
+    expect(JSON.parse(calls[0].data)).toEqual({
+      status: "COMPLETED",
+      closureNote: "확인함",
+    });
+  });
+
+  it("UT-FE-HEALTH-087 이미 처리된 건이면 오류 코드와 서버 문구를 그대로 읽을 수 있다", async () => {
+    mockServer(() => ({
+      status: 409,
+      data: {
+        error: { code: "INVALID_STATE", message: "새로고침해 주세요." },
+      },
+    }));
+
+    const error = await closeFollowUpCase(901, { status: "CANCELED" }).catch(
+      (caught) => caught,
+    );
+
+    expect(getErrorCode(error)).toBe("INVALID_STATE");
+    expect(getErrorMessage(error)).toBe("새로고침해 주세요.");
   });
 });

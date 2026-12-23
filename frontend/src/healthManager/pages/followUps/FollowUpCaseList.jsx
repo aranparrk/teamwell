@@ -37,7 +37,7 @@ const COUNT_KEYS = {
 };
 
 /**
- * 사후관리 대상자 목록과 상세 창(API-HEALTH-008, 009).
+ * 사후관리 대상자 목록과 상세 창, 관리 완료·지정 취소(API-HEALTH-008, 009, 010).
  * 목록은 열람 기록을 남기지 않고, 상세는 서버가 남긴다. reloadCount가 바뀌면 목록을 다시 받아요.
  */
 export default function FollowUpCaseList({ examYear, reloadCount }) {
@@ -102,6 +102,33 @@ export default function FollowUpCaseList({ examYear, reloadCount }) {
       );
     }
   }, []);
+
+  // 완료·취소가 끝나면 열려 있는 상세 창에 바뀐 값을 바로 넣고 목록·건수를 다시 받아요.
+  // 상세를 다시 부르지 않는 건, 부를 때마다 서버가 열람 기록을 남기기 때문이에요.
+  const handleClosed = (result, note) => {
+    setDetail((current) =>
+      current?.status === "ready" && current.data.caseId === result.caseId
+        ? {
+            ...current,
+            data: {
+              ...current.data,
+              status: result.status,
+              closureReason: result.closureReason,
+              closureNote: note,
+              completedAt: result.completedAt,
+              canceledAt: result.canceledAt,
+            },
+          }
+        : current,
+    );
+    setRetryCount((count) => count + 1);
+  };
+
+  // 다른 사람이 먼저 처리해서 창의 내용이 낡았으면 창을 닫고 목록을 새로 받아요.
+  const handleStale = () => {
+    setDetail(null);
+    setRetryCount((count) => count + 1);
+  };
 
   const counts = list.status === "ready" ? list.data.counts : null;
 
@@ -185,6 +212,8 @@ export default function FollowUpCaseList({ examYear, reloadCount }) {
           state={detail}
           onRetry={() => openDetail(detail.id)}
           onClose={() => setDetail(null)}
+          onClosed={handleClosed}
+          onStale={handleStale}
         />
       )}
     </Stack>
