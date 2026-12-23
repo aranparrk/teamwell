@@ -5,9 +5,11 @@ import java.util.Optional;
 import com.teamwell.backend.examsubmission.AttendanceStatus;
 import com.teamwell.backend.examsubmission.ExamAssignment;
 import com.teamwell.backend.examsubmission.ExamType;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -29,4 +31,12 @@ public interface ExamAssignmentRepository extends JpaRepository<ExamAssignment, 
 
     /** 직원 본인의 검진 일정 한 건. 없거나 다른 직원의 일정이면 비어 있다. */
     Optional<ExamAssignment> findByIdAndEmployeeId(Long id, Long employeeId);
+
+    /**
+     * {@link #findByIdAndEmployeeId}와 같은 일정을 행 잠금(SELECT ... FOR UPDATE)으로 읽는다.
+     * 같은 일정에 결과지를 동시에 내도 한 요청씩 차례로 처리된다(API-EMP-005).
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT a FROM ExamAssignment a WHERE a.id = :id AND a.employee.id = :employeeId")
+    Optional<ExamAssignment> findMineForUpdate(@Param("id") Long id, @Param("employeeId") Long employeeId);
 }
