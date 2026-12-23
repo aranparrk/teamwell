@@ -9,7 +9,7 @@ describe("getExamAssignments", () => {
     client.defaults.adapter = originalAdapter;
   });
 
-  it("조건을 쿼리로 보내고 응답의 data를 꺼내 준다", async () => {
+  it("UT-FE-EMP-001 조건을 쿼리로 보내고 응답의 data를 꺼내 준다", async () => {
     const page = {
       items: [],
       page: 0,

@@ -39,7 +39,7 @@ const SAMPLE_ITEMS = [
 ];
 
 describe("ExamScheduleBanner", () => {
-  it("남은 일수와 날짜를 보여 준다", () => {
+  it("UT-FE-EMP-006 남은 일수와 날짜를 보여 준다", () => {
     render(
       <ExamScheduleBanner
         assignment={SAMPLE_ITEMS[0]}
@@ -56,13 +56,36 @@ describe("ExamScheduleBanner", () => {
     expect(screen.getByText("2026-12-31")).toBeInTheDocument();
   });
 
-  it("일정이 없으면 안내 문구를 보여 준다", () => {
+  it("UT-FE-EMP-007 일정이 없으면 안내 문구를 보여 준다", () => {
     render(<ExamScheduleBanner assignment={null} />);
 
     expect(
       screen.getByRole("heading", { name: "진행 중인 검진 일정이 없어요." }),
     ).toBeInTheDocument();
   });
+
+  it.each([
+    [
+      "제출 기한까지 9일 남았어요.",
+      new Date(2026, 11, 22),
+      "제출 기한까지 D-9",
+    ],
+    ["오늘이 제출 기한이에요.", new Date(2026, 11, 31), "제출 기한까지 D-Day"],
+    ["제출 기한이 2일 지났어요.", new Date(2027, 0, 2), "제출 기한까지 D+2"],
+  ])(
+    "UT-FE-EMP-010 예정일 없이 제출 기한만 있으면 기한까지 남은 날로 알린다: %s",
+    (title, today, dayLabel) => {
+      render(
+        <ExamScheduleBanner
+          assignment={{ ...SAMPLE_ITEMS[0], scheduledOn: null }}
+          today={today}
+        />,
+      );
+
+      expect(screen.getByRole("heading", { name: title })).toBeInTheDocument();
+      expect(screen.getByRole("img", { name: dayLabel })).toBeInTheDocument();
+    },
+  );
 });
 
 // 일정 목록의 결과지 제출 버튼이 화면 이동을 써서 라우터 안에서 그린다.
@@ -79,7 +102,7 @@ describe("MyHealthHomePage", () => {
     vi.mocked(getExamAssignments).mockReset();
   });
 
-  it("검진 일정 목록과 수검 상태를 글자로 보여 준다", async () => {
+  it("UT-FE-EMP-008 검진 일정 목록과 수검 상태를 글자로 보여 준다", async () => {
     vi.mocked(getExamAssignments).mockResolvedValue({ items: SAMPLE_ITEMS });
     renderPage();
 
@@ -88,7 +111,7 @@ describe("MyHealthHomePage", () => {
     expect(screen.getByText("수검 완료")).toBeInTheDocument();
   });
 
-  it("불러오기에 실패하면 오류를 알리고 다시 시도할 수 있다", async () => {
+  it("UT-FE-EMP-009 불러오기에 실패하면 오류를 알리고 다시 시도할 수 있다", async () => {
     vi.mocked(getExamAssignments)
       .mockRejectedValueOnce(new Error("network"))
       .mockResolvedValueOnce({ items: SAMPLE_ITEMS });

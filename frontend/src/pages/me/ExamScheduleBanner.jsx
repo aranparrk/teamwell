@@ -80,7 +80,14 @@ function formatDayLabel(daysLeft) {
   return daysLeft > 0 ? `D-${daysLeft}` : `D+${Math.abs(daysLeft)}`;
 }
 
-function getTitle(daysLeft) {
+// 예정일 없이 제출 기한만 있을 때의 문구. 그날 검진이 잡힌 것으로 오해하지 않게 기한임을 밝힌다.
+function getDueTitle(daysLeft) {
+  if (daysLeft > 0) return `제출 기한까지 ${daysLeft}일 남았어요.`;
+  if (daysLeft === 0) return "오늘이 제출 기한이에요.";
+  return `제출 기한이 ${Math.abs(daysLeft)}일 지났어요.`;
+}
+
+function getExamTitle(daysLeft) {
   if (daysLeft > 0) return `다음 건강검진이 ${daysLeft}일 남았어요.`;
   if (daysLeft === 0) return "건강검진 예정일이 오늘이에요.";
   return `건강검진 예정일이 ${Math.abs(daysLeft)}일 지났어요.`;
@@ -106,8 +113,9 @@ export default function ExamScheduleBanner({ assignment, today }) {
   }
 
   // 신고한 검진일이 있으면 그날, 없으면 예정일, 그것도 없으면 제출 기한을 기준으로 센다.
-  const targetDate =
-    assignment.reportedExamOn ?? assignment.scheduledOn ?? assignment.dueOn;
+  const examDate = assignment.reportedExamOn ?? assignment.scheduledOn;
+  const targetDate = examDate ?? assignment.dueOn;
+  const getTitle = examDate ? getExamTitle : getDueTitle;
   const daysLeft = targetDate ? getDaysLeft(targetDate, today) : null;
   const typeLabel = EXAM_TYPE_LABELS[assignment.examType] ?? "건강검진";
 
@@ -132,7 +140,7 @@ export default function ExamScheduleBanner({ assignment, today }) {
         {daysLeft !== null && (
           <DayCircle
             role="img"
-            aria-label={`검진까지 ${formatDayLabel(daysLeft)}`}
+            aria-label={`${examDate ? "검진까지" : "제출 기한까지"} ${formatDayLabel(daysLeft)}`}
           >
             {formatDayLabel(daysLeft)}
           </DayCircle>
@@ -140,9 +148,7 @@ export default function ExamScheduleBanner({ assignment, today }) {
         <Dates>
           <div>
             <dt>검진 예정일</dt>
-            <dd>
-              {formatDate(assignment.reportedExamOn ?? assignment.scheduledOn)}
-            </dd>
+            <dd>{formatDate(examDate)}</dd>
           </div>
           <div>
             <dt>제출 기한</dt>
