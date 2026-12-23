@@ -10,6 +10,7 @@ import AiReviewsPage from "../healthManager/pages/aiReviews/AiReviewsPage";
 import DashboardPage from "../healthManager/pages/dashboard/DashboardPage";
 import ExamResultsPage from "../healthManager/pages/examResults/ExamResultsPage";
 import FollowUpCasesPage from "../healthManager/pages/followUps/FollowUpCasesPage";
+import MyHealthHomePage from "../pages/me/MyHealthHomePage";
 import NotFoundPage from "../pages/NotFoundPage";
 import PlaceholderPage from "../pages/PlaceholderPage";
 import AppShell from "./AppShell";
@@ -85,6 +86,8 @@ export default function AppRoutes() {
 
       <Route element={<RequireAuth allowedRoles={MY_HEALTH_ROLES} />}>
         <Route path="/me" element={<AppShell area="me" />}>
+          {/* 나의 건강 홈(#94). 나머지 영역은 해당 이슈에서 이어 붙인다. */}
+          <Route index element={<MyHealthHomePage />} />
           {placeholderRoutes("me")}
         </Route>
       </Route>

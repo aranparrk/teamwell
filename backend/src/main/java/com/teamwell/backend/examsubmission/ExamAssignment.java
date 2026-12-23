@@ -1,5 +1,8 @@
 package com.teamwell.backend.examsubmission;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+
 import com.teamwell.backend.employee.Employee;
 
 import jakarta.persistence.Column;
@@ -18,7 +21,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 /**
- * 검진 대상 지정 한 건(exam_assignments). 이 작업에서는 결과지 조회에 필요한 칸만 읽는다.
+ * 검진 대상 지정 한 건(exam_assignments). 결과지 조회와 임직원 본인의 검진 일정 조회가 함께 쓴다.
  */
 @Entity
 @Table(name = "exam_assignments")
@@ -48,4 +51,22 @@ public class ExamAssignment {
     @Enumerated(EnumType.STRING)
     @Column(name = "attendance_status", nullable = false)
     private AttendanceStatus attendanceStatus;
+
+    // 추가검진을 요청한 사후관리 건의 ID. 정기검진은 null이다.
+    @Column(name = "source_follow_up_case_id")
+    private Long sourceFollowUpCaseId;
+
+    @Column(name = "scheduled_on")
+    private LocalDate scheduledOn;
+
+    @Column(name = "due_on")
+    private LocalDate dueOn;
+
+    // 임직원이 신고한 검진일
+    @Column(name = "reported_exam_on")
+    private LocalDate reportedExamOn;
+
+    // 수검 완료로 확정된 시각(UTC). 수검 상태가 COMPLETED일 때만 값이 있다(DB CHECK 제약).
+    @Column(name = "completed_at")
+    private LocalDateTime completedAt;
 }
