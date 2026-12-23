@@ -16,6 +16,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -24,9 +25,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 보건 담당자의 사후관리 대상 API(API-HEALTH-007~009). 접근 역할은 SecurityConfig가 HEALTH_MANAGER로 막는다.
+ * 보건 담당자의 사후관리 대상 API(API-HEALTH-007~010). 접근 역할은 SecurityConfig가 HEALTH_MANAGER로 막는다.
  */
-@Tag(name = "사후관리 대상 API", description = "사후관리 대상 지정, 사후관리 대상 목록 조회, 사후관리 대상 상세 조회")
+@Tag(name = "사후관리 대상 API", description = "사후관리 대상 지정, 사후관리 대상 목록 조회, 사후관리 대상 상세 조회, 사후관리 관리 완료·지정 취소")
 @Validated
 @RestController
 @RequestMapping("/api/v1/follow-up-cases")
@@ -87,5 +88,19 @@ public class FollowUpCaseController {
             HttpServletRequest request
     ) {
         return DataResponse.of(followUpCaseService.getDetail(principal, caseId, request.getRemoteAddr()));
+    }
+
+    @Operation(summary = "사후관리 관리 완료·지정 취소",
+            description = "관리 중인 건은 관리 완료로 닫고, 안내 전인 건은 지정을 취소합니다. 되돌릴 수 없습니다.")
+    @ApiResponse(responseCode = "404", description = "없는 사후관리 건이거나 다른 기업·퇴사 직원의 건 (RESOURCE_NOT_FOUND)")
+    @ApiResponse(responseCode = "409",
+            description = "관리 중이 아닌데 완료, 안내 전이 아닌데 취소, 이미 닫힌 건 (INVALID_STATE)")
+    @PatchMapping("/{caseId}")
+    public DataResponse<FollowUpCaseCloseResponse> closeFollowUpCase(
+            @AuthenticationPrincipal AuthenticatedAccount principal,
+            @PathVariable Long caseId,
+            @Valid @RequestBody FollowUpCaseCloseRequest request
+    ) {
+        return DataResponse.of(followUpCaseService.close(principal, caseId, request));
     }
 }

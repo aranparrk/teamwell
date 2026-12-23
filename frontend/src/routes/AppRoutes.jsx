@@ -10,6 +10,7 @@ import AiReviewsPage from "../healthManager/pages/aiReviews/AiReviewsPage";
 import DashboardPage from "../healthManager/pages/dashboard/DashboardPage";
 import ExamResultsPage from "../healthManager/pages/examResults/ExamResultsPage";
 import FollowUpCasesPage from "../healthManager/pages/followUps/FollowUpCasesPage";
+import GuidancesPage from "../healthManager/pages/guidances/GuidancesPage";
 import MyHealthHomePage from "../pages/me/MyHealthHomePage";
 import ExamSubmissionPage from "../pages/me/submission/ExamSubmissionPage";
 import NotFoundPage from "../pages/NotFoundPage";
@@ -81,6 +82,7 @@ export default function AppRoutes() {
           <Route path="exam-results" element={<ExamResultsPage />} />
           <Route path="follow-up-cases" element={<FollowUpCasesPage />} />
           <Route path="ai-reviews" element={<AiReviewsPage />} />
+          <Route path="guidance" element={<GuidancesPage />} />
           {placeholderRoutes("health")}
         </Route>
       </Route>
