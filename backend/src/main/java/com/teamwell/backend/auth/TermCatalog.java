@@ -17,8 +17,8 @@ import org.springframework.stereotype.Component;
 @Component
 public class TermCatalog {
 
-    // TODO(#57): 약관 항목과 문구가 확정되면 본문 파일과 버전을 바꾼다. 지금은 임시 문구다.
-    private static final String DRAFT_VERSION = "v0.1";
+    // TODO(#57): 약관 항목과 문구가 확정되면 본문 파일과 버전을 바꾼다. 지금은 초안이다.
+    private static final String DRAFT_VERSION = "v0.2";
 
     private final List<Term> terms = List.of(
             required("SERVICE_TERMS", "서비스 이용약관", "service-terms.txt"),
