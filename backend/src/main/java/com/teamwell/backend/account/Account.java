@@ -63,4 +63,14 @@ public class Account {
 
     @Column(name = "disabled_at")
     private LocalDateTime disabledAt;
+
+    /** 임직원 계정을 만든다. 이메일 소유는 확인하지 않았으므로 emailVerifiedAt은 비워 둔다(AUTH 명세 API-AUTH-013). */
+    public static Account createEmployee(Employee employee, String normalizedEmail, String passwordHash) {
+        Account account = new Account();
+        account.employee = employee;
+        account.email = normalizedEmail;
+        account.passwordHash = passwordHash;
+        account.role = AccountRole.EMPLOYEE;
+        return account;
+    }
 }

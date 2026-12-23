@@ -65,6 +65,11 @@ public class SecurityConfig {
                     auth.requestMatchers(HttpMethod.POST, "/api/v1/auth/login").permitAll();  // 로그인은 토큰이 없을 때 부른다
                     auth.requestMatchers(HttpMethod.POST, "/api/v1/auth/token/refresh").permitAll();  // Access Token이 만료된 뒤 쿠키로 부른다
                     auth.requestMatchers(HttpMethod.POST, "/api/v1/auth/logout").permitAll();  // Access Token이 만료돼도 쿠키로 로그아웃할 수 있게 연다
+                    auth.requestMatchers(HttpMethod.POST, "/api/v1/auth/affiliations/verify").permitAll();  // 가입 전이라 토큰이 없다
+                    auth.requestMatchers(HttpMethod.POST, "/api/v1/auth/sms-verifications",
+                            "/api/v1/auth/sms-verifications/confirm").permitAll();  // 가입 전이라 소속 확인 증표로 확인한다
+                    auth.requestMatchers(HttpMethod.GET, "/api/v1/auth/terms").permitAll();  // 가입 전에 약관을 읽는다
+                    auth.requestMatchers(HttpMethod.POST, "/api/v1/auth/registrations").permitAll();  // 가입 전이라 가입 증표로 확인한다
                     if (local) {
                         // local이 아니면 이 줄이 없으므로 개발용 주소도 "로그인 필요"로 남는다.
                         auth.requestMatchers(DEV_PATH).permitAll();

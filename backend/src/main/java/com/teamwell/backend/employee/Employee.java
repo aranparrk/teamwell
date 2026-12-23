@@ -19,6 +19,7 @@ import jakarta.persistence.Table;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.springframework.util.StringUtils;
 
 /**
  * 인사 담당자가 관리하는 임직원 명부 한 행(employees).
@@ -79,5 +80,16 @@ public class Employee {
 
     public boolean isActive() {
         return endedAt == null;
+    }
+
+    /** 가입에 필요한 명부 정보가 모두 채워져 있는지 확인한다. 이름·사번은 DB에서 필수라 보지 않는다. */
+    public boolean isProfileComplete() {
+        return StringUtils.hasText(phoneNumber)
+                && StringUtils.hasText(workEmail)
+                && StringUtils.hasText(department)
+                && StringUtils.hasText(jobTitle)
+                && birthDate != null
+                && gender != null
+                && joinedOn != null;
     }
 }

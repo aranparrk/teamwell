@@ -39,7 +39,7 @@ public class AuthController {
     private static final String REFRESH_COOKIE_PATH = "/api/v1/auth";
 
     /** 쿠키를 다루는 요청에 붙여야 하는 고정 헤더. 다른 사이트의 단순 폼 전송을 막는다(AUTH 명세 1.3). */
-    private static final String CSRF_HEADER = "X-CSRF-Protection";
+    static final String CSRF_HEADER = "X-CSRF-Protection";
     private static final String CSRF_HEADER_VALUE = "1";
 
     private final AuthService authService;
@@ -111,7 +111,7 @@ public class AuthController {
         return DataResponse.of(authService.me(principal));
     }
 
-    private void requireCsrfHeader(String csrfHeader) {
+    static void requireCsrfHeader(String csrfHeader) {
         if (!CSRF_HEADER_VALUE.equals(csrfHeader)) {
             throw new BusinessException(ErrorCode.FORBIDDEN, "잘못된 요청입니다. 페이지를 새로고침한 뒤 다시 시도해 주세요.");
         }

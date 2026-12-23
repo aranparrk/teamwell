@@ -19,6 +19,7 @@ ON DUPLICATE KEY UPDATE id = id;
 SET @seed_company_id = (SELECT id FROM companies WHERE business_registration_no = '0000000001');
 
 -- 2. 임직원 명부(필수 9개 칸 전부)
+-- TEST-0005는 회원가입을 해 볼 수 있게 계정(3번)과 검진 대상(4번)을 만들지 않는다.
 INSERT INTO employees (company_id, employee_no, name, phone_number, work_email, birth_date, gender,
                        department, job_title, joined_on)
 VALUES (@seed_company_id, 'TEST-0001', '테스트인사', '01000000001', 'hr@teamwell.test', '1990-01-01', 'FEMALE',
@@ -28,7 +29,9 @@ VALUES (@seed_company_id, 'TEST-0001', '테스트인사', '01000000001', 'hr@tea
        (@seed_company_id, 'TEST-0003', '테스트직원일', '01000000003', 'employee1@teamwell.test', '1995-01-03',
         'FEMALE', '개발팀', '사원', '2023-01-03'),
        (@seed_company_id, 'TEST-0004', '테스트직원이', '01000000004', 'employee2@teamwell.test', '1995-01-04',
-        'MALE', '영업팀', '사원', '2023-01-04')
+        'MALE', '영업팀', '사원', '2023-01-04'),
+       (@seed_company_id, 'TEST-0005', '테스트직원삼', '01000000005', 'employee3@teamwell.test', '1995-01-05',
+        'FEMALE', '개발팀', '사원', '2023-01-05')
 ON DUPLICATE KEY UPDATE id = id;
 
 -- 3. 로그인 계정(운영자 1, 인사 담당자 1, 보건 담당자 1, 임직원 2)
@@ -51,7 +54,7 @@ WHERE e.company_id = @seed_company_id
   AND e.ended_at IS NULL
 ON DUPLICATE KEY UPDATE id = accounts.id;
 
--- 4. 올해 정기검진 대상 지정(4명 모두, 마감일은 올해 마지막 날)
+-- 4. 올해 정기검진 대상 지정(TEST-0005를 뺀 4명, 마감일은 올해 마지막 날)
 INSERT INTO exam_assignments (employee_id, exam_year, exam_type, round_no, due_on)
 SELECT e.id, YEAR(CURDATE()), 'REGULAR', 1, MAKEDATE(YEAR(CURDATE()), 1) + INTERVAL 1 YEAR - INTERVAL 1 DAY
 FROM employees AS e

@@ -141,7 +141,8 @@ public class AuthService {
         }
 
         AuthSession target = fromCookie;
-        if (target == null && principal != null) {
+        // 개발용 토큰(local 전용)은 세션 없이 발급되어 sid가 없다. 폐기할 세션이 없으므로 건너뛴다.
+        if (target == null && principal != null && principal.sessionId() != null) {
             // 토큰의 sid가 정말 그 계정의 세션인지 한 번 더 확인한다.
             target = authSessionRepository.findById(principal.sessionId())
                     .filter(session -> session.getAccount().getId().equals(principal.accountId()))
@@ -163,6 +164,14 @@ public class AuthService {
      */
     @Transactional(readOnly = true)
     public MeResponse me(AuthenticatedAccount principal) {
+        if (principal.sessionId() == null) {
+            // 개발용 토큰(local 전용, /api/v1/dev/tokens)은 세션 없이 발급되어 sid가 없다. 세션 확인 없이 계정만 본다.
+            // 일반 로그인 토큰에는 항상 sid가 있고, 서명 키 없이는 sid 없는 토큰을 만들 수 없다.
+            Account account = accountRepository.findById(principal.accountId())
+                    .orElseThrow(() -> new BusinessException(ErrorCode.AUTH_REQUIRED));
+            requireUsable(account);
+            return MeResponse.of(account);
+        }
         LocalDateTime now = LocalDateTime.now();
         AuthSession session = authSessionRepository.findById(principal.sessionId())
                 .filter(found -> found.getAccount().getId().equals(principal.accountId()))
