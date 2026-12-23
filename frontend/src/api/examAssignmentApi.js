@@ -11,3 +11,15 @@ export async function getExamAssignments(params) {
   });
   return response.data.data;
 }
+
+/**
+ * 내 검진 일정 상세 조회(API-EMP-003).
+ * @param {number | string} assignmentId
+ * @throws 404 RESOURCE_NOT_FOUND(없거나 다른 사람의 일정)
+ */
+export async function getExamAssignment(assignmentId) {
+  const response = await client.get(
+    `/employees/me/exam-assignments/${assignmentId}`,
+  );
+  return response.data.data;
+}

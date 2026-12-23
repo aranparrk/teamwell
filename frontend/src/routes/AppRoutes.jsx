@@ -12,6 +12,7 @@ import ExamResultsPage from "../healthManager/pages/examResults/ExamResultsPage"
 import FollowUpCasesPage from "../healthManager/pages/followUps/FollowUpCasesPage";
 import GuidancesPage from "../healthManager/pages/guidances/GuidancesPage";
 import MyHealthHomePage from "../pages/me/MyHealthHomePage";
+import ExamSubmissionPage from "../pages/me/submission/ExamSubmissionPage";
 import NotFoundPage from "../pages/NotFoundPage";
 import PlaceholderPage from "../pages/PlaceholderPage";
 import AppShell from "./AppShell";
@@ -90,6 +91,11 @@ export default function AppRoutes() {
         <Route path="/me" element={<AppShell area="me" />}>
           {/* 나의 건강 홈(#94). 나머지 영역은 해당 이슈에서 이어 붙인다. */}
           <Route index element={<MyHealthHomePage />} />
+          {/* 결과지 제출(EMP-02, #95) */}
+          <Route
+            path="exams/:assignmentId/submit"
+            element={<ExamSubmissionPage />}
+          />
           {placeholderRoutes("me")}
         </Route>
       </Route>

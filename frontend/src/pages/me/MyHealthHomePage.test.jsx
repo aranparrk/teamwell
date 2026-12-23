@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getExamAssignments } from "../../api/examAssignmentApi";
 import ExamScheduleBanner from "./ExamScheduleBanner";
@@ -87,6 +88,15 @@ describe("ExamScheduleBanner", () => {
   );
 });
 
+// 일정 목록의 결과지 제출 버튼이 화면 이동을 써서 라우터 안에서 그린다.
+function renderPage() {
+  render(
+    <MemoryRouter>
+      <MyHealthHomePage />
+    </MemoryRouter>,
+  );
+}
+
 describe("MyHealthHomePage", () => {
   beforeEach(() => {
     vi.mocked(getExamAssignments).mockReset();
@@ -94,7 +104,7 @@ describe("MyHealthHomePage", () => {
 
   it("UT-FE-EMP-008 검진 일정 목록과 수검 상태를 글자로 보여 준다", async () => {
     vi.mocked(getExamAssignments).mockResolvedValue({ items: SAMPLE_ITEMS });
-    render(<MyHealthHomePage />);
+    renderPage();
 
     expect(await screen.findByText("2026년 정기검진 1차")).toBeInTheDocument();
     expect(screen.getByText("미수검")).toBeInTheDocument();
@@ -105,7 +115,7 @@ describe("MyHealthHomePage", () => {
     vi.mocked(getExamAssignments)
       .mockRejectedValueOnce(new Error("network"))
       .mockResolvedValueOnce({ items: SAMPLE_ITEMS });
-    render(<MyHealthHomePage />);
+    renderPage();
 
     expect(
       await screen.findByText("검진 일정을 불러오지 못했어요."),
