@@ -89,6 +89,15 @@ abstract class SmsVerificationTestBase {
 
     @AfterEach
     void deleteTestData() {
+        for (String table : new String[] {"auth_sessions", "account_term_consents"}) {
+            jdbcTemplate.update("DELETE FROM " + table + """
+                     WHERE account_id IN (SELECT a.id FROM accounts a JOIN employees e ON e.id = a.employee_id
+                                          WHERE e.employee_no = ?)
+                    """, EMPLOYEE_NO);
+        }
+        jdbcTemplate.update("""
+                DELETE FROM accounts WHERE employee_id IN (SELECT id FROM employees WHERE employee_no = ?)
+                """, EMPLOYEE_NO);
         jdbcTemplate.update("""
                 DELETE FROM auth_verifications
                 WHERE employee_id IN (SELECT id FROM employees WHERE employee_no = ?)

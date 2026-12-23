@@ -113,6 +113,18 @@ public class AuthVerification {
         this.verifiedAt = now;
     }
 
+    public void markUsed(LocalDateTime now) {
+        this.usedAt = now;
+    }
+
+    /** 이 임직원의 가입에 쓸 수 있는 인증인지 확인한다. 인증한 뒤 명부 번호가 바뀌었으면 다시 인증해야 한다. */
+    public boolean isUsableForSignup(Employee target) {
+        return purpose == VerificationPurpose.SIGNUP_SMS
+                && verifiedAt != null && usedAt == null && revokedAt == null
+                && employee.getId().equals(target.getId())
+                && destination.equals(target.getPhoneNumber());
+    }
+
     /** 아직 인증번호를 입력할 수 있는 상태인지 확인한다. */
     public boolean isPending(LocalDateTime now) {
         return verifiedAt == null && revokedAt == null && now.isBefore(expiresAt);
