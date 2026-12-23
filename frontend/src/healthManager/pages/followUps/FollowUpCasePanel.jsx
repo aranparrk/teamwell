@@ -29,6 +29,7 @@ import {
   REVIEW_STATUSES,
   formatSubmittedAt,
 } from "../examResults/examResultLabels";
+import ConsultationSection from "./ConsultationSection";
 import { DELIVERY_STATUSES } from "./followUpLabels";
 
 const List = styled.ul`
@@ -213,22 +214,12 @@ function PanelBody({ detail }) {
         ))}
       </Section>
 
-      <Section
-        title="상담 일정"
-        empty="등록된 상담이 없어요."
-        items={consultations}
-      >
-        {consultations.map((consultation) => (
-          <li key={consultation.consultationId}>
-            <strong>{formatSubmittedAt(consultation.scheduledAt)}</strong>
-            <Muted>
-              {consultation.location}
-              {consultation.completedAt ? " · 상담 완료" : ""}
-              {consultation.canceledAt ? " · 취소됨" : ""}
-            </Muted>
-          </li>
-        ))}
-      </Section>
+      <ConsultationSection
+        caseId={detail.caseId}
+        status={detail.status}
+        ownRecord={detail.ownRecord}
+        initialConsultations={consultations}
+      />
 
       <Section
         title="직원 체크리스트"
