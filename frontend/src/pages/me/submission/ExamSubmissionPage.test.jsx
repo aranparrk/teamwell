@@ -73,6 +73,7 @@ describe("ExamSubmissionPage", () => {
     renderPage();
     await openConsent();
 
+    expect(screen.getByText("보유 및 이용 기간")).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "동의하고 제출" }),
     ).toBeDisabled();
