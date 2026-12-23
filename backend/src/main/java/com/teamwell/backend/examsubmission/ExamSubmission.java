@@ -63,6 +63,10 @@ public class ExamSubmission {
     @Column(name = "extraction_error_code", length = 50)
     private String extractionErrorCode;
 
+    // 추출이 끝난 시각(UTC). 끝나기 전에는 null이고, 추출 작업이 채운다.
+    @Column(name = "extracted_at", insertable = false, updatable = false)
+    private LocalDateTime extractedAt;
+
     // 검진기관의 종합 소견 원문
     @Column(name = "overall_finding", columnDefinition = "text")
     private String overallFinding;
