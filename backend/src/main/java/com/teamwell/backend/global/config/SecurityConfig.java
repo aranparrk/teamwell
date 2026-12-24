@@ -70,6 +70,9 @@ public class SecurityConfig {
                             "/api/v1/auth/sms-verifications/confirm").permitAll();  // 가입 전이라 소속 확인 증표로 확인한다
                     auth.requestMatchers(HttpMethod.GET, "/api/v1/auth/terms").permitAll();  // 가입 전에 약관을 읽는다
                     auth.requestMatchers(HttpMethod.POST, "/api/v1/auth/registrations").permitAll();  // 가입 전이라 가입 증표로 확인한다
+                    auth.requestMatchers(HttpMethod.POST, "/api/v1/auth/password-resets",
+                            "/api/v1/auth/password-resets/resend",
+                            "/api/v1/auth/password-resets/complete").permitAll();  // 비밀번호를 잊어 로그인할 수 없을 때 부른다
                     if (local) {
                         // local이 아니면 이 줄이 없으므로 개발용 주소도 "로그인 필요"로 남는다.
                         auth.requestMatchers(DEV_PATH).permitAll();
@@ -77,7 +80,8 @@ public class SecurityConfig {
                     auth.requestMatchers("/api/v1/ops/**").hasRole(AccountRole.OPERATOR.name());  // 운영자 전용
                     auth.requestMatchers("/api/v1/exam-submissions/**").hasRole(AccountRole.HEALTH_MANAGER.name());  // 보건 담당자 전용(검진 결과)
                     auth.requestMatchers("/api/v1/dashboards/health", "/api/v1/follow-up-candidates/**",
-                            "/api/v1/follow-up-cases/**", "/api/v1/follow-up-drafts/**")
+                            "/api/v1/follow-up-cases/**", "/api/v1/follow-up-drafts/**",
+                            "/api/v1/follow-up-consultations/**")
                             .hasRole(AccountRole.HEALTH_MANAGER.name());  // 보건 담당자 전용(대시보드·사후관리·안내 초안)
                     // 안내 발송 이력 조회와 발송 실패 알림 다시 보내기. 공통 알림 API(/api/v1/notifications, /{id})는 여기에 넣지 않는다.
                     auth.requestMatchers("/api/v1/follow-up-guidances/**", "/api/v1/notifications/*/deliveries")

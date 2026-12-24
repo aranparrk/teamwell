@@ -28,7 +28,7 @@ const Footer = styled.div`
   gap: var(--space-sm);
 `;
 
-const SignupLink = styled(Link)`
+const FooterLink = styled(Link)`
   font-weight: var(--font-weight-semibold);
   color: var(--color-brand);
 `;
@@ -91,7 +91,11 @@ export default function LoginPage() {
       footer={
         <Footer>
           <p>
-            처음 이용하시나요? <SignupLink to="/signup">회원가입</SignupLink>
+            처음 이용하시나요? <FooterLink to="/signup">회원가입</FooterLink>
+          </p>
+          <p>
+            비밀번호를 잊으셨나요?{" "}
+            <FooterLink to="/password-reset">비밀번호 재설정</FooterLink>
           </p>
           {/* 개발용 로그인은 내 PC 개발 서버(npm run dev)에서만 보인다. 배포 빌드에는 없다. */}
           {import.meta.env.DEV && (
@@ -102,6 +106,9 @@ export default function LoginPage() {
     >
       {location.state?.signupCompleted && !errorMessage && (
         <Alert tone="success">가입이 완료되었습니다.</Alert>
+      )}
+      {location.state?.passwordResetCompleted && !errorMessage && (
+        <Alert tone="success">비밀번호가 변경되었습니다.</Alert>
       )}
       <Form onSubmit={handleSubmit} noValidate>
         <FormField id="login-email" label="이메일" error={fieldErrors.email}>
