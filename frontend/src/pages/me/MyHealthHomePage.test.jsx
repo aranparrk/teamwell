@@ -3,12 +3,14 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getExamAssignments } from "../../api/examAssignmentApi";
+import { getMyDashboard } from "../../api/myDashboardApi";
 import ExamScheduleBanner from "./ExamScheduleBanner";
 import MyHealthHomePage from "./MyHealthHomePage";
 
 vi.mock("../../api/examAssignmentApi", () => ({
   getExamAssignments: vi.fn(),
 }));
+vi.mock("../../api/myDashboardApi", () => ({ getMyDashboard: vi.fn() }));
 vi.mock("../../routes/usePageBreadcrumbs", () => ({
   usePageBreadcrumbs: (title) => [{ label: "TeamWell" }, { label: title }],
 }));
@@ -100,6 +102,17 @@ function renderPage() {
 describe("MyHealthHomePage", () => {
   beforeEach(() => {
     vi.mocked(getExamAssignments).mockReset();
+    vi.mocked(getMyDashboard).mockReset();
+    vi.mocked(getMyDashboard).mockResolvedValue({
+      currentExam: null,
+      followUp: {
+        activeCaseCount: 0,
+        checklistTotal: 0,
+        checklistCompleted: 0,
+      },
+      nextConsultation: null,
+      unreadNotificationCount: 0,
+    });
   });
 
   it("UT-FE-EMP-008 검진 일정 목록과 수검 상태를 글자로 보여 준다", async () => {
@@ -123,6 +136,17 @@ describe("MyHealthHomePage", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "다시 시도" }));
 
+    expect(await screen.findByText("2026년 정기검진 1차")).toBeInTheDocument();
+  });
+
+  it("UT-FE-EMP-040 요약을 불러오지 못해도 검진 일정은 그대로 보인다", async () => {
+    vi.mocked(getMyDashboard).mockRejectedValue(new Error("network"));
+    vi.mocked(getExamAssignments).mockResolvedValue({ items: SAMPLE_ITEMS });
+    renderPage();
+
+    expect(
+      await screen.findByText("내 건강 요약을 불러오지 못했어요."),
+    ).toBeInTheDocument();
     expect(await screen.findByText("2026년 정기검진 1차")).toBeInTheDocument();
   });
 });

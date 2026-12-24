@@ -6,6 +6,7 @@ import PageHeader from "../../components/layout/PageHeader";
 import { usePageBreadcrumbs } from "../../routes/usePageBreadcrumbs";
 import ExamScheduleBanner from "./ExamScheduleBanner";
 import ExamScheduleList from "./ExamScheduleList";
+import MyHealthSummary from "./MyHealthSummary";
 import { pickCurrentAssignment } from "./examScheduleUtils";
 import useExamAssignments from "./useExamAssignments";
 
@@ -15,8 +16,8 @@ const Sections = styled.div`
 `;
 
 /**
- * 나의 건강 홈(EMP-01, /me). 지금은 검진 일정 영역(#94)만 있다.
- * 결과·처리 상태·사후관리 안내 영역은 해당 이슈에서 이 화면에 이어 붙인다.
+ * 나의 건강 홈(EMP-01, /me). 요약 카드(#98)와 검진 일정 영역(#94)이 있다.
+ * 최근 검진 결과 영역은 해당 이슈에서 이 화면에 이어 붙인다.
  */
 export default function MyHealthHomePage() {
   const title = "나의 건강 홈";
@@ -27,29 +28,33 @@ export default function MyHealthHomePage() {
     <>
       <PageHeader title={title} breadcrumbs={breadcrumbs} />
 
-      {status === "loading" && (
-        <Sections aria-busy="true" aria-label="검진 일정을 불러오는 중">
-          <Skeleton height="var(--layout-stat-height)" />
-          <Skeleton height="var(--layout-chart-height)" />
-        </Sections>
-      )}
+      <Sections>
+        <MyHealthSummary />
 
-      {status === "error" && (
-        <Card>
-          <ErrorState
-            title="검진 일정을 불러오지 못했어요."
-            description={errorMessage}
-            onRetry={reload}
-          />
-        </Card>
-      )}
+        {status === "loading" && (
+          <Sections aria-busy="true" aria-label="검진 일정을 불러오는 중">
+            <Skeleton height="var(--layout-stat-height)" />
+            <Skeleton height="var(--layout-chart-height)" />
+          </Sections>
+        )}
 
-      {status === "success" && (
-        <Sections>
-          <ExamScheduleBanner assignment={pickCurrentAssignment(items)} />
-          <ExamScheduleList items={items} />
-        </Sections>
-      )}
+        {status === "error" && (
+          <Card>
+            <ErrorState
+              title="검진 일정을 불러오지 못했어요."
+              description={errorMessage}
+              onRetry={reload}
+            />
+          </Card>
+        )}
+
+        {status === "success" && (
+          <>
+            <ExamScheduleBanner assignment={pickCurrentAssignment(items)} />
+            <ExamScheduleList items={items} />
+          </>
+        )}
+      </Sections>
     </>
   );
 }
