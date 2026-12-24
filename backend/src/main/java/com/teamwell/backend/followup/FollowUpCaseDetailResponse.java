@@ -143,7 +143,10 @@ public record FollowUpCaseDetailResponse(
             Instant completedAt,
 
             @Schema(description = "상담 취소 시각(UTC)", example = "2026-12-23T05:00:00Z", nullable = true)
-            Instant canceledAt) {
+            Instant canceledAt,
+
+            @Schema(description = "상담 완료 메모. 완료 전이면 null", example = "확진검사 예약을 안내함", nullable = true)
+            String memo) {
     }
 
     /** 임직원 체크리스트 항목. */

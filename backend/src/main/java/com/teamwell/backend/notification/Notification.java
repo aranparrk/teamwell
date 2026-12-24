@@ -68,6 +68,15 @@ public class Notification {
         return notification;
     }
 
+    /** 상담 일정 알림. 사후관리 건에 연결한다(DB 검사: 이 종류는 사후관리 건에만 연결). */
+    public static Notification consultationSchedule(Long followUpCaseId, Long createdByAccountId, String title,
+            String body) {
+        Notification notification = new Notification(null, createdByAccountId,
+                NotificationType.CONSULTATION_SCHEDULE, title, body);
+        notification.followUpCaseId = followUpCaseId;
+        return notification;
+    }
+
     /** 결과지 반려 알림. 검진 건에 연결한다(DB 검사: 이 종류는 검진 건에만 연결). */
     public static Notification examRejected(Long examAssignmentId, Long createdByAccountId, String title,
             String body) {
