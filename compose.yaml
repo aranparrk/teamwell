@@ -37,6 +37,8 @@ services:
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-}
       # 컨테이너 안의 폴더라 .env의 PDF_STORAGE_DIR(내 PC 폴더)을 쓰지 않고 볼륨 위치로 고정한다.
       PDF_STORAGE_DIR: /data/pdfs
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
     volumes:
       - pdf-data:/data/pdfs
     depends_on:

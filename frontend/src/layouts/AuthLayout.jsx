@@ -1,6 +1,7 @@
 import styled from "styled-components";
 import Card from "../components/display/Card";
 import BrandLogo from "../components/layout/BrandLogo";
+import ThemeToggleButton from "../components/layout/ThemeToggleButton";
 
 const Page = styled.div`
   display: flex;
@@ -17,10 +18,15 @@ const Page = styled.div`
 const Header = styled.header`
   display: flex;
   align-items: center;
+  justify-content: space-between;
   min-height: var(--layout-header-height);
   padding-inline: var(--space-page);
   border-block-end: 1px solid var(--color-line);
   background: var(--color-surface);
+
+  @media (max-width: 720px) {
+    padding-inline: var(--space-lg);
+  }
 `;
 
 const Content = styled.main`
@@ -66,6 +72,7 @@ export default function AuthLayout({
     <Page>
       <Header aria-label="TeamWell">
         <BrandLogo />
+        <ThemeToggleButton />
       </Header>
       <Content $split={Boolean(aside)}>
         {aside}
