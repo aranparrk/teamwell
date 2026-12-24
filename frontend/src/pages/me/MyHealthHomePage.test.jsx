@@ -4,6 +4,7 @@ import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getExamAssignments } from "../../api/examAssignmentApi";
 import { getMyDashboard } from "../../api/myDashboardApi";
+import { getMyExamResults } from "../../api/myExamResultApi";
 import ExamScheduleBanner from "./ExamScheduleBanner";
 import MyHealthHomePage from "./MyHealthHomePage";
 
@@ -11,6 +12,7 @@ vi.mock("../../api/examAssignmentApi", () => ({
   getExamAssignments: vi.fn(),
 }));
 vi.mock("../../api/myDashboardApi", () => ({ getMyDashboard: vi.fn() }));
+vi.mock("../../api/myExamResultApi", () => ({ getMyExamResults: vi.fn() }));
 vi.mock("../../routes/usePageBreadcrumbs", () => ({
   usePageBreadcrumbs: (title) => [{ label: "TeamWell" }, { label: title }],
 }));
@@ -102,6 +104,8 @@ function renderPage() {
 describe("MyHealthHomePage", () => {
   beforeEach(() => {
     vi.mocked(getExamAssignments).mockReset();
+    vi.mocked(getMyExamResults).mockReset();
+    vi.mocked(getMyExamResults).mockResolvedValue({ items: [], totalPages: 0 });
     vi.mocked(getMyDashboard).mockReset();
     vi.mocked(getMyDashboard).mockResolvedValue({
       currentExam: null,
@@ -146,6 +150,42 @@ describe("MyHealthHomePage", () => {
 
     expect(
       await screen.findByText("내 건강 요약을 불러오지 못했어요."),
+    ).toBeInTheDocument();
+    expect(await screen.findByText("2026년 정기검진 1차")).toBeInTheDocument();
+  });
+
+  it("UT-FE-EMP-047 가장 최근 검진 결과 1건을 판정과 함께 보여 준다", async () => {
+    vi.mocked(getExamAssignments).mockResolvedValue({ items: [] });
+    vi.mocked(getMyExamResults).mockResolvedValue({
+      items: [
+        {
+          submissionId: 31,
+          examYear: 2025,
+          examType: "REGULAR",
+          examinedOn: "2025-09-12",
+          judgments: ["NORMAL_A"],
+        },
+      ],
+      totalPages: 3,
+    });
+    renderPage();
+
+    expect(await screen.findByText("2025년 정기검진")).toBeInTheDocument();
+    expect(screen.getByText("정상A")).toBeInTheDocument();
+    expect(screen.getByText("검진일 2025-09-12")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "결과 보기" }),
+    ).toBeInTheDocument();
+    expect(getMyExamResults).toHaveBeenCalledWith({ page: 0, size: 1 });
+  });
+
+  it("UT-FE-EMP-048 최근 결과를 불러오지 못해도 검진 일정은 그대로 보인다", async () => {
+    vi.mocked(getExamAssignments).mockResolvedValue({ items: SAMPLE_ITEMS });
+    vi.mocked(getMyExamResults).mockRejectedValue(new Error("network"));
+    renderPage();
+
+    expect(
+      await screen.findByText("최근 검진 결과를 불러오지 못했어요."),
     ).toBeInTheDocument();
     expect(await screen.findByText("2026년 정기검진 1차")).toBeInTheDocument();
   });

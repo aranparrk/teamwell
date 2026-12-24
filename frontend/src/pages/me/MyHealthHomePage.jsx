@@ -7,6 +7,7 @@ import { usePageBreadcrumbs } from "../../routes/usePageBreadcrumbs";
 import ExamScheduleBanner from "./ExamScheduleBanner";
 import ExamScheduleList from "./ExamScheduleList";
 import MyHealthSummary from "./MyHealthSummary";
+import RecentExamResult from "./result/RecentExamResult";
 import { pickCurrentAssignment } from "./examScheduleUtils";
 import useExamAssignments from "./useExamAssignments";
 
@@ -16,8 +17,7 @@ const Sections = styled.div`
 `;
 
 /**
- * 나의 건강 홈(EMP-01, /me). 요약 카드(#98)와 검진 일정 영역(#94)이 있다.
- * 최근 검진 결과 영역은 해당 이슈에서 이 화면에 이어 붙인다.
+ * 나의 건강 홈(EMP-01, /me). 요약 카드(#98), 검진 일정(#94), 최근 검진 결과(#99) 영역이 있다.
  */
 export default function MyHealthHomePage() {
   const title = "나의 건강 홈";
@@ -54,6 +54,8 @@ export default function MyHealthHomePage() {
             <ExamScheduleList items={items} />
           </>
         )}
+
+        <RecentExamResult />
       </Sections>
     </>
   );
