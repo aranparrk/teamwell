@@ -135,3 +135,54 @@ export async function register({
   );
   return response.data.data;
 }
+
+/**
+ * 비밀번호 재설정 인증번호 요청(API-AUTH-017, POST /api/v1/auth/password-resets).
+ * 가입된 이메일이 아니어도 같은 모양으로 성공한다. 가입 여부를 알려 주지 않으려는 것이다.
+ * @param {string} email 로그인 이메일
+ * @returns {Promise<{ resetToken: string, expiresAt: string, resendAvailableAt: string, message: string }>}
+ * @throws 429 RATE_LIMITED(요청이 너무 많음), 400 VALIDATION_FAILED
+ */
+export async function requestPasswordReset(email) {
+  const response = await client.post(
+    "/auth/password-resets",
+    { email },
+    { skipAuthRefresh: true },
+  );
+  return response.data.data;
+}
+
+/**
+ * 비밀번호 재설정 인증번호 재발송(API-AUTH-018, POST /api/v1/auth/password-resets/resend).
+ * @param {string} resetToken 재설정 증표
+ * @returns {Promise<{ resendAvailableAt: string, message: string }>}
+ * @throws 429 RATE_LIMITED(30초 전, 횟수 초과)
+ */
+export async function resendPasswordResetCode(resetToken) {
+  const response = await client.post(
+    "/auth/password-resets/resend",
+    { resetToken },
+    { skipAuthRefresh: true },
+  );
+  return response.data.data;
+}
+
+/**
+ * 비밀번호 재설정 완료(API-AUTH-019, POST /api/v1/auth/password-resets/complete).
+ * 성공하면 서버가 그 계정의 로그인을 모두 끊는다. 새로 로그인시키지는 않는다.
+ * @param {{ resetToken: string, smsCode: string, newPassword: string, passwordConfirmation: string }} input
+ * @returns {Promise<void>}
+ * @throws 400 VALIDATION_FAILED(입력값 오류, 인증번호 불일치·만료), 429 RATE_LIMITED(5회 실패)
+ */
+export async function completePasswordReset({
+  resetToken,
+  smsCode,
+  newPassword,
+  passwordConfirmation,
+}) {
+  await client.post(
+    "/auth/password-resets/complete",
+    { resetToken, smsCode, newPassword, passwordConfirmation },
+    { skipAuthRefresh: true },
+  );
+}

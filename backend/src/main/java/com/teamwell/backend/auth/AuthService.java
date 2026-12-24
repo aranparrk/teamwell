@@ -35,6 +35,7 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtTokenProvider jwtTokenProvider;
     private final RefreshTokenProvider refreshTokenProvider;
+    private final LoginAttemptLimiter loginAttemptLimiter;
 
     /**
      * 없는 이메일·비밀번호 없는 계정일 때도 비교하는 가짜 해시.
@@ -44,12 +45,13 @@ public class AuthService {
 
     public AuthService(AccountRepository accountRepository, AuthSessionRepository authSessionRepository,
             PasswordEncoder passwordEncoder, JwtTokenProvider jwtTokenProvider,
-            RefreshTokenProvider refreshTokenProvider) {
+            RefreshTokenProvider refreshTokenProvider, LoginAttemptLimiter loginAttemptLimiter) {
         this.accountRepository = accountRepository;
         this.authSessionRepository = authSessionRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtTokenProvider = jwtTokenProvider;
         this.refreshTokenProvider = refreshTokenProvider;
+        this.loginAttemptLimiter = loginAttemptLimiter;
         this.dummyPasswordHash = passwordEncoder.encode("teamwell-dummy-password-for-timing");
     }
 
@@ -59,11 +61,13 @@ public class AuthService {
      * @return 응답 본문과, 쿠키로 내려줄 Refresh Token 원문·만료 시각
      * @throws BusinessException 401 INVALID_CREDENTIALS: 없는 이메일·틀린 비밀번호·비밀번호 없는 계정(구분하지 않음)
      *                           403 FORBIDDEN: 비활성 계정, 또는 운영자가 아닌데 현재 소속이 없음
+     *                           429 RATE_LIMITED: 여러 번 틀려서 잠긴 이메일(없는 이메일도 같음)
      */
     @Transactional
     public LoginResult login(LoginRequest request) {
         // DB에는 앞뒤 공백 없이 소문자로 저장되어 있으므로 같은 방식으로 맞춰서 찾는다.
         String email = request.email().trim().toLowerCase(Locale.ROOT);
+        loginAttemptLimiter.start(email);
         Optional<Account> found = accountRepository.findByEmail(email);
 
         String storedHash = found.map(Account::getPasswordHash).orElse(null);
@@ -73,6 +77,7 @@ public class AuthService {
         if (storedHash == null || !matches) {
             throw new BusinessException(ErrorCode.INVALID_CREDENTIALS);
         }
+        loginAttemptLimiter.succeed(email);
         Account account = found.get();
 
         // 비밀번호가 맞은 다음에만 상태를 알려 준다. 틀린 비밀번호로는 계정 상태를 알아낼 수 없다.

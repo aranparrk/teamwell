@@ -153,6 +153,26 @@ class AuthLoginTest {
         assertThat(fieldErrors.findValuesAsString("field")).containsExactlyInAnyOrder("email", "password");
     }
 
+    @Test
+    @DisplayName("UT-BE-AUTH-076 5번 틀리면 있는 이메일은 맞는 비밀번호여도, 없는 이메일도 똑같이 429를 준다")
+    void locksExistingAndUnknownEmailTheSameWay() {
+        // 잠금은 메모리에 남아 되돌려지지 않으므로, 다른 테스트가 쓰는 시드 이메일 대신 이 테스트만의 이메일로 바꿔 쓴다.
+        String existing = "lock-existing@teamwell.test";
+        String unknown = "lock-unknown@teamwell.test";
+        jdbcTemplate.update("UPDATE accounts SET email = ? WHERE email = ?", existing, "employee2@teamwell.test");
+
+        for (String email : new String[] {existing, unknown}) {
+            for (int i = 0; i < 5; i++) {
+                assertThat(login(email, "fake-wrong-password", true)).hasStatus(HttpStatus.UNAUTHORIZED);
+            }
+            assertThat(login(email, SEED_PASSWORD, true)).hasStatus(HttpStatus.TOO_MANY_REQUESTS)
+                    .bodyJson().isLenientlyEqualTo("""
+                            {"error": {"code": "RATE_LIMITED",
+                                       "message": "로그인에 여러 번 실패했습니다. 잠시 후 다시 시도해 주세요."}}
+                            """);
+        }
+    }
+
     private MvcTestResult login(String email, String password, boolean withCsrfHeader) {
         var request = mvc.post().uri(LOGIN_PATH)
                 .contentType(MediaType.APPLICATION_JSON)
