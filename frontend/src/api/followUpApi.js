@@ -61,3 +61,17 @@ export async function getFollowUpCase(caseId) {
   const response = await client.get(`/follow-up-cases/${caseId}`);
   return response.data.data;
 }
+
+/**
+ * 사후관리 관리 완료·지정 취소(API-HEALTH-010, PATCH /api/v1/follow-up-cases/{caseId}).
+ * 관리 중인 건은 COMPLETED로 닫고, 안내 전인 건은 CANCELED로 지정을 취소한다. 되돌릴 수 없다.
+ * @param {number} caseId
+ * @param {{ status: "COMPLETED" | "CANCELED", closureNote?: string }} body 메모는 선택, 최대 500자
+ * @returns {Promise<{ caseId: number, status: string, closureReason: string|null, completedAt: string|null, canceledAt: string|null }>}
+ * @throws 400 VALIDATION_FAILED, 404 RESOURCE_NOT_FOUND(없거나 다른 기업·퇴사 직원의 건),
+ *   409 INVALID_STATE(관리 중이 아닌데 완료, 안내 전이 아닌데 취소, 이미 닫힌 건)
+ */
+export async function closeFollowUpCase(caseId, body) {
+  const response = await client.patch(`/follow-up-cases/${caseId}`, body);
+  return response.data.data;
+}

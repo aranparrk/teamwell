@@ -80,6 +80,9 @@ public class SecurityConfig {
                             "/api/v1/follow-up-cases/**", "/api/v1/follow-up-drafts/**",
                             "/api/v1/follow-up-consultations/**")
                             .hasRole(AccountRole.HEALTH_MANAGER.name());  // 보건 담당자 전용(대시보드·사후관리·안내 초안)
+                    // 안내 발송 이력 조회와 발송 실패 알림 다시 보내기. 공통 알림 API(/api/v1/notifications, /{id})는 여기에 넣지 않는다.
+                    auth.requestMatchers("/api/v1/follow-up-guidances/**", "/api/v1/notifications/*/deliveries")
+                            .hasRole(AccountRole.HEALTH_MANAGER.name());  // 보건 담당자 전용(안내 발송 이력·다시 보내기)
                     auth.anyRequest().authenticated();    // 나머지는 전부 로그인 필요
                 })
                 .addFilterBefore(new JwtAuthenticationFilter(jwtTokenProvider),

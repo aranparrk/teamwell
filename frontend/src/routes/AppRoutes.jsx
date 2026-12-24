@@ -10,6 +10,10 @@ import AiReviewsPage from "../healthManager/pages/aiReviews/AiReviewsPage";
 import DashboardPage from "../healthManager/pages/dashboard/DashboardPage";
 import ExamResultsPage from "../healthManager/pages/examResults/ExamResultsPage";
 import FollowUpCasesPage from "../healthManager/pages/followUps/FollowUpCasesPage";
+import GuidancesPage from "../healthManager/pages/guidances/GuidancesPage";
+import MyHealthHomePage from "../pages/me/MyHealthHomePage";
+import ExamSubmissionPage from "../pages/me/submission/ExamSubmissionPage";
+import SubmissionHistoryPage from "../pages/me/submission/SubmissionHistoryPage";
 import NotFoundPage from "../pages/NotFoundPage";
 import PlaceholderPage from "../pages/PlaceholderPage";
 import AppShell from "./AppShell";
@@ -79,12 +83,25 @@ export default function AppRoutes() {
           <Route path="exam-results" element={<ExamResultsPage />} />
           <Route path="follow-up-cases" element={<FollowUpCasesPage />} />
           <Route path="ai-reviews" element={<AiReviewsPage />} />
+          <Route path="guidance" element={<GuidancesPage />} />
           {placeholderRoutes("health")}
         </Route>
       </Route>
 
       <Route element={<RequireAuth allowedRoles={MY_HEALTH_ROLES} />}>
         <Route path="/me" element={<AppShell area="me" />}>
+          {/* 나의 건강 홈(#94). 나머지 영역은 해당 이슈에서 이어 붙인다. */}
+          <Route index element={<MyHealthHomePage />} />
+          {/* 결과지 제출(EMP-02, #95) */}
+          <Route
+            path="exams/:assignmentId/submit"
+            element={<ExamSubmissionPage />}
+          />
+          {/* 제출 이력·검수 상태(#96) */}
+          <Route
+            path="exams/:assignmentId/submissions"
+            element={<SubmissionHistoryPage />}
+          />
           {placeholderRoutes("me")}
         </Route>
       </Route>

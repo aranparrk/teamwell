@@ -3,6 +3,8 @@ package com.teamwell.backend.examsubmission;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
+import com.teamwell.backend.account.Account;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -20,7 +22,7 @@ import lombok.NoArgsConstructor;
 
 /**
  * 결과지 PDF 제출 한 건(exam_submissions). 재제출은 같은 검진 대상에 새 행으로 쌓인다.
- * 제출(저장)은 임직원 제출 담당 범위다. 여기서는 읽기와, 보건 담당자가 못 읽은 검진일을 채우는 일만 한다.
+ * 임직원이 제출하면 추출 대기(PENDING)로 시작하고, 보건 담당자가 못 읽은 검진일을 채울 수 있다.
  */
 @Entity
 @Table(name = "exam_submissions")
@@ -36,12 +38,19 @@ public class ExamSubmission {
     @JoinColumn(name = "exam_assignment_id", nullable = false)
     private ExamAssignment examAssignment;
 
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "submitted_by_account_id", nullable = false)
+    private Account submittedByAccount;
+
     // 저장소 안의 파일 위치. 저장 방식은 PdfStorage가 해석한다.
     @Column(name = "pdf_storage_key", nullable = false, length = 512)
     private String pdfStorageKey;
 
     @Column(name = "original_filename", nullable = false, length = 255)
     private String originalFilename;
+
+    @Column(name = "file_size_bytes", nullable = false)
+    private Integer fileSizeBytes;
 
     // 못 읽은 경우 null
     @Column(name = "examined_on")
@@ -54,13 +63,42 @@ public class ExamSubmission {
     @Column(name = "extraction_error_code", length = 50)
     private String extractionErrorCode;
 
+    // 추출이 끝난 시각(UTC). 끝나기 전에는 null이고, 추출 작업이 채운다.
+    @Column(name = "extracted_at", insertable = false, updatable = false)
+    private LocalDateTime extractedAt;
+
     // 검진기관의 종합 소견 원문
     @Column(name = "overall_finding", columnDefinition = "text")
     private String overallFinding;
 
+    // 이 제출에서 동의한 동의문 버전과 동의 시각(UTC). 제출마다 새로 받는다.
+    @Column(name = "consent_policy_version", length = 30)
+    private String consentPolicyVersion;
+
+    @Column(name = "consented_at")
+    private LocalDateTime consentedAt;
+
     // DB 기본값(CURRENT_TIMESTAMP)으로 채운다. 서버 시각(UTC) 기준이다.
     @Column(name = "submitted_at", nullable = false, insertable = false, updatable = false)
     private LocalDateTime submittedAt;
+
+    /** 임직원이 새로 낸 결과지. 아직 읽지 않았으므로 추출 대기(PENDING)로 시작한다. */
+    public ExamSubmission(ExamAssignment examAssignment, Account submittedByAccount, StoredPdf pdf,
+            LocalDate examinedOn, String consentPolicyVersion, LocalDateTime consentedAt) {
+        this.examAssignment = examAssignment;
+        this.submittedByAccount = submittedByAccount;
+        this.pdfStorageKey = pdf.storageKey();
+        this.originalFilename = pdf.originalFilename();
+        this.fileSizeBytes = pdf.sizeBytes();
+        this.examinedOn = examinedOn;
+        this.extractionStatus = ExtractionStatus.PENDING;
+        this.consentPolicyVersion = consentPolicyVersion;
+        this.consentedAt = consentedAt;
+    }
+
+    /** 저장소에 이미 저장한 PDF 한 개. */
+    public record StoredPdf(String storageKey, String originalFilename, int sizeBytes) {
+    }
 
     /**
      * 기계가 못 읽은 검진일을 보건 담당자가 직접 채운다. 이미 읽은 값은 바꾸지 않는다.

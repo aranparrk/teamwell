@@ -3,6 +3,8 @@ package com.teamwell.backend.examsubmission;
 import java.util.List;
 import java.util.Optional;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -43,6 +45,13 @@ public interface ExamSubmissionRepository extends JpaRepository<ExamSubmission, 
 
     /** 검진 건에서 가장 나중에 낸 결과지. */
     Optional<ExamSubmission> findFirstByExamAssignmentIdOrderBySubmittedAtDescIdDesc(Long examAssignmentId);
+
+    /** 검진 건의 제출 이력 중 파일명에 keyword가 들어간 것. 빈 문자열이면 전체다. */
+    Page<ExamSubmission> findByExamAssignmentIdAndOriginalFilenameContaining(Long examAssignmentId, String keyword,
+            Pageable pageable);
+
+    /** 그 직원의 검진 건에 낸 결과지 한 장. 없거나 다른 사람 것이면 비어 있다. */
+    Optional<ExamSubmission> findByIdAndExamAssignmentEmployeeId(Long id, Long employeeId);
 
     /** 취소되지 않은 사후관리 건의 ID. */
     @Query(value = """
