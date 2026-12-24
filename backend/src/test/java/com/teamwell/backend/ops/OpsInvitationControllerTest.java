@@ -39,7 +39,7 @@ class OpsInvitationControllerTest {
 
     @Test
     @WithAuthenticatedAccount(role = AccountRole.OPERATOR)
-    @DisplayName("API-OPS-004 운영자는 발송 결과를 data로 받는다")
+    @DisplayName("UT-BE-OPS-013 운영자 재발송 응답")
     void returnsResultToOperator() throws Exception {
         when(service.resend(eq(10L), any()))
                 .thenReturn(new InvitationSendResponse(10L, "SENT", Instant.parse("2026-12-23T00:00:00Z")));
@@ -53,7 +53,7 @@ class OpsInvitationControllerTest {
 
     @Test
     @WithAuthenticatedAccount(role = AccountRole.OPERATOR)
-    @DisplayName("API-OPS-004 재발송 제한에 걸리면 429")
+    @DisplayName("UT-BE-OPS-014 재발송 제한 응답")
     void returnsTooManyRequests() throws Exception {
         when(service.resend(eq(10L), any())).thenThrow(new BusinessException(ErrorCode.RATE_LIMITED));
 
@@ -64,7 +64,7 @@ class OpsInvitationControllerTest {
 
     @Test
     @WithAuthenticatedAccount(role = AccountRole.EMPLOYEE)
-    @DisplayName("API-OPS-004 운영자가 아니면 403")
+    @DisplayName("UT-BE-OPS-015 운영자가 아닌 사용자 요청")
     void rejectsNonOperator() throws Exception {
         mvc.perform(post(URL))
                 .andExpect(status().isForbidden());
@@ -73,7 +73,7 @@ class OpsInvitationControllerTest {
     }
 
     @Test
-    @DisplayName("API-OPS-004 로그인하지 않으면 401")
+    @DisplayName("UT-BE-OPS-016 비로그인 사용자 요청")
     void rejectsAnonymous() throws Exception {
         mvc.perform(post(URL))
                 .andExpect(status().isUnauthorized());

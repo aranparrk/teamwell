@@ -64,7 +64,7 @@ class CompanyCodeServiceTest {
     }
 
     @Test
-    @DisplayName("API-OPS-011 중복 코드면 새 코드로 다시 발급한다")
+    @DisplayName("UT-BE-OPS-036 기업코드 중복 시 재시도")
     void retriesWhenCodeIsTaken() {
         when(codeGenerator.generate()).thenReturn("TW-11AA-11AA", "TW-22BB-22BB");
         when(companyRepository.assignCompanyCode(COMPANY_ID, "TW-22BB-22BB")).thenReturn(1);
@@ -76,7 +76,7 @@ class CompanyCodeServiceTest {
     }
 
     @Test
-    @DisplayName("API-OPS-011 이미 발급한 기업은 기존 코드를 돌려준다")
+    @DisplayName("UT-BE-OPS-037 이미 발급된 기업코드 조회")
     void returnsExistingCode() {
         when(company.getCompanyCode()).thenReturn("TW-11AA-11AA");
 
@@ -87,7 +87,7 @@ class CompanyCodeServiceTest {
     }
 
     @Test
-    @DisplayName("API-OPS-011 초대를 사용하지 않았으면 발급하지 않는다")
+    @DisplayName("UT-BE-OPS-038 초대를 사용하지 않은 경우")
     void rejectsWhenInvitationNotUsed() {
         when(invitation.getUsedAt()).thenReturn(null);
 
@@ -96,7 +96,7 @@ class CompanyCodeServiceTest {
     }
 
     @Test
-    @DisplayName("API-OPS-011 인사 담당자 계정이 아니면 발급하지 않는다")
+    @DisplayName("UT-BE-OPS-039 인사 담당자가 아닌 계정")
     void rejectsNonAdminAccount() {
         when(account.getRole()).thenReturn(AccountRole.EMPLOYEE);
 
@@ -104,7 +104,7 @@ class CompanyCodeServiceTest {
     }
 
     @Test
-    @DisplayName("API-OPS-011 없는 기업은 404")
+    @DisplayName("UT-BE-OPS-040 존재하지 않는 기업")
     void rejectsUnknownCompany() {
         when(companyRepository.findById(COMPANY_ID)).thenReturn(Optional.empty());
 
@@ -112,7 +112,7 @@ class CompanyCodeServiceTest {
     }
 
     @Test
-    @DisplayName("API-OPS-011 생성한 코드는 정해진 형식이다")
+    @DisplayName("UT-BE-OPS-041 기업코드 형식 검증")
     void generatesExpectedFormat() {
         assertThat(new CompanyCodeGenerator().generate())
                 .matches("^TW-[0-9]{2}[A-Z]{2}-[0-9]{2}[A-Z]{2}$");

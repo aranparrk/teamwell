@@ -74,7 +74,7 @@ class OpsCompanyControllerTest {
      * 정상적인 기업 등록 사전 검증 요청은 200과 data 응답을 반환한다.
      */
     @Test
-    @DisplayName("UT-BE-OPS-005-01 기업 등록 사전 검증 성공")
+    @DisplayName("UT-BE-OPS-020 기업 등록 사전 검증 성공")
     void returnsValidationResponseInData() throws Exception {
         when(service.validateCompany(any(CompanyValidationRequest.class)))
                 .thenReturn(
@@ -98,7 +98,7 @@ class OpsCompanyControllerTest {
     }
 
     @Test
-    @DisplayName("기업 사전 검증에서 중복 사업자등록번호는 409를 반환한다")
+    @DisplayName("UT-BE-OPS-022 중복 사업자등록번호 응답")
     void returnsConflictForDuplicateValidation() throws Exception {
         when(service.validateCompany(any(CompanyValidationRequest.class)))
                 .thenThrow(new BusinessException(
@@ -116,7 +116,7 @@ class OpsCompanyControllerTest {
      * 필수값이 누락되면 Service를 호출하지 않고 400을 반환한다.
      */
     @Test
-    @DisplayName("UT-BE-OPS-005-02 사전 검증 필수값 누락")
+    @DisplayName("UT-BE-OPS-021 사전 검증 필수값 누락")
     void rejectsMissingRequiredFields() throws Exception {
         mvc.perform(post("/api/v1/ops/companies/validation")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -132,7 +132,7 @@ class OpsCompanyControllerTest {
      * 사업자등록번호 및 이메일 형식이 잘못되면 400을 반환한다.
      */
     @Test
-    @DisplayName("UT-BE-OPS-005-03 사전 검증 입력 형식 오류")
+    @DisplayName("UT-BE-OPS-019 사전 검증 입력 형식 오류")
     void rejectsInvalidFormats() throws Exception {
         mvc.perform(post("/api/v1/ops/companies/validation")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -157,7 +157,7 @@ class OpsCompanyControllerTest {
      * 인증된 운영자 정보가 Service까지 전달되는지도 확인한다.
      */
     @Test
-    @DisplayName("UT-BE-OPS-006-01 기업 등록 성공 및 초대 결과 반환")
+    @DisplayName("UT-BE-OPS-033 기업 등록 성공 응답")
     void registersCompanyAndReturnsCreatedResponse() throws Exception {
         authenticateOperator();
 
@@ -195,7 +195,7 @@ class OpsCompanyControllerTest {
      * 필수값이 누락된 기업 등록 요청은 Service에 전달하지 않는다.
      */
     @Test
-    @DisplayName("UT-BE-OPS-006-02 기업 등록 필수값 누락")
+    @DisplayName("UT-BE-OPS-034 기업 등록 필수값 누락")
     void rejectsMissingCompanyRegistrationFields() throws Exception {
         authenticateOperator();
 
@@ -215,7 +215,7 @@ class OpsCompanyControllerTest {
      * 사업자등록번호가 중복되면 409 응답을 반환한다.
      */
     @Test
-    @DisplayName("UT-BE-OPS-006-03 중복 사업자등록번호 오류 응답")
+    @DisplayName("UT-BE-OPS-035 중복 사업자등록번호 오류 응답")
     void returnsConflictForDuplicateBusinessNumber() throws Exception {
         authenticateOperator();
 

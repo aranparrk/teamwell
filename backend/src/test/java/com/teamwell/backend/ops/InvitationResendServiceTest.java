@@ -76,7 +76,7 @@ class InvitationResendServiceTest {
     }
 
     @Test
-    @DisplayName("API-OPS-004 재발송하면 기존 링크를 취소하고 SENT를 저장한다")
+    @DisplayName("UT-BE-OPS-007 재발송 성공")
     void resendsAndRevokesPreviousLink() {
         CompanyInvitation previous = sentInvitation(10);
 
@@ -88,7 +88,7 @@ class InvitationResendServiceTest {
     }
 
     @Test
-    @DisplayName("API-OPS-004 메일 발송에 실패하면 FAILED를 저장하고 503")
+    @DisplayName("UT-BE-OPS-008 메일 발송 실패")
     void recordsFailure() {
         sentInvitation(10);
         doThrow(new MessageSendException("메일 발송 실패")).when(mailSender).send(any(), any(), any());
@@ -98,7 +98,7 @@ class InvitationResendServiceTest {
     }
 
     @Test
-    @DisplayName("API-OPS-004 마지막 발송 후 3분 이내면 429")
+    @DisplayName("UT-BE-OPS-009 대기 시간 내 재발송")
     void rejectsDuringCooldown() {
         sentInvitation(1);
 
@@ -107,7 +107,7 @@ class InvitationResendServiceTest {
     }
 
     @Test
-    @DisplayName("API-OPS-004 가입을 마친 기업은 409")
+    @DisplayName("UT-BE-OPS-010 가입 완료 기업 재발송")
     void rejectsCompletedCompany() {
         sentInvitation(10);
         when(accountRepository.existsByEmployeeId(EMPLOYEE_ID)).thenReturn(true);
@@ -117,7 +117,7 @@ class InvitationResendServiceTest {
     }
 
     @Test
-    @DisplayName("API-OPS-004 없는 기업은 404")
+    @DisplayName("UT-BE-OPS-011 존재하지 않는 기업 재발송")
     void rejectsUnknownCompany() {
         when(companyRepository.findById(COMPANY_ID)).thenReturn(Optional.empty());
 
@@ -126,7 +126,7 @@ class InvitationResendServiceTest {
     }
 
     @Test
-    @DisplayName("API-OPS-004 발송 중인 요청이 있으면 또 보내지 않는다")
+    @DisplayName("UT-BE-OPS-012 발송 중 중복 요청")
     void rejectsWhileAnotherRequestIsSending() {
         CompanyInvitation pending = new CompanyInvitation(
                 employee, operatorAccount, "admin@example.com", new byte[32],

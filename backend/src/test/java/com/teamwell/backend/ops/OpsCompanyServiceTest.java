@@ -114,7 +114,7 @@ class OpsCompanyServiceTest {
      * 신규 사업자등록번호는 등록 가능한 것으로 반환해야 한다.
      */
     @Test
-    @DisplayName("UT-BE-OPS-005-01 신규 사업자등록번호 사전 확인")
+    @DisplayName("UT-BE-OPS-017 신규 사업자등록번호 검증")
     void validatesNewBusinessNumber() {
         CompanyValidationResponse response =
                 service.validateCompany(request());
@@ -132,7 +132,7 @@ class OpsCompanyServiceTest {
      * 이미 등록된 사업자등록번호는 중복 오류로 처리해야 한다.
      */
     @Test
-    @DisplayName("UT-BE-OPS-005-02 중복 사업자등록번호 사전 확인")
+    @DisplayName("UT-BE-OPS-018 중복 사업자등록번호 검증")
     void rejectsDuplicateBusinessNumberDuringValidation() {
         when(companyRepository.existsByBusinessRegistrationNo("1234567890"))
                 .thenReturn(true);
@@ -153,7 +153,7 @@ class OpsCompanyServiceTest {
      * 기업, 최초 담당자, 초대 정보를 저장하고 메일 발송 성공 상태를 반환해야 한다.
      */
     @Test
-    @DisplayName("UT-BE-OPS-006-01 기업 등록 및 초대 메일 발송 성공")
+    @DisplayName("UT-BE-OPS-028 기업 등록 및 초대 메일 발송 성공")
     void registersCompanyAndSendsInvitationSuccessfully() {
         prepareCompanyAndEmployeeSave();
 
@@ -224,7 +224,7 @@ class OpsCompanyServiceTest {
      * 메일 발송 실패가 기업 등록 실패로 이어지면 안 된다.
      */
     @Test
-    @DisplayName("UT-BE-OPS-006-02 초대 메일 발송 실패 시 기업 등록 유지")
+    @DisplayName("UT-BE-OPS-029 초대 메일 발송 실패 시 기업 등록 유지")
     void keepsCompanyWhenInvitationMailFails() {
         prepareCompanyAndEmployeeSave();
 
@@ -264,7 +264,7 @@ class OpsCompanyServiceTest {
      * 중복 사업자등록번호가 확인되면 기업과 담당자를 저장하지 않아야 한다.
      */
     @Test
-    @DisplayName("UT-BE-OPS-006-03 중복 사업자등록번호 기업 등록 차단")
+    @DisplayName("UT-BE-OPS-030 중복 사업자등록번호 등록 차단")
     void doesNotRegisterDuplicateCompany() {
         when(companyRepository.existsByBusinessRegistrationNo("1234567890"))
                 .thenReturn(true);
@@ -295,7 +295,7 @@ class OpsCompanyServiceTest {
      * 사전 중복 검사 이후 DB UNIQUE 제약조건 위반이 발생해도 중복 오류로 변환해야 한다.
      */
     @Test
-    @DisplayName("UT-BE-OPS-006-04 사업자등록번호 DB 제약조건 위반 처리")
+    @DisplayName("UT-BE-OPS-031 DB 사업자등록번호 UNIQUE 위반")
     void translatesBusinessNumberConstraintViolation() {
         ConstraintViolationException violation =
                 mock(ConstraintViolationException.class);
@@ -328,7 +328,7 @@ class OpsCompanyServiceTest {
      * 사업자등록번호 중복이 아닌 DB 오류는 임의로 중복 오류로 변환하지 않아야 한다.
      */
     @Test
-    @DisplayName("UT-BE-OPS-006-05 일반 DB 저장 오류 전달")
+    @DisplayName("UT-BE-OPS-032 일반 DB 저장 오류 처리")
     void propagatesOtherStorageErrors() {
         DataIntegrityViolationException storageError =
                 new DataIntegrityViolationException("일반 DB 저장 오류");

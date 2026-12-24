@@ -30,7 +30,7 @@ class CompanyValidationRequestTest {
     }
 
     @Test
-    @DisplayName("기업명과 담당자 이름 및 사번의 앞뒤 공백을 제거한다")
+    @DisplayName("UT-BE-OPS-023 입력값 앞뒤 공백 제거")
     void stripsBusinessIdentityFields() {
         var request = new CompanyValidationRequest("  테스트 기업 ", "1234567890",
                 " 담당자 ", "admin@example.com", " TEST001 ");
@@ -41,7 +41,7 @@ class CompanyValidationRequestTest {
     }
 
     @Test
-    @DisplayName("사업자등록번호는 숫자 10자리와 하이픈 형식을 허용한다")
+    @DisplayName("UT-BE-OPS-024 사업자등록번호 허용 형식")
     void acceptsBusinessNumberFormats() {
         for (String number : new String[] {"1234567890", "123-45-67890"}) {
             assertThat(validator.validate(request(number))).isEmpty();
@@ -49,7 +49,7 @@ class CompanyValidationRequestTest {
     }
 
     @Test
-    @DisplayName("사업자등록번호에 문자가 있거나 자릿수가 다르면 거부한다")
+    @DisplayName("UT-BE-OPS-025 사업자등록번호 잘못된 형식")
     void rejectsInvalidBusinessNumbers() {
         for (String number : new String[] {"12345A7890", "123456789", "12345678901", "123-4-567890"}) {
             assertThat(validator.validate(request(number)))
@@ -59,7 +59,7 @@ class CompanyValidationRequestTest {
     }
 
     @Test
-    @DisplayName("모든 필수값이 누락되면 각 필드에 오류가 발생한다")
+    @DisplayName("UT-BE-OPS-026 필수 입력값 전체 누락")
     void rejectsMissingFields() {
         var request = new CompanyValidationRequest(null, null, null, null, null);
 
@@ -69,7 +69,7 @@ class CompanyValidationRequestTest {
     }
 
     @Test
-    @DisplayName("이메일 형식과 이름 및 사번 길이 제한을 적용한다")
+    @DisplayName("UT-BE-OPS-027 이메일 형식 및 입력 길이 검증")
     void rejectsInvalidEmailAndLengths() {
         var request = new CompanyValidationRequest("가".repeat(201), "1234567890", "가".repeat(101),
                 "invalid-email", "A".repeat(51));

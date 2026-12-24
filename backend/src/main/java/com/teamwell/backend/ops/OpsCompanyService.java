@@ -20,12 +20,14 @@ import com.teamwell.backend.ops.dto.CompanyRegistrationResponse;
 import com.teamwell.backend.ops.dto.CompanyValidationRequest;
 import com.teamwell.backend.ops.dto.CompanyValidationResponse;
 
+import lombok.extern.slf4j.Slf4j;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+@Slf4j
 @Service
 public class OpsCompanyService {
 
@@ -150,6 +152,9 @@ public class OpsCompanyService {
             invitation.markSent(LocalDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.SECONDS));
             invitationStatus = CompanyInvitation.DeliveryStatus.SENT.name();
         } catch (MessageSendException ex) {
+            // 메일 발송 실패 원인을 추적할 수 있도록 기록한다.
+            log.warn("최초 인사 담당자 초대 메일 발송에 실패했습니다. email={}", invitationEmail, ex);
+
             invitation.markFailed();
             invitationStatus = CompanyInvitation.DeliveryStatus.FAILED.name();
         }
