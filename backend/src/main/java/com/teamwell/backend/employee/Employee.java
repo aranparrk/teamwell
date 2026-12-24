@@ -92,4 +92,11 @@ public class Employee {
                 && gender != null
                 && joinedOn != null;
     }
+
+    // 가입 전에 기업과 최초 담당자의 필수 명부 정보를 저장한다.
+    public Employee(Company company, String employeeNo, String name) {
+        this.company = company;
+        this.employeeNo = employeeNo;
+        this.name = name;
+    }
 }
