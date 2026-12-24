@@ -26,7 +26,7 @@ public class MyDashboardController {
     }
 
     @Operation(summary = "내 건강 대시보드 조회",
-            description = "로그인한 임직원 본인의 올해 정기검진, 진행 중인 사후관리, 다음 상담, 읽지 않은 알림 수를 조회합니다.")
+            description = "로그인한 임직원 본인의 올해 정기검진, 관리 중인 사후관리, 다음 상담, 읽지 않은 알림 수를 조회합니다.")
     @GetMapping
     public DataResponse<MyDashboardResponse> getMyDashboard(
             @AuthenticationPrincipal AuthenticatedAccount principal

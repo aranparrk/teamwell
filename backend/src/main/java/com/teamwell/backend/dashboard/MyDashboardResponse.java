@@ -13,7 +13,7 @@ public record MyDashboardResponse(
         @Schema(description = "올해 정기검진. 대상으로 지정되지 않았으면 null", nullable = true)
         CurrentExam currentExam,
 
-        @Schema(description = "진행 중인 사후관리 요약")
+        @Schema(description = "관리 중인 사후관리 요약")
         FollowUp followUp,
 
         @Schema(description = "가장 가까운 예정 상담. 없으면 null", nullable = true)
@@ -34,15 +34,15 @@ public record MyDashboardResponse(
             LocalDate dueOn) {
     }
 
-    /** 안내 전·관리 중인 사후관리 건과 그 건들의 실천 항목 수. */
+    /** 관리 중인 사후관리 건과 그 건들의 실천 항목 수. 안내 전 건은 세지 않는다. */
     public record FollowUp(
-            @Schema(description = "안내 전·관리 중인 사후관리 건수", example = "1")
+            @Schema(description = "관리 중(IN_PROGRESS)인 사후관리 건수", example = "1")
             int activeCaseCount,
 
-            @Schema(description = "진행 중인 건의 전체 실천 항목 수", example = "3")
+            @Schema(description = "관리 중인 건의 전체 실천 항목 수", example = "3")
             int checklistTotal,
 
-            @Schema(description = "진행 중인 건의 완료한 실천 항목 수", example = "2")
+            @Schema(description = "관리 중인 건의 완료한 실천 항목 수", example = "2")
             int checklistCompleted) {
     }
 

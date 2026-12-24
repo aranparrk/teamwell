@@ -35,7 +35,10 @@ public class MyDashboardRepository {
                 .optional();
     }
 
-    /** 안내 전·관리 중인 사후관리 건수와 그 건들의 실천 항목 수. */
+    /**
+     * 관리 중인 사후관리 건수와 그 건들의 실천 항목 수.
+     * 안내 전(PENDING) 건은 직원이 아직 안내를 받지 않았고 지정이 취소될 수도 있어 세지 않는다.
+     */
     public MyDashboardResponse.FollowUp summarizeActiveFollowUps(long employeeId) {
         // 항목이 여러 개면 건이 여러 줄로 늘어나므로 건수는 DISTINCT로 센다.
         return jdbc.sql("""
@@ -44,7 +47,7 @@ public class MyDashboardRepository {
                        COUNT(i.completed_at) AS checklist_completed
                 FROM follow_up_cases c
                   LEFT JOIN follow_up_checklist_items i ON i.follow_up_case_id = c.id
-                WHERE c.employee_id = :employeeId AND c.status IN ('PENDING', 'IN_PROGRESS')
+                WHERE c.employee_id = :employeeId AND c.status = 'IN_PROGRESS'
                 """)
                 .param("employeeId", employeeId)
                 .query((rs, rowNum) -> new MyDashboardResponse.FollowUp(rs.getInt("active_case_count"),

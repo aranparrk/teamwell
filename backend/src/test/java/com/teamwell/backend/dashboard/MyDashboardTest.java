@@ -80,14 +80,15 @@ class MyDashboardTest extends FollowUpTestBase {
     }
 
     @Test
-    @DisplayName("UT-BE-EMP-043 안내 전·관리 중인 건과 그 실천 항목만 세고 끝난 건은 빼며 항목이 없는 건도 센다")
+    @DisplayName("UT-BE-EMP-043 관리 중인 건과 그 실천 항목만 세고 안내 전·끝난 건은 빼며 항목이 없는 건도 센다")
     void countsOnlyActiveCases() {
         long active = insertApprovedCase(employee1Assignment, employee1Id, employee1AccountId, "IN_PROGRESS");
         insertItem(active, 1, DONE_AT);
         insertItem(active, 2, null);
-        insertCaseOnAdditionalExam(1, "PENDING");
-        insertItem(insertCaseOnAdditionalExam(2, "COMPLETED"), 1, DONE_AT);
-        insertItem(insertCaseOnAdditionalExam(3, "CANCELED"), 1, null);
+        insertCaseOnAdditionalExam(1, "IN_PROGRESS");
+        insertItem(insertCaseOnAdditionalExam(2, "PENDING"), 1, null);
+        insertItem(insertCaseOnAdditionalExam(3, "COMPLETED"), 1, DONE_AT);
+        insertItem(insertCaseOnAdditionalExam(4, "CANCELED"), 1, null);
 
         assertFollowUp(dashboard(employeeToken), 2, 2, 1);
     }
