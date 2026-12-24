@@ -7,6 +7,7 @@ import com.teamwell.backend.global.error.BusinessException;
 import com.teamwell.backend.global.error.ErrorCode;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Value;
@@ -52,6 +53,7 @@ public class AuthController {
     }
 
     @Operation(summary = "일반 로그인", description = "이메일과 비밀번호를 확인해 Access Token을 주고 Refresh Token을 HttpOnly 쿠키로 내려줍니다.")
+    @ApiResponse(responseCode = "429", description = "여러 번 틀려서 잠시 잠긴 이메일 (RATE_LIMITED)")
     @PostMapping("/login")
     public ResponseEntity<DataResponse<LoginResponse>> login(
             @Parameter(description = "CSRF 방어용 고정 헤더. 값은 1", example = "1")
