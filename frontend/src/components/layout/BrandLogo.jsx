@@ -1,7 +1,12 @@
+import { Link } from "react-router";
 import styled from "styled-components";
 import darkLogo from "../../assets/team-well_dark_transparent.png";
 import lightLogo from "../../assets/team-well_light_transparent.png";
 import { useTheme } from "../../theme/ThemeContext";
+
+const HomeLink = styled(Link)`
+  display: block;
+`;
 
 const Image = styled.img`
   display: block;
@@ -17,11 +22,13 @@ export default function BrandLogo() {
   const { theme } = useTheme();
 
   return (
-    <Image
-      src={theme === "dark" ? darkLogo : lightLogo}
-      width="2928"
-      height="682"
-      alt="TeamWell"
-    />
+    <HomeLink to="/">
+      <Image
+        src={theme === "dark" ? darkLogo : lightLogo}
+        width="2928"
+        height="682"
+        alt="TeamWell"
+      />
+    </HomeLink>
   );
 }

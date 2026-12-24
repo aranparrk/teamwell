@@ -1,11 +1,11 @@
-import { Bell, ChevronRight, LogOut, Moon, Sun } from "lucide-react";
+import { Bell, ChevronRight, LogOut } from "lucide-react";
 import styled from "styled-components";
-import { useTheme } from "../../theme/ThemeContext";
 import Avatar from "../display/Avatar";
 import Button from "../form/Button";
 import IconButton from "../form/IconButton";
 import Icon from "../Icon";
 import BrandLogo from "./BrandLogo";
+import ThemeToggleButton from "./ThemeToggleButton";
 
 const Header = styled.header`
   position: sticky;
@@ -91,19 +91,11 @@ export default function AppHeader({
   onNotifications,
   onLogout,
 }) {
-  const { theme, toggleTheme } = useTheme();
-  const isDark = theme === "dark";
-
   return (
     <Header>
       <BrandLogo />
       <Account>
-        <IconButton
-          icon={isDark ? Sun : Moon}
-          iconSize="menu"
-          label={isDark ? "라이트모드로 전환" : "다크모드로 전환"}
-          onClick={toggleTheme}
-        />
+        <ThemeToggleButton />
         {onNotifications && (
           <Notification
             label={hasUnreadNotifications ? "새 알림" : "알림"}
