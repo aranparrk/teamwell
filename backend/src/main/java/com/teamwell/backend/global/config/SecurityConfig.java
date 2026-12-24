@@ -77,7 +77,8 @@ public class SecurityConfig {
                     auth.requestMatchers("/api/v1/ops/**").hasRole(AccountRole.OPERATOR.name());  // 운영자 전용
                     auth.requestMatchers("/api/v1/exam-submissions/**").hasRole(AccountRole.HEALTH_MANAGER.name());  // 보건 담당자 전용(검진 결과)
                     auth.requestMatchers("/api/v1/dashboards/health", "/api/v1/follow-up-candidates/**",
-                            "/api/v1/follow-up-cases/**", "/api/v1/follow-up-drafts/**")
+                            "/api/v1/follow-up-cases/**", "/api/v1/follow-up-drafts/**",
+                            "/api/v1/follow-up-consultations/**")
                             .hasRole(AccountRole.HEALTH_MANAGER.name());  // 보건 담당자 전용(대시보드·사후관리·안내 초안)
                     // 안내 발송 이력 조회와 발송 실패 알림 다시 보내기. 공통 알림 API(/api/v1/notifications, /{id})는 여기에 넣지 않는다.
                     auth.requestMatchers("/api/v1/follow-up-guidances/**", "/api/v1/notifications/*/deliveries")

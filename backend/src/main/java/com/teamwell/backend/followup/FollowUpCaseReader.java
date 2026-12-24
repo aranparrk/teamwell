@@ -112,7 +112,7 @@ public class FollowUpCaseReader {
 
     public List<FollowUpCaseDetailResponse.Consultation> consultations(Long caseId) {
         return jdbc.sql("""
-                SELECT id, scheduled_at, location, completed_at, canceled_at
+                SELECT id, scheduled_at, location, completed_at, canceled_at, completion_note
                 FROM follow_up_consultations
                 WHERE follow_up_case_id = :caseId
                 ORDER BY scheduled_at, id
@@ -120,7 +120,7 @@ public class FollowUpCaseReader {
                 .param("caseId", caseId)
                 .query((rs, rowNum) -> new FollowUpCaseDetailResponse.Consultation(rs.getLong("id"),
                         time(rs, "scheduled_at"), rs.getString("location"), time(rs, "completed_at"),
-                        time(rs, "canceled_at")))
+                        time(rs, "canceled_at"), rs.getString("completion_note")))
                 .list();
     }
 
