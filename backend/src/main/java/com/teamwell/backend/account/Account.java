@@ -18,6 +18,7 @@ import jakarta.persistence.Table;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.springframework.util.StringUtils;
 
 /**
  * 로그인 계정(accounts). 사용자당 개인 계정 하나, 역할 하나.
@@ -72,5 +73,19 @@ public class Account {
         account.passwordHash = passwordHash;
         account.role = AccountRole.EMPLOYEE;
         return account;
+    }
+
+    /** 새 비밀번호의 해시로 바꾼다. 원문을 넘기지 않는다. */
+    public void changePassword(String newPasswordHash) {
+        this.passwordHash = newPasswordHash;
+    }
+
+    /** 문자로 비밀번호를 재설정할 수 있는 계정인지 확인한다. 운영자·Google 전용·비활성·무소속 계정은 대상이 아니다(AUTH 명세 API-AUTH-017). */
+    public boolean canResetPassword() {
+        return passwordHash != null
+                && disabledAt == null
+                && role != AccountRole.OPERATOR
+                && employee != null && employee.isActive()
+                && StringUtils.hasText(employee.getPhoneNumber());
     }
 }

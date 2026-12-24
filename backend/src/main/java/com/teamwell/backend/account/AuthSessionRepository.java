@@ -1,9 +1,11 @@
 package com.teamwell.backend.account;
 
+import java.time.LocalDateTime;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
 import jakarta.persistence.LockModeType;
@@ -21,4 +23,9 @@ public interface AuthSessionRepository extends JpaRepository<AuthSession, Long> 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT s FROM AuthSession s WHERE s.tokenHash = :tokenHash")
     Optional<AuthSession> findByTokenHashForUpdate(byte[] tokenHash);
+
+    /** 이 계정의 로그인 세션을 모두 폐기한다. 이미 폐기된 세션은 처음 시각을 유지한다. */
+    @Modifying
+    @Query("UPDATE AuthSession s SET s.revokedAt = :now WHERE s.account.id = :accountId AND s.revokedAt IS NULL")
+    void revokeAllByAccountId(Long accountId, LocalDateTime now);
 }
