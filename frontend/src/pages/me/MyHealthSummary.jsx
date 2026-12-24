@@ -12,6 +12,11 @@ const Grid = styled.section`
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
   gap: var(--space-grid);
+
+  /* PC에서는 카드 네 개를 한 줄에 둔다. */
+  @media (min-width: 1200px) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 `;
 
 // 숫자가 아닌 상태·날짜는 숫자용 큰 글자 대신 본문 제목 크기로 보여 준다.
