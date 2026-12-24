@@ -153,7 +153,7 @@ public class OpsCompanyService {
             invitationStatus = CompanyInvitation.DeliveryStatus.SENT.name();
         } catch (MessageSendException ex) {
             // 메일 발송 실패 원인을 추적할 수 있도록 기록한다.
-            log.warn("최초 인사 담당자 초대 메일 발송에 실패했습니다. email={}", invitationEmail, ex);
+            log.warn("최초 인사 담당자 초대 메일 발송에 실패했습니다. companyId={}", company.getId(), ex);
 
             invitation.markFailed();
             invitationStatus = CompanyInvitation.DeliveryStatus.FAILED.name();

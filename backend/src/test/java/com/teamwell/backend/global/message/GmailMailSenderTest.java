@@ -20,7 +20,7 @@ class GmailMailSenderTest {
     private final GmailMailSender sender = new GmailMailSender(javaMailSender);
 
     @Test
-    @DisplayName("발신 주소와 수신자, 제목, 본문을 메일 발송기에 전달한다")
+    @DisplayName("UT-BE-OPS-042 발신 주소와 수신자, 제목, 본문을 메일 발송기에 전달한다")
     void sendsMessage() {
         sender.send("recipient@example.com", "제목", "본문");
 
@@ -34,7 +34,7 @@ class GmailMailSenderTest {
     }
 
     @Test
-    @DisplayName("메일 발송 실패를 메시지 발송 예외로 전달한다")
+    @DisplayName("UT-BE-OPS-043 메일 발송 실패를 메시지 발송 예외로 전달한다")
     void propagatesSendFailure() {
         MailSendException failure = new MailSendException("발송 실패");
         doThrow(failure).when(javaMailSender).send(org.mockito.ArgumentMatchers.any(SimpleMailMessage.class));
