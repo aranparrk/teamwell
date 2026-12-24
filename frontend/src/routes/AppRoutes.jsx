@@ -12,6 +12,8 @@ import DashboardPage from "../healthManager/pages/dashboard/DashboardPage";
 import ExamResultsPage from "../healthManager/pages/examResults/ExamResultsPage";
 import FollowUpCasesPage from "../healthManager/pages/followUps/FollowUpCasesPage";
 import GuidancesPage from "../healthManager/pages/guidances/GuidancesPage";
+import GuidanceDetailPage from "../pages/me/guidance/GuidanceDetailPage";
+import GuidanceListPage from "../pages/me/guidance/GuidanceListPage";
 import MyHealthHomePage from "../pages/me/MyHealthHomePage";
 import ExamSubmissionPage from "../pages/me/submission/ExamSubmissionPage";
 import SubmissionHistoryPage from "../pages/me/submission/SubmissionHistoryPage";
@@ -103,6 +105,12 @@ export default function AppRoutes() {
           <Route
             path="exams/:assignmentId/submissions"
             element={<SubmissionHistoryPage />}
+          />
+          {/* 사후관리 안내 목록·상세(EMP-03, #97) */}
+          <Route path="guidance" element={<GuidanceListPage />} />
+          <Route
+            path="guidance/:notificationId"
+            element={<GuidanceDetailPage />}
           />
           {placeholderRoutes("me")}
         </Route>
