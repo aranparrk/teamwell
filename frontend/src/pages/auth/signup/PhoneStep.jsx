@@ -10,6 +10,7 @@ import Button from "../../../components/form/Button";
 import FormField from "../../../components/form/FormField";
 import Input from "../../../components/form/Input";
 import SignupForm from "./SignupForm";
+import formatSeconds from "./formatSeconds";
 import useCountdown from "./useCountdown";
 
 const CODE_LENGTH = 6;
@@ -19,11 +20,6 @@ const Hint = styled.p`
   line-height: var(--line-height-caption);
   color: var(--color-text-muted);
 `;
-
-/** 125초 → "2:05" */
-function formatSeconds(seconds) {
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-}
 
 /**
  * 가입 2단계: 명부에 등록된 휴대전화로 인증번호를 받아 확인한다(AUTH-03-01, API-AUTH-010·011).
