@@ -107,7 +107,7 @@ describe("SubmissionHistoryPage", () => {
     expect(await screen.findByText("예시 오류 문구")).toBeInTheDocument();
   });
 
-  it("UT-FE-EMP-026 추출에 실패하면 담당자가 직접 확인한다고 알리고 재제출 버튼은 숨긴다", async () => {
+  it("UT-FE-EMP-026 추출에 실패하면 담당자가 직접 확인한다고 알리고 재제출 버튼도 보여 준다", async () => {
     mockHistory(
       { status: "PENDING_REVIEW", lastAction: null, reason: null },
       "FAILED",
@@ -118,7 +118,7 @@ describe("SubmissionHistoryPage", () => {
       await screen.findByText(/자동으로 읽지 못했어요/),
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole("button", { name: "다시 제출하기" }),
-    ).not.toBeInTheDocument();
+      screen.getByRole("button", { name: "다시 제출하기" }),
+    ).toBeInTheDocument();
   });
 });
