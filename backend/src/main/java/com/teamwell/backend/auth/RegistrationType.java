@@ -5,5 +5,8 @@ package com.teamwell.backend.auth;
  */
 public enum RegistrationType {
     /** 기업코드·사번과 문자 인증으로 가입하는 임직원 */
-    EMPLOYEE
+    EMPLOYEE,
+
+    /** 운영자가 보낸 초대 링크로 가입하는 최초 인사 담당자 */
+    FIRST_COMPANY_ADMIN
 }
