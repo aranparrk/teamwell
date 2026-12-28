@@ -47,8 +47,11 @@ public record MyExamSubmissionStatusResponse(
         ReviewAction lastAction = latest == null ? null : latest.getAction();
         // 승인한 줄의 사유는 임직원에게 보일 값이 아니다.
         String reason = latest == null || lastAction == ReviewAction.APPROVED ? null : latest.getReason();
+        // 성공한 건의 코드는 보건 담당자가 이름을 확인하라는 표시라 임직원에게 보이지 않는다.
+        String errorCode = submission.getExtractionStatus() == ExtractionStatus.FAILED
+                ? submission.getExtractionErrorCode() : null;
         return new MyExamSubmissionStatusResponse(submission.getId(),
-                new Extraction(submission.getExtractionStatus(), submission.getExtractionErrorCode(),
+                new Extraction(submission.getExtractionStatus(), errorCode,
                         UtcTimes.toInstant(submission.getExtractedAt())),
                 new Review(ReviewStatus.of(submission.getExtractionStatus(), lastAction), lastAction, reason,
                         latest == null ? null : UtcTimes.toInstant(latest.getReviewedAt())));

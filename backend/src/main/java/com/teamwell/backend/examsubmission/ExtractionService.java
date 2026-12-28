@@ -25,6 +25,8 @@ public class ExtractionService {
 
     static final String AI_UNAVAILABLE = "AI_UNAVAILABLE";
     static final String INTERNAL_ERROR = "INTERNAL_ERROR";
+    static final String NAME_NOT_FOUND = "NAME_NOT_FOUND";
+    static final String NAME_MISMATCH = "NAME_MISMATCH";
 
     private static final int BATCH_SIZE = 5;
     /** AI 서비스에 연결되지 않을 때 제출 뒤 이 시간까지만 다시 시도한다. */
@@ -154,10 +156,24 @@ public class ExtractionService {
             submission.failExtraction(result.errorCode(), now);
             return;
         }
-        submission.succeedExtraction(result.examinedOn(), result.overallFinding(), now);
+        String nameCheckCode = checkName(result.name(),
+                submission.getExamAssignment().getEmployee().getName());
+        submission.succeedExtraction(result.examinedOn(), result.overallFinding(), nameCheckCode, now);
         judgmentRepository.saveAll(result.judgments().stream().distinct()
                 .map(code -> new ExamSubmissionJudgment(submission, code)).toList());
         resultItemRepository.saveAll(result.items().stream()
                 .map(item -> new ExamResultItem(submission, item)).toList());
+    }
+
+    // 읽은 이름은 비교에만 쓰고 저장하지 않는다. 띄어쓰기는 무시한다. 달라도 자동으로 반려하지 않는다.
+    private String checkName(String readName, String employeeName) {
+        if (readName == null || readName.isBlank()) {
+            return NAME_NOT_FOUND;
+        }
+        return withoutSpaces(readName).equals(withoutSpaces(employeeName)) ? null : NAME_MISMATCH;
+    }
+
+    private static String withoutSpaces(String value) {
+        return value.replaceAll("(?U)\\s", "");
     }
 }

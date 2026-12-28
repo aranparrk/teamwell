@@ -29,6 +29,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -81,6 +83,9 @@ class ExtractionServiceTest {
 
     @Autowired
     private PdfStorage pdfStorage;
+
+    @Autowired
+    private ExamSubmissionService examSubmissionService;
 
     @Autowired
     private JdbcTemplate jdbc;
@@ -302,6 +307,23 @@ class ExtractionServiceTest {
 
         assertThat(status(id)).isEqualTo("SUCCEEDED");
         assertThat(submissionRepository.findById(id).orElseThrow().getExaminedOn()).hasToString("2026-11-01");
+    }
+
+    @ParameterizedTest
+    @CsvSource(quoteCharacter = '\'', value = {"'\"다른사람\"', NAME_MISMATCH", "'null', NAME_NOT_FOUND"})
+    @DisplayName("UT-BE-HEALTH-207 이름이 다르거나 없으면 확인 필요가 되고, 직원 응답에는 코드가 나가지 않는다")
+    void flagsNameForReviewerOnly(String name, String errorCode) {
+        aiBody = SUCCEEDED_BODY.replace("\"테스트직원일\"", name);
+        long id = insertPending(PDF_KEY, Duration.ZERO, null);
+
+        service.process(List.of(id));
+
+        ExamSubmission saved = submissionRepository.findById(id).orElseThrow();
+        assertThat(saved.getExtractionStatus()).isEqualTo(ExtractionStatus.SUCCEEDED);
+        assertThat(saved.getExtractionErrorCode()).isEqualTo(errorCode);
+        assertThat(examSubmissionService.needsCheck(saved, List.of(JudgmentCode.NORMAL_B),
+                ReviewStatus.PENDING_REVIEW)).isTrue();
+        assertThat(MyExamSubmissionStatusResponse.from(saved, null).extraction().errorCode()).isNull();
     }
 
     private long insertPending(String pdfKey, Duration age, String examinedOn) {

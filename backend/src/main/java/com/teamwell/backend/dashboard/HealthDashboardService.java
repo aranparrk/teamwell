@@ -48,7 +48,7 @@ public class HealthDashboardService {
         List<LatestResult> latest = statusLoader.loadLatest(companyId, year);
         long pendingReview = latest.stream().filter(r -> r.reviewStatus() == ReviewStatus.PENDING_REVIEW).count();
         long needsCheck = latest.stream()
-                .filter(r -> examSubmissionService.needsCheck(r.submission(), r.judgments())).count();
+                .filter(r -> examSubmissionService.needsCheck(r.submission(), r.judgments(), r.reviewStatus())).count();
 
         long pending = repository.countCasesByStatus(companyId, year, "PENDING");
         long inProgress = repository.countCasesByStatus(companyId, year, "IN_PROGRESS");

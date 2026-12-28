@@ -139,6 +139,34 @@ class ExamSubmissionListTest {
     }
 
     @Test
+    @DisplayName("UT-BE-HEALTH-209 승인한 결과지는 추출 확인 필요에서 빠진다")
+    void approvedSubmissionNoLongerNeedsCheck() {
+        long submission = submissionOf("employee1@teamwell.test", "2026-12-17 01:00:00", "SUCCEEDED",
+                "2026-11-20");
+        support.insertJudgment(submission, "NORMAL_B");
+        jdbc.update("UPDATE exam_submissions SET extraction_error_code = 'NAME_MISMATCH' WHERE id = ?",
+                submission);
+        assertThat(needsCheckInListDetailAndDashboard(submission)).containsExactly(true, true, true);
+
+        support.insertReview(submission, support.accountIdByEmail(ExamSubmissionTestSupport.HEALTH_EMAIL),
+                "APPROVED", null);
+
+        assertThat(needsCheckInListDetailAndDashboard(submission)).containsExactly(false, false, false);
+    }
+
+    private List<Boolean> needsCheckInListDetailAndDashboard(long submissionId) {
+        JsonNode item = body(list("?examYear=" + year)).path("data").path("items").get(0);
+        JsonNode detail = body(get(LIST_PATH + "/" + submissionId)).path("data");
+        JsonNode dashboard = body(get("/api/v1/dashboards/health?examYear=" + year)).path("data");
+        return List.of(item.path("needsCheck").asBoolean(), detail.path("needsCheck").asBoolean(),
+                dashboard.path("needsCheckCount").asLong() == 1);
+    }
+
+    private MvcTestResult get(String uri) {
+        return mvc.get().uri(uri).header("Authorization", "Bearer " + healthToken).exchange();
+    }
+
+    @Test
     @DisplayName("UT-BE-HEALTH-005 반려한 뒤 다시 낸 결과지는 검수 대기이고, 반려만 있으면 반려다")
     void rejectedThenResubmittedIsPendingAgain() {
         long reviewer = support.accountIdByEmail(ExamSubmissionTestSupport.HEALTH_EMAIL);

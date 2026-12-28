@@ -100,12 +100,17 @@ public class ExamSubmission {
     public record StoredPdf(String storageKey, String originalFilename, int sizeBytes) {
     }
 
-    /** 읽기에 성공했다. 검진일은 직원이 적은 날짜가 있으면 그대로 둔다. */
-    public void succeedExtraction(LocalDate examinedOn, String overallFinding, LocalDateTime extractedAt) {
+    /**
+     * 읽기에 성공했다. 검진일은 직원이 적은 날짜가 있으면 그대로 둔다.
+     *
+     * @param nameCheckCode 보건 담당자가 이름을 확인해야 하면 그 코드, 아니면 null
+     */
+    public void succeedExtraction(LocalDate examinedOn, String overallFinding, String nameCheckCode,
+            LocalDateTime extractedAt) {
         fillExaminedOn(examinedOn);
         this.overallFinding = overallFinding;
         this.extractionStatus = ExtractionStatus.SUCCEEDED;
-        this.extractionErrorCode = null;
+        this.extractionErrorCode = nameCheckCode;
         this.extractedAt = extractedAt;
     }
 

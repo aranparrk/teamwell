@@ -2,14 +2,20 @@
 
 import hmac
 import os
+from datetime import datetime, timedelta, timezone
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
+from fastapi.concurrency import run_in_threadpool
 
+from extraction.parser import parse
+from extraction.pdf_reader import PdfReadError, read_words
 from extraction.schemas import ExtractionResponse
 
 MAX_PDF_BYTES = 10_485_760
 PDF_SIGNATURE = b"%PDF-"
+# 한국은 서머타임이 없어 고정값을 쓴다. Windows에는 시간대 자료가 없어 ZoneInfo를 쓸 수 없다.
+SEOUL = timezone(timedelta(hours=9))
 
 router = APIRouter(prefix="/internal")
 
@@ -33,7 +39,8 @@ async def create_extraction(request: Request, response: Response) -> ExtractionR
     # 끊기는 순간의 연결을 다시 쓰면 요청이 실패하므로 요청마다 연결을 닫는다.
     response.headers["Connection"] = "close"
     pdf = await _read_body(request)
-    return _extract(pdf)
+    # 읽는 동안에도 /health가 답할 수 있게 다른 스레드에서 돌린다.
+    return await run_in_threadpool(_extract, pdf)
 
 
 async def _read_body(request: Request) -> bytes:
@@ -49,5 +56,18 @@ async def _read_body(request: Request) -> bytes:
 def _extract(pdf: bytes) -> ExtractionResponse:
     if not pdf.startswith(PDF_SIGNATURE):
         return ExtractionResponse(status="FAILED", error_code="INVALID_PDF")
-    # PDF 글자 읽기는 아직 없어 읽지 못했다고 답한다.
-    return ExtractionResponse(status="FAILED", error_code="UNREADABLE")
+    try:
+        pages = read_words(pdf)
+    except PdfReadError as error:
+        return ExtractionResponse(status="FAILED", error_code=error.code)
+    found = parse(pages, datetime.now(SEOUL).date())
+    if not (found.name or found.examined_on or found.judgments or found.items):
+        return ExtractionResponse(status="FAILED", error_code="UNREADABLE")
+    return ExtractionResponse(
+        status="SUCCEEDED",
+        name=found.name,
+        examined_on=found.examined_on,
+        judgments=found.judgments,
+        overall_finding=found.overall_finding,
+        items=found.items,
+    )
