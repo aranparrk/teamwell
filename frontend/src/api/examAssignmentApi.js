@@ -23,3 +23,18 @@ export async function getExamAssignment(assignmentId) {
   );
   return response.data.data;
 }
+
+/**
+ * 검진일 신고(API-EMP-004). 성공하면 수검 확인 대기(PENDING_CONFIRMATION)로 바뀐다.
+ * @param {number | string} assignmentId
+ * @param {string} examinedOn "YYYY-MM-DD", 오늘 또는 지난 날짜
+ * @returns {Promise<{ assignmentId: number, reportedExamOn: string, attendanceStatus: string }>}
+ * @throws 400 VALIDATION_FAILED, 404 RESOURCE_NOT_FOUND, 409 INVALID_STATE(이미 완료·제외된 일정)
+ */
+export async function reportExamDate(assignmentId, examinedOn) {
+  const response = await client.patch(
+    `/employees/me/exam-assignments/${assignmentId}/reported-date`,
+    { examinedOn },
+  );
+  return response.data.data;
+}
