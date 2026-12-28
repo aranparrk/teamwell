@@ -5,6 +5,7 @@ import { MY_HEALTH_ROLES, ROLES, getHomePath } from "../auth/roles";
 import Spinner from "../components/feedback/Spinner";
 import DevLoginPage from "../pages/auth/DevLoginPage";
 import LoginPage from "../pages/auth/LoginPage";
+import CompanyCodePage from "../pages/corp/CompanyCodePage";
 import PasswordResetPage from "../pages/auth/passwordReset/PasswordResetPage";
 import SignupPage from "../pages/auth/signup/SignupPage";
 import AiReviewsPage from "../healthManager/pages/aiReviews/AiReviewsPage";
@@ -25,18 +26,21 @@ import RequireAuth from "./RequireAuth";
 
 // 영역별 메뉴마다 빈 화면 자리를 만든다. 담당자는 element를 실제 화면으로 바꾸고, 하위 화면(상세 등)을 추가한다.
 function placeholderRoutes(area) {
-  return flattenMenus(MENUS[area]).map(({ label, title = label, path }) => {
-    const child = path.split("/").slice(2).join("/");
-    return child ? (
-      <Route
-        key={path}
-        path={child}
-        element={<PlaceholderPage title={title} />}
-      />
-    ) : (
-      <Route key={path} index element={<PlaceholderPage title={title} />} />
-    );
-  });
+  return flattenMenus(MENUS[area]).map(
+    ({ label, title = label, path, implemented }) => {
+      if (implemented) return null;
+      const child = path.split("/").slice(2).join("/");
+      return child ? (
+        <Route
+          key={path}
+          path={child}
+          element={<PlaceholderPage title={title} />}
+        />
+      ) : (
+        <Route key={path} index element={<PlaceholderPage title={title} />} />
+      );
+    },
+  );
 }
 
 // "/"로 오면 로그인 상태에 맞는 첫 화면으로 보낸다.
@@ -76,6 +80,7 @@ export default function AppRoutes() {
 
       <Route element={<RequireAuth allowedRoles={[ROLES.COMPANY_ADMIN]} />}>
         <Route path="/corp" element={<AppShell area="corp" />}>
+          <Route path="company-code" element={<CompanyCodePage />} />
           {placeholderRoutes("corp")}
         </Route>
       </Route>
