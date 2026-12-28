@@ -1,10 +1,12 @@
 package com.teamwell.backend.examsubmission;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -52,6 +54,49 @@ public interface ExamSubmissionRepository extends JpaRepository<ExamSubmission, 
 
     /** 그 직원의 검진 건에 낸 결과지 한 장. 없거나 다른 사람 것이면 비어 있다. */
     Optional<ExamSubmission> findByIdAndExamAssignmentEmployeeId(Long id, Long employeeId);
+
+    /**
+     * 직원 한 명의 결과지 중 가장 나중 검수 처리가 승인인 것. 승인이 취소되면 빠진다.
+     * examYear가 null이거나 keyword(종합 소견 검색어)가 빈 문자열이면 그 조건은 걸지 않는다.
+     */
+    @EntityGraph(attributePaths = "examAssignment")
+    @Query("""
+            SELECT s FROM ExamSubmission s
+            WHERE s.examAssignment.employee.id = :employeeId
+              AND (:examYear IS NULL OR s.examAssignment.examYear = :examYear)
+              AND (:keyword = '' OR LOCATE(:keyword, s.overallFinding) > 0)
+              AND EXISTS (
+                SELECT 1 FROM ExamSubmissionReview r
+                WHERE r.examSubmission = s
+                  AND r.action = com.teamwell.backend.examsubmission.ReviewAction.APPROVED
+                  AND NOT EXISTS (
+                    SELECT 1 FROM ExamSubmissionReview newer
+                    WHERE newer.examSubmission = s AND newer.id > r.id))
+            """)
+    Page<ExamSubmission> findApprovedByEmployee(@Param("employeeId") Long employeeId,
+            @Param("examYear") Short examYear, @Param("keyword") String keyword, Pageable pageable);
+
+    /** 그 직원들(본인의 현재·이전 소속)의 결과지 한 장. 승인 상태가 아니거나 다른 사람 것이면 비어 있다. */
+    @EntityGraph(attributePaths = "examAssignment.employee")
+    @Query("""
+            SELECT s FROM ExamSubmission s
+            WHERE s.id = :submissionId
+              AND s.examAssignment.employee.id IN :employeeIds
+              AND EXISTS (
+                SELECT 1 FROM ExamSubmissionReview r
+                WHERE r.examSubmission = s
+                  AND r.action = com.teamwell.backend.examsubmission.ReviewAction.APPROVED
+                  AND NOT EXISTS (
+                    SELECT 1 FROM ExamSubmissionReview newer
+                    WHERE newer.examSubmission = s AND newer.id > r.id))
+            """)
+    Optional<ExamSubmission> findApprovedByIdAndEmployees(@Param("submissionId") Long submissionId,
+            @Param("employeeIds") Collection<Long> employeeIds);
+
+    /** 계정이 이전에 연결돼 있던 직원 ID(이전 직장·퇴사 후 재입사 전). 없으면 빈 목록이다. */
+    @Query(value = "SELECT employee_id FROM employee_affiliation_history WHERE account_id = :accountId",
+            nativeQuery = true)
+    List<Long> findPreviousEmployeeIds(@Param("accountId") Long accountId);
 
     /** 취소되지 않은 사후관리 건의 ID. */
     @Query(value = """
