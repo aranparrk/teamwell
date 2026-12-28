@@ -96,7 +96,8 @@ public class OpsCompanyService {
 
         boolean sent = true;
         try {
-            mailSender.send(prepared.email(), OpsInvitationMailTemplate.SUBJECT, prepared.content());
+            mailSender.send(prepared.email(),
+                    OpsInvitationMailTemplate.subject(prepared.companyName()), prepared.content());
         } catch (MessageSendException ex) {
             // 메일 발송 실패 원인을 추적할 수 있도록 기록한다.
             log.warn("최초 인사 담당자 초대 메일 발송에 실패했습니다. companyId={}", prepared.companyId(), ex);
