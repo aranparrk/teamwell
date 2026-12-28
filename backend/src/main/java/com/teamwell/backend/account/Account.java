@@ -75,6 +75,13 @@ public class Account {
         return account;
     }
 
+    /** 초대 링크로 가입한 최초 인사 담당자 계정을 만든다. 로그인 이메일의 소유는 확인하지 않아 emailVerifiedAt은 비워 둔다. */
+    public static Account createCompanyAdmin(Employee employee, String normalizedEmail, String passwordHash) {
+        Account account = createEmployee(employee, normalizedEmail, passwordHash);
+        account.role = AccountRole.COMPANY_ADMIN;
+        return account;
+    }
+
     /** 새 비밀번호의 해시로 바꾼다. 원문을 넘기지 않는다. */
     public void changePassword(String newPasswordHash) {
         this.passwordHash = newPasswordHash;

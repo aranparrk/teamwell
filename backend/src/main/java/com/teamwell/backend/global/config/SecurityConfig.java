@@ -66,6 +66,7 @@ public class SecurityConfig {
                     auth.requestMatchers(HttpMethod.POST, "/api/v1/auth/token/refresh").permitAll();  // Access Token이 만료된 뒤 쿠키로 부른다
                     auth.requestMatchers(HttpMethod.POST, "/api/v1/auth/logout").permitAll();  // Access Token이 만료돼도 쿠키로 로그아웃할 수 있게 연다
                     auth.requestMatchers(HttpMethod.POST, "/api/v1/auth/affiliations/verify").permitAll();  // 가입 전이라 토큰이 없다
+                    auth.requestMatchers(HttpMethod.POST, "/api/v1/auth/invitations/verify").permitAll();  // 초대 메일 링크로 들어와 토큰이 없다
                     auth.requestMatchers(HttpMethod.POST, "/api/v1/auth/sms-verifications",
                             "/api/v1/auth/sms-verifications/confirm").permitAll();  // 가입 전이라 소속 확인 증표로 확인한다
                     auth.requestMatchers(HttpMethod.GET, "/api/v1/auth/terms").permitAll();  // 가입 전에 약관을 읽는다
