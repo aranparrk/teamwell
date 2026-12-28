@@ -152,7 +152,7 @@ public class MyExamSubmissionService {
                 command.examinedOn(), currentConsentPolicyVersion, LocalDateTime.now(ZoneOffset.UTC)));
         // submitted_at은 DB가 채우는 값이라 저장 뒤에 다시 읽어 온다.
         entityManager.refresh(submission);
-        // TODO(#95): AI 추출(AI-1)이 생기면 커밋된 뒤 추출을 요청한다. 그전까지는 PENDING으로 남는다.
+        // 글자 읽기는 여기서 요청하지 않는다. ExtractionScheduler가 PENDING인 결과지를 주기적으로 찾아 읽는다.
         return MyExamSubmissionResponse.from(submission);
     }
 

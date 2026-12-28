@@ -64,7 +64,7 @@ public class ExamSubmission {
     private String extractionErrorCode;
 
     // 추출이 끝난 시각(UTC). 끝나기 전에는 null이고, 추출 작업이 채운다.
-    @Column(name = "extracted_at", insertable = false, updatable = false)
+    @Column(name = "extracted_at")
     private LocalDateTime extractedAt;
 
     // 검진기관의 종합 소견 원문
@@ -98,6 +98,22 @@ public class ExamSubmission {
 
     /** 저장소에 이미 저장한 PDF 한 개. */
     public record StoredPdf(String storageKey, String originalFilename, int sizeBytes) {
+    }
+
+    /** 읽기에 성공했다. 검진일은 직원이 적은 날짜가 있으면 그대로 둔다. */
+    public void succeedExtraction(LocalDate examinedOn, String overallFinding, LocalDateTime extractedAt) {
+        fillExaminedOn(examinedOn);
+        this.overallFinding = overallFinding;
+        this.extractionStatus = ExtractionStatus.SUCCEEDED;
+        this.extractionErrorCode = null;
+        this.extractedAt = extractedAt;
+    }
+
+    /** 읽기에 실패했다. 실패해도 추출은 끝난 것이므로 확인 대기로 넘어간다. */
+    public void failExtraction(String errorCode, LocalDateTime extractedAt) {
+        this.extractionStatus = ExtractionStatus.FAILED;
+        this.extractionErrorCode = errorCode;
+        this.extractedAt = extractedAt;
     }
 
     /**
