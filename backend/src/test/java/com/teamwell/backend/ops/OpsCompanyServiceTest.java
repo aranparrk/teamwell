@@ -231,7 +231,7 @@ class OpsCompanyServiceTest {
         order.verify(transactionManager).commit(any());
         order.verify(mailSender).send(
                 eq("admin@example.com"),
-                eq(OpsInvitationMailTemplate.SUBJECT),
+                eq("[TEAM·WELL] 테스트 기업 인사 담당자 가입 안내"),
                 mailContentCaptor.capture()
         );
         order.verify(transactionManager).commit(any());
