@@ -43,6 +43,14 @@ public interface EmployeeRepository extends JpaRepository<Employee, Long> {
     /** 기업 안에서 현재 소속(퇴사 전)인 사번 한 명을 찾는다. */
     Optional<Employee> findByCompanyIdAndEmployeeNoAndEndedAtIsNull(Long companyId, String employeeNo);
 
+    /** 기업의 재직 임직원에게 정기검진 대상을 지정합니다. */
+    java.util.List<Employee> findAllByCompanyIdAndEndedAtIsNullOrderByIdAsc(Long companyId);
+
+    /** 대상 지정 요청 간 중복 생성 방지를 위해 기업 재직 직원을 잠급니다. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT e FROM Employee e WHERE e.company.id = :companyId AND e.endedAt IS NULL ORDER BY e.id")
+    java.util.List<Employee> findAllForRegularAssignment(@Param("companyId") Long companyId);
+
     /** 기업 안에 같은 사번의 다른 현재 임직원이 있는지 확인한다. */
     boolean existsByCompanyIdAndEmployeeNoAndEndedAtIsNullAndIdNot(
             Long companyId, String employeeNo, Long id);

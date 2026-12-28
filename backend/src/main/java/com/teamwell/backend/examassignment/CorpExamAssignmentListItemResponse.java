@@ -1,0 +1,29 @@
+package com.teamwell.backend.examassignment;
+
+import com.teamwell.backend.employee.Employee;
+import com.teamwell.backend.examsubmission.AttendanceStatus;
+import com.teamwell.backend.examsubmission.ExamAssignment;
+import com.teamwell.backend.examsubmission.ReviewStatus;
+import io.swagger.v3.oas.annotations.media.Schema;
+import java.time.LocalDate;
+
+@Schema(description = "기업 정기검진 대상")
+public record CorpExamAssignmentListItemResponse(
+        @Schema(description = "검진 대상 ID", example = "10") Long assignmentId,
+        @Schema(description = "임직원 ID", example = "31") Long employeeId,
+        @Schema(description = "사번", example = "E0001") String employeeNo,
+        @Schema(description = "이름", example = "홍길동") String name,
+        @Schema(description = "부서", example = "인사팀") String department,
+        @Schema(description = "직급", example = "대리") String jobTitle,
+        @Schema(description = "수검 상태", example = "NOT_EXAMINED") AttendanceStatus attendanceStatus,
+        @Schema(description = "결과지 제출 여부", example = "false") boolean pdfSubmitted,
+        @Schema(description = "결과지 검수 상태. 제출 전이면 null", nullable = true, example = "PENDING_REVIEW") ReviewStatus reviewStatus,
+        @Schema(description = "개별 마감일", nullable = true, example = "2027-12-31") LocalDate dueOn) {
+
+    static CorpExamAssignmentListItemResponse from(ExamAssignment assignment, boolean pdfSubmitted, ReviewStatus reviewStatus) {
+        Employee employee = assignment.getEmployee();
+        return new CorpExamAssignmentListItemResponse(assignment.getId(), employee.getId(), employee.getEmployeeNo(),
+                employee.getName(), employee.getDepartment(), employee.getJobTitle(), assignment.getAttendanceStatus(),
+                pdfSubmitted, reviewStatus, assignment.getDueOn());
+    }
+}
