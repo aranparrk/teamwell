@@ -1,8 +1,11 @@
 package com.teamwell.backend.account;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -32,4 +35,8 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
 
     /** 명부 한 행에 이미 계정이 연결되어 있는지 확인한다. */
     boolean existsByEmployeeId(Long employeeId);
+
+    /** 임직원 목록에 계정 가입 여부와 역할을 함께 표시한다. */
+    @EntityGraph(attributePaths = "employee")
+    List<Account> findAllByEmployeeIdIn(Collection<Long> employeeIds);
 }
