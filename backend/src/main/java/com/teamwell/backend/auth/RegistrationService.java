@@ -18,6 +18,9 @@ import com.teamwell.backend.employee.Employee;
 import com.teamwell.backend.employee.EmployeeRepository;
 import com.teamwell.backend.global.error.BusinessException;
 import com.teamwell.backend.global.error.ErrorCode;
+import com.teamwell.backend.ops.CompanyCodeService;
+import com.teamwell.backend.ops.CompanyInvitation;
+import com.teamwell.backend.ops.CompanyInvitationRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -25,7 +28,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 임직원 회원가입(API-AUTH-013). 문자 인증을 마친 명부에 계정을 하나 만든다.
+ * 회원가입(API-AUTH-013). 문자 인증을 마친 임직원과 초대 링크를 확인한 최초 인사 담당자의 계정을 만든다.
  */
 @Service
 @RequiredArgsConstructor
@@ -36,6 +39,10 @@ public class RegistrationService {
     private static final String TERMS_CHANGED_MESSAGE = "약관이 변경되었습니다. 새 약관을 확인하고 다시 동의해 주세요.";
     private static final String REQUIRED_TERM_MESSAGE = "필수 약관에 모두 동의해 주세요.";
     private static final String NOT_ALLOWED_MESSAGE = "가입할 수 없는 상태입니다. 인사 담당자에게 문의해 주세요.";
+    private static final String PROFILE_NOT_ALLOWED_MESSAGE = "명부 정보는 인사 담당자만 바꿀 수 있습니다.";
+    private static final String PROFILE_REQUIRED_MESSAGE = "명부 정보를 모두 입력해 주세요.";
+    private static final String INVALID_INVITATION_MESSAGE =
+            "초대 링크를 더 이상 쓸 수 없습니다. 운영자에게 초대 메일 재발송을 요청해 주세요.";
     private static final String ALREADY_REGISTERED_MESSAGE = "이미 가입한 임직원입니다. 로그인해 주세요.";
     private static final String DUPLICATE_EMAIL_MESSAGE = "이미 사용 중인 이메일입니다.";
 
@@ -45,13 +52,16 @@ public class RegistrationService {
     private final AccountRepository accountRepository;
     private final AuthVerificationRepository verificationRepository;
     private final AccountTermConsentRepository consentRepository;
+    private final CompanyInvitationRepository invitationRepository;
+    private final CompanyCodeService companyCodeService;
     private final PasswordEncoder passwordEncoder;
 
     /**
-     * 계정 생성, 약관 동의 기록, 인증 사용 처리를 한 번에 저장한다. 하나라도 실패하면 모두 되돌린다.
+     * 계정 생성, 약관 동의 기록, 인증·초대 사용 처리를 한 번에 저장한다. 하나라도 실패하면 모두 되돌린다.
+     * 어떤 가입인지는 화면이 보낸 값이 아니라 가입 증표에 든 값으로 정한다.
      *
-     * @throws BusinessException 400 VALIDATION_FAILED: 비밀번호 확인 불일치, 필수 약관 미동의, 없는 약관,
-     *                           401 AUTH_REQUIRED: 가입 증표가 만료·위조·이미 사용됨, 인증 뒤 명부 번호가 바뀜,
+     * @throws BusinessException 400 VALIDATION_FAILED: 비밀번호 확인 불일치, 필수 약관 미동의, 없는 약관, 명부 정보 누락,
+     *                           401 AUTH_REQUIRED: 가입 증표가 만료·위조·이미 사용됨, 인증 뒤 명부 번호가 바뀜, 초대가 취소됨,
      *                           409 DUPLICATE_RESOURCE: 이미 가입한 임직원, 이미 쓰는 이메일,
      *                           409 INVALID_STATE: 약관이 바뀜, 퇴사했거나 명부 정보가 비어 있음
      */
@@ -64,27 +74,93 @@ public class RegistrationService {
 
         SignupTokenProvider.VerifiedToken token = signupTokenProvider.parse(request.signupToken());
         // 명부 행을 잠가 같은 사람의 가입 요청을 한 번에 하나씩 처리한다. 다른 조회보다 먼저 해야 최신 값을 읽는다.
+        // 운영자의 초대 재발송도 같은 행을 잠그므로, 가입 도중에 링크가 취소되지 않는다.
         Employee employee = employeeRepository.findByIdForUpdate(token.employeeId())
                 .orElseThrow(this::invalidToken);
-        AuthVerification verification = verificationRepository.findById(token.verificationId())
+        LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.SECONDS);
+
+        if (token.invitationId() != null) {
+            return registerFirstCompanyAdmin(request, employee, token.invitationId(), now);
+        }
+        return registerEmployee(request, employee, token.verificationId(), now);
+    }
+
+    /** 문자 인증을 마친 임직원을 가입시킨다. 명부는 인사 담당자가 이미 다 채워 둔 상태여야 한다. */
+    private RegistrationResponse registerEmployee(
+            RegistrationRequest request, Employee employee, Long verificationId, LocalDateTime now) {
+        AuthVerification verification = verificationRepository.findById(verificationId)
                 .filter(found -> found.isUsableForSignup(employee))
                 .orElseThrow(this::invalidToken);
+        if (request.profile() != null) {
+            throw new BusinessException(ErrorCode.VALIDATION_FAILED, PROFILE_NOT_ALLOWED_MESSAGE);
+        }
         if (!employee.isActive() || !employee.isProfileComplete()) {
             throw new BusinessException(ErrorCode.INVALID_STATE, NOT_ALLOWED_MESSAGE);
         }
-        if (accountRepository.existsByEmployeeId(employee.getId())) {
-            throw new BusinessException(ErrorCode.DUPLICATE_RESOURCE, ALREADY_REGISTERED_MESSAGE);
-        }
+        checkNotRegistered(employee);
 
-        LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.SECONDS);
-        Account account = saveAccount(employee, request);
-        consentRepository.saveAll(request.consents().stream()
-                .map(consent -> AccountTermConsent.create(
-                        account.getId(), consent.termCode(), consent.termVersion(), now))
-                .toList());
+        String email = normalizeEmail(request.email());
+        Account account = saveAccount(
+                Account.createEmployee(employee, email, passwordEncoder.encode(request.password())));
+        saveConsents(account, request.consents(), now);
         verification.markUsed(now);
 
         return new RegistrationResponse(account.getId(), account.getRole(), RegistrationType.EMPLOYEE, true);
+    }
+
+    /** 초대 링크를 확인한 최초 인사 담당자를 가입시키고, 비어 있던 명부를 채운 뒤 기업코드를 발급한다. */
+    private RegistrationResponse registerFirstCompanyAdmin(
+            RegistrationRequest request, Employee employee, Long invitationId, LocalDateTime now) {
+        // 링크를 열어 둔 사이에 만료·취소됐거나 이미 썼을 수 있어서 가입할 때 다시 확인한다.
+        CompanyInvitation invitation = invitationRepository.findById(invitationId)
+                .filter(found -> found.getEmployee().getId().equals(employee.getId()))
+                .filter(found -> found.getUsedAt() == null && found.getRevokedAt() == null)
+                .filter(found -> !found.isExpiredAt(now))
+                .orElseThrow(() -> new BusinessException(ErrorCode.AUTH_REQUIRED, INVALID_INVITATION_MESSAGE));
+        if (!employee.isActive()) {
+            throw new BusinessException(ErrorCode.INVALID_STATE, NOT_ALLOWED_MESSAGE);
+        }
+        checkNotRegistered(employee);
+        fillProfile(employee, request.profile());
+
+        String email = normalizeEmail(request.email());
+        Account account = saveAccount(
+                Account.createCompanyAdmin(employee, email, passwordEncoder.encode(request.password())));
+        saveConsents(account, request.consents(), now);
+        invitation.markUsed(now);
+        // 계정 생성과 초대 사용 기록이 끝난 뒤에 불러야 한다. 여기서 실패하면 위에서 저장한 것도 모두 되돌린다.
+        companyCodeService.issueCompanyCode(employee.getCompany().getId(), account.getId(), now);
+
+        return new RegistrationResponse(
+                account.getId(), account.getRole(), RegistrationType.FIRST_COMPANY_ADMIN, true);
+    }
+
+    private void checkNotRegistered(Employee employee) {
+        if (accountRepository.existsByEmployeeId(employee.getId())) {
+            throw new BusinessException(ErrorCode.DUPLICATE_RESOURCE, ALREADY_REGISTERED_MESSAGE);
+        }
+    }
+
+    /** 명부의 빈칸을 채운다. 채운 뒤에도 빈칸이 남으면 가입시키지 않는다. */
+    private void fillProfile(Employee employee, RegistrationRequest.SignupProfile profile) {
+        if (profile != null) {
+            employee.fillMissingProfile(
+                    // 문자 인증에서 쓰는 형식에 맞춰 숫자만 저장한다.
+                    profile.phoneNumber() == null ? null : profile.phoneNumber().replace("-", ""),
+                    profile.birthDate(),
+                    profile.gender(),
+                    trim(profile.department()),
+                    trim(profile.jobTitle()),
+                    trim(profile.workEmail()),
+                    profile.joinedOn());
+        }
+        if (!employee.isProfileComplete()) {
+            throw new BusinessException(ErrorCode.VALIDATION_FAILED, PROFILE_REQUIRED_MESSAGE);
+        }
+    }
+
+    private String trim(String value) {
+        return value == null ? null : value.trim();
     }
 
     /** 보낸 동의가 모두 지금 약관과 맞고, 필수 약관이 빠지지 않았는지 확인한다. */
@@ -112,15 +188,24 @@ public class RegistrationService {
         }
     }
 
-    private Account saveAccount(Employee employee, RegistrationRequest request) {
-        // 로그인할 때와 같은 방식으로 맞춰야 가입한 이메일로 로그인할 수 있다.
-        String email = request.email().trim().toLowerCase(Locale.ROOT);
-        if (accountRepository.findByEmail(email).isPresent()) {
+    private void saveConsents(Account account, List<RegistrationRequest.TermConsent> consents, LocalDateTime now) {
+        consentRepository.saveAll(consents.stream()
+                .map(consent -> AccountTermConsent.create(
+                        account.getId(), consent.termCode(), consent.termVersion(), now))
+                .toList());
+    }
+
+    /** 로그인할 때와 같은 방식으로 맞춰야 가입한 이메일로 로그인할 수 있다. */
+    private String normalizeEmail(String email) {
+        return email.trim().toLowerCase(Locale.ROOT);
+    }
+
+    private Account saveAccount(Account account) {
+        if (accountRepository.findByEmail(account.getEmail()).isPresent()) {
             throw new BusinessException(ErrorCode.DUPLICATE_RESOURCE, DUPLICATE_EMAIL_MESSAGE);
         }
         try {
-            return accountRepository.saveAndFlush(
-                    Account.createEmployee(employee, email, passwordEncoder.encode(request.password())));
+            return accountRepository.saveAndFlush(account);
         } catch (DataIntegrityViolationException e) {
             // 위 확인과 저장 사이에 다른 사람이 같은 이메일로 먼저 가입하면 DB의 UNIQUE가 막는다.
             throw new BusinessException(ErrorCode.DUPLICATE_RESOURCE, DUPLICATE_EMAIL_MESSAGE);

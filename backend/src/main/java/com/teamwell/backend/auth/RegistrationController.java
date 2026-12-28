@@ -36,7 +36,8 @@ public class RegistrationController {
     }
 
     @Operation(summary = "이메일·비밀번호 회원가입",
-            description = "본인 인증을 마친 임직원의 계정을 만들고 약관 동의를 기록합니다.")
+            description = "본인 인증을 마친 임직원이나 초대받은 최초 인사 담당자의 계정을 만들고 약관 동의를 기록합니다. "
+                    + "최초 인사 담당자는 명부 정보를 채우고 기업코드도 발급합니다.")
     @ApiResponse(responseCode = "409",
             description = "이미 쓰는 이메일이거나 이미 가입한 임직원 (DUPLICATE_RESOURCE), "
                     + "약관이 바뀌었거나 가입할 수 없는 소속 상태 (INVALID_STATE)")
