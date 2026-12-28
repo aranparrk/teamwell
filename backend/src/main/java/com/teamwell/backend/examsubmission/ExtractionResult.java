@@ -14,9 +14,10 @@ import java.util.List;
  * @param judgments      공식 판정. 못 읽었으면 빈 목록
  * @param overallFinding 종합 소견. 못 읽었으면 null
  * @param items          검사 항목. 못 읽었으면 빈 목록
+ * @param pageRotations  쪽마다 시계 방향으로 더 돌릴 각도. 사진을 읽지 않았으면 null
  */
 public record ExtractionResult(ExtractionStatus status, String errorCode, String name, LocalDate examinedOn,
-        List<JudgmentCode> judgments, String overallFinding, List<Item> items) {
+        List<JudgmentCode> judgments, String overallFinding, List<Item> items, List<Integer> pageRotations) {
 
     /** 검사 항목 한 줄. 수치와 문자 값 중 하나는 있다. */
     public record Item(String itemCode, String itemName, BigDecimal numericValue, String textValue, String unit,
@@ -24,6 +25,7 @@ public record ExtractionResult(ExtractionStatus status, String errorCode, String
     }
 
     public static ExtractionResult failed(String errorCode) {
-        return new ExtractionResult(ExtractionStatus.FAILED, errorCode, null, null, List.of(), null, List.of());
+        return new ExtractionResult(ExtractionStatus.FAILED, errorCode, null, null, List.of(), null, List.of(),
+                null);
     }
 }

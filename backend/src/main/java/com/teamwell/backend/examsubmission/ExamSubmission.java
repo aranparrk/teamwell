@@ -121,6 +121,12 @@ public class ExamSubmission {
         this.extractedAt = extractedAt;
     }
 
+    /** 저장한 PDF를 바로 세운 파일로 바꾼다. 직원이 낸 파일 이름은 그대로 둔다. */
+    public void replacePdf(String storageKey, int sizeBytes) {
+        this.pdfStorageKey = storageKey;
+        this.fileSizeBytes = sizeBytes;
+    }
+
     /** 보건 담당자가 원본을 보고 검진일을 채우거나 고친다. */
     public void changeExaminedOn(LocalDate value) {
         this.examinedOn = value;

@@ -13,6 +13,7 @@ import java.nio.BufferUnderflowException;
 import java.nio.charset.StandardCharsets;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Optional;
 
 import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
@@ -24,6 +25,7 @@ import net.coobird.thumbnailator.Thumbnails;
 import net.coobird.thumbnailator.util.exif.ExifFilterUtils;
 import net.coobird.thumbnailator.util.exif.ExifUtils;
 import net.coobird.thumbnailator.util.exif.Orientation;
+import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
@@ -45,6 +47,9 @@ public class PhotoPdfConverter {
     static final long MAX_PIXELS = 50_000_000;
     // 앞의 값으로 만들고, 상한을 넘을 때만 다음 값으로 한 번 더 줄인다. 글자가 읽혀야 해서 그 아래로는 줄이지 않는다.
     private static final List<Quality> QUALITIES = List.of(new Quality(2500, 0.8f), new Quality(2000, 0.7f));
+
+    // 우리가 사진으로 만든 PDF라는 표시. 직원이 낸 PDF 원본은 바꾸지 않기 위해 파일 이름 대신 이 값으로 구분한다.
+    private static final String CREATOR = "TeamWell-Photo";
 
     private static final Logger log = LoggerFactory.getLogger(PhotoPdfConverter.class);
 
@@ -71,12 +76,42 @@ public class PhotoPdfConverter {
         throw new BusinessException(ErrorCode.FILE_TOO_LARGE, "사진을 합친 파일이 10MB를 넘어요. 장수를 줄여 주세요.");
     }
 
+    /**
+     * 우리가 사진으로 만든 PDF의 쪽을 시계 방향으로 더 돌린다. 쪽의 회전 값만 바꿔 화질은 그대로다.
+     *
+     * @param angles 쪽마다 더 돌릴 각도(0, 90, 180, 270)
+     * @param maxBytes PDF 크기 상한
+     * @return 바꾼 PDF. 우리가 만든 PDF가 아니거나, 각도가 쪽과 맞지 않거나, 돌릴 쪽이 없거나, 상한을 넘으면 빈 값
+     * @throws IOException PDF를 읽거나 저장할 수 없을 때
+     */
+    static Optional<byte[]> rotate(byte[] pdf, List<Integer> angles, long maxBytes) throws IOException {
+        try (PDDocument document = Loader.loadPDF(pdf); ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+            if (!CREATOR.equals(document.getDocumentInformation().getCreator())
+                    || angles.size() != document.getNumberOfPages()
+                    || !angles.stream().allMatch(PhotoPdfConverter::isRightAngle)
+                    || angles.stream().allMatch(angle -> angle == 0)) {
+                return Optional.empty();
+            }
+            for (int i = 0; i < angles.size(); i++) {
+                PDPage page = document.getPage(i);
+                page.setRotation(Math.floorMod(page.getRotation() + angles.get(i), 360));
+            }
+            document.save(output);
+            return output.size() <= maxBytes ? Optional.of(output.toByteArray()) : Optional.empty();
+        }
+    }
+
+    private static boolean isRightAngle(Integer angle) {
+        return angle != null && (angle == 0 || angle == 90 || angle == 180 || angle == 270);
+    }
+
     private byte[] toPdf(List<MultipartFile> photos, Quality quality) {
         try (PDDocument document = new PDDocument(); ByteArrayOutputStream output = new ByteArrayOutputStream()) {
             // 메모리를 아끼려고 한 장씩 읽어 넣는다.
             for (MultipartFile photo : photos) {
                 addPage(document, readUpright(photo, quality.maxSidePixels()), quality.jpegQuality());
             }
+            document.getDocumentInformation().setCreator(CREATOR);
             document.save(output);
             return output.toByteArray();
         } catch (IOException e) {
