@@ -87,7 +87,7 @@ public class InvitationResendService {
                 find(prepared.invitationId()).markSent(sentAt));
 
         return new InvitationSendResponse(companyId,
-                CompanyInvitation.DeliveryStatus.SENT.name(), sentAt.toInstant(ZoneOffset.UTC));
+                find(prepared.invitationId()).invitationStatusAt(sentAt), sentAt.toInstant(ZoneOffset.UTC));
     }
 
     private Prepared prepare(Long companyId, AuthenticatedAccount operator) {

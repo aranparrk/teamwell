@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.Locale;
+import java.util.Objects;
 
 import com.teamwell.backend.account.Account;
 import com.teamwell.backend.account.AccountRepository;
@@ -25,7 +26,9 @@ import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @Slf4j
 @Service
@@ -37,6 +40,7 @@ public class OpsCompanyService {
     private final CompanyInvitationRepository companyInvitationRepository;
     private final InvitationTokenProvider invitationTokenProvider;
     private final MailSender mailSender;
+    private final TransactionTemplate transaction;
     private final String invitationBaseUrl;
 
     public OpsCompanyService(
@@ -46,6 +50,7 @@ public class OpsCompanyService {
             CompanyInvitationRepository companyInvitationRepository,
             InvitationTokenProvider invitationTokenProvider,
             MailSender mailSender,
+            PlatformTransactionManager transactionManager,
             @Value("${teamwell.invitation.base-url}") String invitationBaseUrl
     ) {
         this.companyRepository = companyRepository;
@@ -54,6 +59,7 @@ public class OpsCompanyService {
         this.companyInvitationRepository = companyInvitationRepository;
         this.invitationTokenProvider = invitationTokenProvider;
         this.mailSender = mailSender;
+        this.transaction = new TransactionTemplate(transactionManager);
         this.invitationBaseUrl = invitationBaseUrl;
     }
 
@@ -74,11 +80,39 @@ public class OpsCompanyService {
 
     /**
      * 기업과 최초 담당자 임시 명부를 저장하고 초대 메일을 발송한다.
+     * 메일 발송은 트랜잭션 밖에서 한다: 저장(커밋) → 발송 → 결과 저장.
      *
-     * 메일 발송 실패는 기업 등록 실패로 처리하지 않는다.
+     * <p>메일 발송 실패는 기업 등록 실패로 처리하지 않는다.
+     *
+     * @throws BusinessException 409 DUPLICATE_RESOURCE: 이미 등록된 사업자등록번호
      */
-    @Transactional
     public CompanyRegistrationResponse saveCompanyAndFirstAdmin(
+            CompanyValidationRequest request,
+            AuthenticatedAccount authenticatedAccount
+    ) {
+        // 커밋 전에 메일을 보내면, 저장이 실패했을 때 쓸 수 없는 링크가 전달된다.
+        Prepared prepared = Objects.requireNonNull(
+                transaction.execute(status -> prepare(request, authenticatedAccount)));
+
+        boolean sent = true;
+        try {
+            mailSender.send(prepared.email(), OpsInvitationMailTemplate.SUBJECT, prepared.content());
+        } catch (MessageSendException ex) {
+            // 메일 발송 실패 원인을 추적할 수 있도록 기록한다.
+            log.warn("최초 인사 담당자 초대 메일 발송에 실패했습니다. companyId={}", prepared.companyId(), ex);
+            sent = false;
+        }
+
+        return new CompanyRegistrationResponse(
+                prepared.companyId(),
+                prepared.companyName(),
+                recordDelivery(prepared.invitationId(), sent),
+                "PENDING",
+                null
+        );
+    }
+
+    private Prepared prepare(
             CompanyValidationRequest request,
             AuthenticatedAccount authenticatedAccount
     ) {
@@ -116,56 +150,45 @@ public class OpsCompanyService {
                 .trim()
                 .toLowerCase(Locale.ROOT);
 
-        LocalDateTime issuedAt = LocalDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.SECONDS);
-        LocalDateTime expiresAt = invitationTokenProvider.calculateExpiresAt(issuedAt);
-
+        LocalDateTime expiresAt = invitationTokenProvider.calculateExpiresAt(now());
         String rawToken = invitationTokenProvider.generateToken();
-        byte[] tokenHash = invitationTokenProvider.hashToken(rawToken);
 
-        CompanyInvitation invitation = new CompanyInvitation(
+        CompanyInvitation invitation = companyInvitationRepository.save(new CompanyInvitation(
                 employee,
                 operatorAccount,
                 invitationEmail,
-                tokenHash,
+                invitationTokenProvider.hashToken(rawToken),
                 expiresAt
+        ));
+
+        String content = OpsInvitationMailTemplate.content(
+                request.firstAdminName(),
+                request.companyName(),
+                invitationBaseUrl + "?token=" + rawToken,
+                OpsInvitationMailTemplate.formatExpiresAt(expiresAt)
         );
 
-        companyInvitationRepository.save(invitation);
+        return new Prepared(
+                company.getId(), company.getName(), invitation.getId(), invitationEmail, content);
+    }
 
-        String invitationLink = invitationBaseUrl + "?token=" + rawToken;
-        String expirationText = OpsInvitationMailTemplate.formatExpiresAt(expiresAt);
+    // 발송 결과를 별도 트랜잭션에 저장하고 API에 보여 줄 초대 상태를 돌려준다.
+    private String recordDelivery(Long invitationId, boolean sent) {
+        return transaction.execute(status -> {
+            CompanyInvitation invitation =
+                    companyInvitationRepository.findById(invitationId).orElseThrow();
+            LocalDateTime now = now();
+            if (sent) {
+                invitation.markSent(now);
+            } else {
+                invitation.markFailed();
+            }
+            return invitation.invitationStatusAt(now);
+        });
+    }
 
-        String invitationStatus;
-
-        try {
-            mailSender.send(
-                    invitationEmail,
-                    OpsInvitationMailTemplate.SUBJECT,
-                    OpsInvitationMailTemplate.content(
-                            request.firstAdminName(),
-                            request.companyName(),
-                            invitationLink,
-                            expirationText
-                    )
-            );
-
-            invitation.markSent(LocalDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.SECONDS));
-            invitationStatus = CompanyInvitation.DeliveryStatus.SENT.name();
-        } catch (MessageSendException ex) {
-            // 메일 발송 실패 원인을 추적할 수 있도록 기록한다.
-            log.warn("최초 인사 담당자 초대 메일 발송에 실패했습니다. companyId={}", company.getId(), ex);
-
-            invitation.markFailed();
-            invitationStatus = CompanyInvitation.DeliveryStatus.FAILED.name();
-        }
-
-        return new CompanyRegistrationResponse(
-                company.getId(),
-                company.getName(),
-                invitationStatus,
-                "PENDING",
-                null
-        );
+    private static LocalDateTime now() {
+        return LocalDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.SECONDS);
     }
 
     private String normalizeBusinessNumber(String businessNumber) {
@@ -183,5 +206,9 @@ public class OpsCompanyService {
             }
         }
         return false;
+    }
+
+    private record Prepared(
+            Long companyId, String companyName, Long invitationId, String email, String content) {
     }
 }

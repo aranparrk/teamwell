@@ -37,7 +37,7 @@ public final class OpsInvitationMailTemplate {
 
                 %s
 
-                초대 링크는 발급 후 30분 동안 유효합니다.
+                초대 링크는 한 번만 사용할 수 있으며, 발급 후 30분이 지나면 사용할 수 없습니다.
                 만료 시각은 %s입니다.
 
                 링크가 만료되었거나 가입 중 문제가 발생하면 TeamWell 서비스 운영자에게 문의해 주세요.

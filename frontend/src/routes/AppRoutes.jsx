@@ -18,6 +18,8 @@ import MyHealthHomePage from "../pages/me/MyHealthHomePage";
 import ExamSubmissionPage from "../pages/me/submission/ExamSubmissionPage";
 import SubmissionHistoryPage from "../pages/me/submission/SubmissionHistoryPage";
 import NotFoundPage from "../pages/NotFoundPage";
+import CompanyRegistrationPage from "../pages/ops/CompanyRegistrationPage";
+import CompanyListPage from "../pages/ops/CompanyListPage";
 import PlaceholderPage from "../pages/PlaceholderPage";
 import AppShell from "./AppShell";
 import { MENUS, flattenMenus } from "./menus";
@@ -70,6 +72,8 @@ export default function AppRoutes() {
 
       <Route element={<RequireAuth allowedRoles={[ROLES.OPERATOR]} />}>
         <Route path="/ops" element={<AppShell area="ops" />}>
+          <Route path="companies/new" element={<CompanyRegistrationPage />} />
+          <Route path="companies" element={<CompanyListPage />} />
           {placeholderRoutes("ops")}
         </Route>
       </Route>
