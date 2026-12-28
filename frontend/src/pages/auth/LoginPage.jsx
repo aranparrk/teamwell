@@ -87,7 +87,7 @@ export default function LoginPage() {
   return (
     <AuthLayout
       title="로그인"
-      description="TeamWell 계정 이메일과 비밀번호를 입력해 주세요."
+      description="TEAM·WELL 계정 이메일과 비밀번호를 입력해 주세요."
       footer={
         <Footer>
           <p>
