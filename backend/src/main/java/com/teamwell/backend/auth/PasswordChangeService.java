@@ -24,16 +24,14 @@ public class PasswordChangeService {
 
     private static final String PASSWORD_MISMATCH_MESSAGE = "비밀번호가 서로 다릅니다.";
     private static final String SAME_PASSWORD_MESSAGE = "현재 비밀번호와 다른 비밀번호를 입력해 주세요.";
-    private static final String WRONG_PASSWORD_MESSAGE = "현재 비밀번호를 확인해 주세요.";
     private static final String NO_PASSWORD_MESSAGE = "Google로 로그인하는 계정이라 변경할 비밀번호가 없습니다.";
-    private static final String LOCKED_MESSAGE = "비밀번호를 여러 번 틀렸습니다. 잠시 후 다시 시도해 주세요.";
 
     private final AuthService authService;
     private final AccountRepository accountRepository;
     private final AuthSessionRepository authSessionRepository;
     private final AuthVerificationRepository verificationRepository;
     private final PasswordEncoder passwordEncoder;
-    private final LoginAttemptLimiter loginAttemptLimiter;
+    private final CurrentPasswordVerifier currentPasswordVerifier;
 
     /**
      * 현재 비밀번호가 맞으면 새 비밀번호로 바꾸고, 지금 세션을 뺀 다른 로그인을 모두 끊는다.
@@ -63,11 +61,7 @@ public class PasswordChangeService {
             throw new BusinessException(ErrorCode.INVALID_STATE, NO_PASSWORD_MESSAGE);
         }
 
-        loginAttemptLimiter.start(account.getEmail(), LOCKED_MESSAGE);
-        if (!passwordEncoder.matches(request.currentPassword(), account.getPasswordHash())) {
-            throw new BusinessException(ErrorCode.INVALID_CREDENTIALS, WRONG_PASSWORD_MESSAGE);
-        }
-        loginAttemptLimiter.succeed(account.getEmail());
+        currentPasswordVerifier.verify(account, request.currentPassword());
 
         account.changePassword(passwordEncoder.encode(request.newPassword()));
         revokeOtherSessions(principal);

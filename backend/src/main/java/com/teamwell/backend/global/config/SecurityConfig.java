@@ -74,6 +74,10 @@ public class SecurityConfig {
                     auth.requestMatchers(HttpMethod.POST, "/api/v1/auth/password-resets",
                             "/api/v1/auth/password-resets/resend",
                             "/api/v1/auth/password-resets/complete").permitAll();  // 비밀번호를 잊어 로그인할 수 없을 때 부른다
+                    auth.requestMatchers(HttpMethod.POST, "/api/v1/auth/google/authorizations",
+                            "/api/v1/auth/google/exchange",
+                            "/api/v1/auth/registrations/google").permitAll();  // Google 로그인·가입. 계정 연결은 서비스에서 로그인을 확인한다
+                    auth.requestMatchers(HttpMethod.GET, "/api/v1/auth/google/callback").permitAll();  // Google이 브라우저를 돌려보내는 주소
                     if (local) {
                         // local이 아니면 이 줄이 없으므로 개발용 주소도 "로그인 필요"로 남는다.
                         auth.requestMatchers(DEV_PATH).permitAll();

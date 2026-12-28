@@ -4,6 +4,7 @@ import { useAuth } from "../auth/AuthContext";
 import { MY_HEALTH_ROLES, ROLES, ROLE_AREAS, getHomePath } from "../auth/roles";
 import Spinner from "../components/feedback/Spinner";
 import DevLoginPage from "../pages/auth/DevLoginPage";
+import GoogleCompletePage from "../pages/auth/google/GoogleCompletePage";
 import InvitationAcceptPage from "../pages/auth/invitation/InvitationAcceptPage";
 import LoginPage from "../pages/auth/LoginPage";
 import EmployeeManagementPage from "../pages/corp/EmployeeManagementPage";
@@ -75,6 +76,8 @@ export default function AppRoutes() {
       <Route path="/signup" element={<SignupPage />} />
       {/* 최초 인사 담당자 초대 메일의 링크 주소(AUTH-02). 서버 설정 INVITATION_BASE_URL과 같아야 한다. */}
       <Route path="/invitation/accept" element={<InvitationAcceptPage />} />
+      {/* Google 인증 뒤 서버가 돌려보내는 주소. 서버의 GoogleLoginController와 같아야 한다. */}
+      <Route path="/auth/google/complete" element={<GoogleCompletePage />} />
       <Route path="/password-reset" element={<PasswordResetPage />} />
       {/* 개발용 로그인(시드 계정)은 npm run dev에서만 연다. 배포 빌드에는 이 주소가 없다. */}
       {import.meta.env.DEV && (

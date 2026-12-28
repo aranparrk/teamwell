@@ -17,6 +17,8 @@ import FormField from "../../components/form/FormField";
 import Input from "../../components/form/Input";
 import PasswordInput from "../../components/form/PasswordInput";
 import AuthLayout from "../../layouts/AuthLayout";
+import GoogleButton from "./google/GoogleButton";
+import useGoogleStart from "./google/useGoogleStart";
 
 const Form = styled.form`
   display: grid;
@@ -39,7 +41,7 @@ const DevLink = styled(Link)`
 `;
 
 /**
- * 일반 로그인 화면(AUTH-01, API-AUTH-001). 네 역할이 같은 화면을 쓰고, 로그인 후 역할별 첫 화면으로 간다.
+ * 로그인 화면(AUTH-01, API-AUTH-001·002). 네 역할이 같은 화면을 쓰고, 로그인 후 역할별 첫 화면으로 간다.
  */
 export default function LoginPage() {
   const { status, account, signIn } = useAuth();
@@ -51,6 +53,7 @@ export default function LoginPage() {
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [fieldErrors, setFieldErrors] = useState({});
+  const { starting, startGoogle } = useGoogleStart();
 
   if (status === "authenticated") {
     return <Navigate to={getHomePath(account.role)} replace />;
@@ -81,6 +84,16 @@ export default function LoginPage() {
       setErrorMessage(getErrorMessage(error));
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function handleGoogleLogin() {
+    setErrorMessage("");
+    setFieldErrors({});
+    try {
+      await startGoogle({ purpose: "LOGIN" });
+    } catch (error) {
+      setErrorMessage(getErrorMessage(error));
     }
   }
 
@@ -137,11 +150,20 @@ export default function LoginPage() {
         <Button
           type="submit"
           loading={submitting}
+          disabled={starting}
           leftIcon={<Icon icon={LogIn} size="menu" />}
           fullWidth
         >
           로그인
         </Button>
+        <GoogleButton
+          loading={starting}
+          disabled={submitting}
+          onClick={handleGoogleLogin}
+          fullWidth
+        >
+          Google로 로그인
+        </GoogleButton>
       </Form>
     </AuthLayout>
   );

@@ -2,8 +2,13 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { changePassword, getMe } from "../../api/authApi";
+import {
+  changePassword,
+  getMe,
+  startGoogleAuthorization,
+} from "../../api/authApi";
 import { AuthContext } from "../../auth/AuthContext";
+import redirectToGoogle from "../auth/google/redirectToGoogle";
 import AppRoutes from "../../routes/AppRoutes";
 import ThemeProvider from "../../theme/ThemeProvider";
 
@@ -11,7 +16,9 @@ import ThemeProvider from "../../theme/ThemeProvider";
 vi.mock("../../api/authApi", () => ({
   getMe: vi.fn(),
   changePassword: vi.fn(),
+  startGoogleAuthorization: vi.fn(),
 }));
+vi.mock("../auth/google/redirectToGoogle", () => ({ default: vi.fn() }));
 
 const CURRENT_PASSWORD = "fake-current-password-for-test";
 const NEW_PASSWORD = "fake-new-password-for-test";
@@ -24,6 +31,7 @@ const EMPLOYEE = {
   companyName: "테스트기업(가짜)",
   phoneNumber: "01000000003",
   passwordConfigured: true,
+  googleLinked: false,
 };
 const OPERATOR = {
   accountId: 1,
@@ -34,6 +42,7 @@ const OPERATOR = {
   companyName: null,
   phoneNumber: null,
   passwordConfigured: true,
+  googleLinked: false,
 };
 
 function apiError(code, message) {
@@ -193,5 +202,52 @@ describe("마이페이지", () => {
     expect(
       await screen.findByRole("heading", { name: "내 정보" }),
     ).toBeInTheDocument();
+  });
+
+  it("UT-FE-AUTH-043 Google 연결은 현재 비밀번호를 확인한 뒤 Google로 보내고, 틀리면 그 칸에 안내한다", async () => {
+    const user = userEvent.setup();
+    getMe.mockResolvedValue({ ...EMPLOYEE, googleLinked: false });
+    startGoogleAuthorization
+      .mockRejectedValueOnce(
+        apiError("INVALID_CREDENTIALS", "현재 비밀번호가 올바르지 않습니다."),
+      )
+      .mockResolvedValueOnce({
+        authorizationUrl: "https://accounts.google.test/auth",
+      });
+    renderAt("/my-page", EMPLOYEE);
+
+    await user.click(
+      await screen.findByRole("button", { name: "Google 계정 연결" }),
+    );
+    expect(startGoogleAuthorization).not.toHaveBeenCalled();
+    const passwordInput = document.querySelector("#google-link-password");
+    await user.type(passwordInput, CURRENT_PASSWORD);
+    const submitButton = screen.getByRole("button", {
+      name: "확인하고 Google로 이동",
+    });
+    await user.click(submitButton);
+    expect(
+      await screen.findByText("현재 비밀번호가 올바르지 않습니다."),
+    ).toBeInTheDocument();
+    expect(redirectToGoogle).not.toHaveBeenCalled();
+
+    await user.click(submitButton);
+    expect(startGoogleAuthorization).toHaveBeenLastCalledWith({
+      purpose: "LINK",
+      currentPassword: CURRENT_PASSWORD,
+    });
+    expect(redirectToGoogle).toHaveBeenCalledWith(
+      "https://accounts.google.test/auth",
+    );
+  });
+
+  it("UT-FE-AUTH-044 이미 Google이 연결돼 있으면 연결됨으로 보이고 연결 버튼이 없다", async () => {
+    getMe.mockResolvedValue({ ...EMPLOYEE, googleLinked: true });
+    renderAt("/my-page", EMPLOYEE);
+
+    expect(await screen.findByText(/연결됨/)).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Google 계정 연결" }),
+    ).not.toBeInTheDocument();
   });
 });

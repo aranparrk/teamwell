@@ -12,11 +12,15 @@ import Button from "../../../components/form/Button";
 import FormField from "../../../components/form/FormField";
 import Input from "../../../components/form/Input";
 import PasswordInput from "../../../components/form/PasswordInput";
+import GoogleButton from "../google/GoogleButton";
+import useGoogleStart from "../google/useGoogleStart";
 import SignupForm from "./SignupForm";
 import TermsAgreement from "./TermsAgreement";
 
 const PASSWORD_MIN_LENGTH = 15;
 const PASSWORD_MISMATCH_MESSAGE = "비밀번호가 일치하지 않습니다.";
+// 매번 새 배열을 만들면 약관을 계속 다시 불러오게 되므로 하나를 함께 쓴다.
+const NO_CONSENTS = [];
 const PROFILE_FIELD_PREFIX = "profile.";
 
 // 서버는 명부 정보 칸의 오류를 "profile.phoneNumber"처럼 준다. 앞부분을 떼고 칸 이름만 남긴다.
@@ -32,14 +36,18 @@ function pickProfileErrors(fieldErrors) {
 }
 
 /**
- * 가입 마지막 단계: 약관에 동의하고 이메일·비밀번호로 계정을 만든다(AUTH-02-02·AUTH-03-02, API-AUTH-012·013).
+ * 가입 마지막 단계: 약관에 동의하고 이메일·비밀번호나 Google로 계정을 만든다(AUTH-02-02·AUTH-03-02, API-AUTH-012~014).
+ * Google로 가입하면 Google 화면에 다녀온 뒤 GoogleCompletePage가 가입을 마무리한다.
+ * initialConsents, initialErrorMessage는 Google에서 돌아와 이어서 가입할 때만 쓴다.
  * profile, expired, onProfileRejected는 최초 인사 담당자 가입에서만 쓴다.
- * @param {{ signupToken: string, profile?: object, expired?: boolean, onCompleted: () => void, onExpired: (message: string) => void, onProfileRejected?: (fieldErrors: Record<string, string>) => void }} props
+ * @param {{ signupToken: string, profile?: object, expired?: boolean, initialConsents?: Array<{ termCode: string, termVersion: string }>, initialErrorMessage?: string, onCompleted: () => void, onExpired: (message: string) => void, onProfileRejected?: (fieldErrors: Record<string, string>) => void }} props
  */
 export default function AccountStep({
   signupToken,
   profile,
   expired = false,
+  initialConsents = NO_CONSENTS,
+  initialErrorMessage = "",
   onCompleted,
   onExpired,
   onProfileRejected,
@@ -52,8 +60,10 @@ export default function AccountStep({
   const [passwordConfirmation, setPasswordConfirmation] = useState("");
   const [confirmationTouched, setConfirmationTouched] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [errorMessage, setErrorMessage] = useState("");
+  const [errorMessage, setErrorMessage] = useState(initialErrorMessage);
   const [fieldErrors, setFieldErrors] = useState({});
+
+  const { starting, startGoogle } = useGoogleStart();
 
   // 값이 바뀔 때마다 약관을 다시 받는다.
   const [termsRequestNo, setTermsRequestNo] = useState(0);
@@ -61,13 +71,30 @@ export default function AccountStep({
   useEffect(() => {
     let ignored = false;
     getTerms().then(
-      (loaded) => !ignored && setTerms(loaded),
+      (loaded) => {
+        if (ignored) {
+          return;
+        }
+        setTerms(loaded);
+        // 전에 동의한 약관이라도 그사이 버전이 바뀌었으면 다시 동의받는다.
+        setAgreedCodes(
+          loaded
+            .filter((term) =>
+              initialConsents.some(
+                ({ termCode, termVersion }) =>
+                  termCode === term.termCode &&
+                  termVersion === term.termVersion,
+              ),
+            )
+            .map(({ termCode }) => termCode),
+        );
+      },
       (error) => !ignored && setTermsError(getErrorMessage(error)),
     );
     return () => {
       ignored = true;
     };
-  }, [termsRequestNo]);
+  }, [termsRequestNo, initialConsents]);
 
   function reloadTerms() {
     setTermsError("");
@@ -93,6 +120,23 @@ export default function AccountStep({
     ({ termCode, required }) => !required || agreedCodes.includes(termCode),
   );
   const mismatched = password !== passwordConfirmation;
+  const consents = terms
+    .filter(({ termCode }) => agreedCodes.includes(termCode))
+    .map(({ termCode, termVersion }) => ({ termCode, termVersion }));
+
+  async function handleGoogleSignup() {
+    setErrorMessage("");
+    setFieldErrors({});
+    try {
+      await startGoogle({ purpose: "SIGNUP", signupToken, consents, profile });
+    } catch (error) {
+      if (getErrorCode(error) === "AUTH_REQUIRED") {
+        onExpired(getErrorMessage(error));
+        return;
+      }
+      setErrorMessage(getErrorMessage(error));
+    }
+  }
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -118,9 +162,7 @@ export default function AccountStep({
         email,
         password,
         passwordConfirmation,
-        consents: terms
-          .filter(({ termCode }) => agreedCodes.includes(termCode))
-          .map(({ termCode, termVersion }) => ({ termCode, termVersion })),
+        consents,
         profile,
       });
       onCompleted();
@@ -206,11 +248,19 @@ export default function AccountStep({
       <Button
         type="submit"
         loading={submitting}
-        disabled={expired || !requiredAgreed}
+        disabled={expired || !requiredAgreed || starting}
         fullWidth
       >
         가입하기
       </Button>
+      <GoogleButton
+        loading={starting}
+        disabled={expired || !requiredAgreed || submitting}
+        onClick={handleGoogleSignup}
+        fullWidth
+      >
+        Google로 가입
+      </GoogleButton>
     </SignupForm>
   );
 }

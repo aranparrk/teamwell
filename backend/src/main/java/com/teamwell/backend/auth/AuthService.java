@@ -30,6 +30,9 @@ public class AuthService {
     private static final String AFFILIATION_REQUIRED_MESSAGE = "소속된 기업이 없어 로그인할 수 없습니다.";
     private static final String DISABLED_ACCOUNT_MESSAGE = "로그인할 수 없는 계정입니다. 담당자에게 문의해 주세요.";
 
+    private static final String GOOGLE_NOT_LINKED_MESSAGE =
+            "이 Google 계정에 연결된 계정이 없습니다. 이메일로 로그인한 뒤 마이페이지에서 연결해 주세요.";
+
     private final AccountRepository accountRepository;
     private final AuthSessionRepository authSessionRepository;
     private final PasswordEncoder passwordEncoder;
@@ -82,7 +85,26 @@ public class AuthService {
 
         // 비밀번호가 맞은 다음에만 상태를 알려 준다. 틀린 비밀번호로는 계정 상태를 알아낼 수 없다.
         requireUsable(account);
+        return startSession(account);
+    }
 
+    /**
+     * Google이 확인해 준 사용자(sub)에 연결된 계정으로 새 세션을 만든다(API-AUTH-004 LOGIN).
+     * 연결된 계정이 없으면 만들지 않는다. 이메일이 같아도 자동으로 연결하지 않는다.
+     *
+     * @throws BusinessException 401 INVALID_CREDENTIALS: 이 Google 계정이 연결된 계정이 없음
+     *                           403 FORBIDDEN: 비활성 계정, 또는 운영자가 아닌데 현재 소속이 없음
+     */
+    @Transactional
+    public LoginResult loginWithGoogle(String googleSubject) {
+        Account account = accountRepository.findByGoogleSubject(googleSubject)
+                .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_CREDENTIALS, GOOGLE_NOT_LINKED_MESSAGE));
+        requireUsable(account);
+        return startSession(account);
+    }
+
+    /** 로그인 공통: 새 세션을 저장하고 토큰을 발급한다. */
+    private LoginResult startSession(Account account) {
         // Refresh Token은 원문을 쿠키로만 주고 DB에는 해시만 저장한다. 만료는 로그인 시점 기준 절대 시간이다.
         String refreshToken = refreshTokenProvider.createToken();
         LocalDateTime refreshExpiresAt = LocalDateTime.now().plus(refreshTokenProvider.getRefreshTokenExpiration());
