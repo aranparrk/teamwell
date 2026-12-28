@@ -112,11 +112,14 @@ export default function ExamScheduleBanner({ assignment, today }) {
     );
   }
 
-  // 신고한 검진일이 있으면 그날, 없으면 예정일, 그것도 없으면 제출 기한을 기준으로 센다.
-  const examDate = assignment.reportedExamOn ?? assignment.scheduledOn;
+  // 검진일을 신고해 확인을 기다리는 일정은 이미 검진을 받았으므로 남은 날을 세지 않는다.
+  const isReported = assignment.attendanceStatus === "PENDING_CONFIRMATION";
+  // 예정일을 기준으로 세고, 없으면 제출 기한을 기준으로 센다.
+  const examDate = assignment.scheduledOn;
   const targetDate = examDate ?? assignment.dueOn;
   const getTitle = examDate ? getExamTitle : getDueTitle;
-  const daysLeft = targetDate ? getDaysLeft(targetDate, today) : null;
+  const daysLeft =
+    targetDate && !isReported ? getDaysLeft(targetDate, today) : null;
   const typeLabel = EXAM_TYPE_LABELS[assignment.examType] ?? "건강검진";
 
   return (
@@ -126,9 +129,12 @@ export default function ExamScheduleBanner({ assignment, today }) {
           {assignment.examYear}년 {typeLabel}
         </Eyebrow>
         <h2>
-          {daysLeft === null
-            ? "검진 일정을 확인해 주세요."
-            : getTitle(daysLeft)}
+          {isReported &&
+            "검진일을 신고했어요. 인사 담당자가 확인할 예정이에요."}
+          {!isReported &&
+            (daysLeft === null
+              ? "검진 일정을 확인해 주세요."
+              : getTitle(daysLeft))}
         </h2>
         <Description>
           검진 후에는 결과지를 올려 주세요. 보건 담당자가 확인하면 결과와
@@ -147,8 +153,10 @@ export default function ExamScheduleBanner({ assignment, today }) {
         )}
         <Dates>
           <div>
-            <dt>검진 예정일</dt>
-            <dd>{formatDate(examDate)}</dd>
+            <dt>{isReported ? "신고한 검진일" : "검진 예정일"}</dt>
+            <dd>
+              {formatDate(isReported ? assignment.reportedExamOn : examDate)}
+            </dd>
           </div>
           <div>
             <dt>제출 기한</dt>
