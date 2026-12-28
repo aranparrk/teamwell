@@ -49,12 +49,17 @@ public class LoginAttemptLimiter {
      * @throws BusinessException 429 RATE_LIMITED: 이미 허용 횟수만큼 틀려서 잠긴 이메일
      */
     public void start(String email) {
+        start(email, LOCKED_MESSAGE);
+    }
+
+    /** 로그인이 아닌 화면에서 비밀번호를 확인할 때 쓴다. 횟수는 로그인과 함께 세고, 잠겼을 때 문구만 바꾼다. */
+    public void start(String email, String lockedMessage) {
         Instant now = clock.instant();
         failures.values().removeIf(failure -> !now.isBefore(failure.expiresAt()));
         failures.compute(email, (key, saved) -> {
             int count = saved == null ? 0 : saved.count();
             if (count >= maxFailures) {
-                throw new BusinessException(ErrorCode.RATE_LIMITED, LOCKED_MESSAGE);
+                throw new BusinessException(ErrorCode.RATE_LIMITED, lockedMessage);
             }
             return new Failure(count + 1, now.plus(lockDuration));
         });
