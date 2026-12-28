@@ -169,13 +169,23 @@ public class AuthService {
      */
     @Transactional(readOnly = true)
     public MeResponse me(AuthenticatedAccount principal) {
+        return MeResponse.of(requireCurrentAccount(principal));
+    }
+
+    /**
+     * 토큰의 계정·세션이 지금도 쓸 수 있는지 DB에서 확인하고 계정을 준다. 부르는 쪽의 트랜잭션 안에서 쓴다.
+     *
+     * @throws BusinessException 401 AUTH_REQUIRED: 세션이 폐기(로그아웃)·만료되었거나 다른 계정의 세션
+     *                           403 FORBIDDEN: 비활성 계정, 또는 운영자가 아닌데 현재 소속이 없음
+     */
+    Account requireCurrentAccount(AuthenticatedAccount principal) {
         if (principal.sessionId() == null) {
             // 개발용 토큰(local 전용, /api/v1/dev/tokens)은 세션 없이 발급되어 sid가 없다. 세션 확인 없이 계정만 본다.
             // 일반 로그인 토큰에는 항상 sid가 있고, 서명 키 없이는 sid 없는 토큰을 만들 수 없다.
             Account account = accountRepository.findById(principal.accountId())
                     .orElseThrow(() -> new BusinessException(ErrorCode.AUTH_REQUIRED));
             requireUsable(account);
-            return MeResponse.of(account);
+            return account;
         }
         LocalDateTime now = LocalDateTime.now();
         AuthSession session = authSessionRepository.findById(principal.sessionId())
@@ -184,7 +194,7 @@ public class AuthService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.AUTH_REQUIRED));
         Account account = session.getAccount();
         requireUsable(account);
-        return MeResponse.of(account);
+        return account;
     }
 
     /** 로그인·갱신 공통: 비활성 계정이거나, 운영자가 아닌데 현재 소속이 없으면 막는다. */

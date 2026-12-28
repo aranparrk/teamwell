@@ -55,6 +55,25 @@ export async function getMe() {
   return response.data.data;
 }
 
+/**
+ * 로그인 상태 비밀번호 변경(API-AUTH-020, PATCH /api/v1/accounts/me/password).
+ * 성공하면 지금 로그인은 그대로 두고 다른 기기의 로그인만 끊는다.
+ * @param {{ currentPassword: string, newPassword: string, passwordConfirmation: string }} input
+ * @returns {Promise<void>}
+ * @throws 401 INVALID_CREDENTIALS(현재 비밀번호 불일치), 400 VALIDATION_FAILED, 409 INVALID_STATE(Google 전용 계정), 429 RATE_LIMITED(여러 번 틀림)
+ */
+export async function changePassword({
+  currentPassword,
+  newPassword,
+  passwordConfirmation,
+}) {
+  await client.patch("/accounts/me/password", {
+    currentPassword,
+    newPassword,
+    passwordConfirmation,
+  });
+}
+
 // 아래는 가입 전에 부르는 API다. 로그인 전이라 401이 토큰 만료가 아니므로 갱신을 시도하지 않는다.
 
 /**

@@ -22,6 +22,14 @@ export const ROLE_HOME_PATHS = {
   [ROLES.EMPLOYEE]: "/me",
 };
 
+/** 역할별 메뉴 영역. menus.js의 MENUS 키와 같다. */
+export const ROLE_AREAS = {
+  [ROLES.OPERATOR]: "ops",
+  [ROLES.COMPANY_ADMIN]: "corp",
+  [ROLES.HEALTH_MANAGER]: "health",
+  [ROLES.EMPLOYEE]: "me",
+};
+
 /** 관리 화면과 "내 건강"을 오갈 수 있는 역할(IA v0.4 5장) */
 export const MY_HEALTH_SWITCH_ROLES = [
   ROLES.COMPANY_ADMIN,

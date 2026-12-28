@@ -78,6 +78,7 @@ export default function AppShell({ area }) {
     <AppLayout
       userName={me?.name ?? me?.email ?? `계정 ${account.accountId}`}
       roleLabel={ROLE_LABELS[account.role]}
+      onProfile={() => navigate("/my-page")}
       onLogout={async () => {
         // 서버가 쿠키를 지운 다음 이동해야, 로그인 화면이 남은 쿠키로 다시 로그인되지 않는다.
         await signOut();
