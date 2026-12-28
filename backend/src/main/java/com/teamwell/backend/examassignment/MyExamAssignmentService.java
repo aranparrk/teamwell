@@ -1,5 +1,8 @@
 package com.teamwell.backend.examassignment;
 
+import java.time.LocalDate;
+import java.time.ZoneId;
+
 import com.teamwell.backend.account.Account;
 import com.teamwell.backend.account.AccountRepository;
 import com.teamwell.backend.auth.AuthenticatedAccount;
@@ -17,11 +20,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 임직원 본인의 검진 일정 조회(API-EMP-002, 003).
+ * 임직원 본인의 검진 일정 조회와 검진일 신고(API-EMP-002~004).
  * 누구의 일정을 볼지는 요청 값이 아니라 로그인한 계정으로 정한다(BE-23).
  */
 @Service
 public class MyExamAssignmentService {
+
+    // 서버는 UTC로 돌아서, 한국의 "오늘"을 기준으로 봐야 오전에 신고한 당일 검진일이 미래로 막히지 않는다.
+    private static final ZoneId SERVICE_ZONE = ZoneId.of("Asia/Seoul");
 
     private final AccountRepository accountRepository;
     private final ExamAssignmentRepository examAssignmentRepository;
@@ -65,6 +71,29 @@ public class MyExamAssignmentService {
         return examAssignmentRepository.findByIdAndEmployeeId(assignmentId, currentEmployeeId(principal))
                 .map(assignment -> MyExamAssignmentDetailResponse.from(assignment, photoSubmissionEnabled))
                 .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
+    }
+
+    /**
+     * 검진일 신고(API-EMP-004). 수검 확인 대기로만 바꾸고, 완료 확정은 인사 담당자가 한다.
+     * 확인 대기 중에 다시 신고하면 날짜만 바뀐다.
+     *
+     * @throws BusinessException AUTH_REQUIRED, FORBIDDEN, VALIDATION_FAILED(미래 날짜),
+     *         RESOURCE_NOT_FOUND(없거나 다른 사람의 일정), INVALID_STATE(이미 완료·제외된 일정)
+     */
+    @Transactional
+    public ReportedDateUpdateResponse reportExamDate(AuthenticatedAccount principal, Long assignmentId,
+            LocalDate examinedOn) {
+        Long employeeId = currentEmployeeId(principal);
+        if (examinedOn.isAfter(LocalDate.now(SERVICE_ZONE))) {
+            throw new BusinessException(ErrorCode.VALIDATION_FAILED, "검진일은 오늘이나 지난 날짜로 입력해 주세요.");
+        }
+        if (examAssignmentRepository.reportExamDate(assignmentId, employeeId, examinedOn) == 0) {
+            throw examAssignmentRepository.findByIdAndEmployeeId(assignmentId, employeeId).isPresent()
+                    ? new BusinessException(ErrorCode.INVALID_STATE,
+                            "이미 수검 완료되었거나 검진 대상에서 제외된 일정이라 검진일을 신고할 수 없습니다.")
+                    : new BusinessException(ErrorCode.RESOURCE_NOT_FOUND);
+        }
+        return new ReportedDateUpdateResponse(assignmentId, examinedOn, AttendanceStatus.PENDING_CONFIRMATION);
     }
 
     // 역할은 보지 않는다. 인사·보건 담당자도 소속 임직원으로서 본인 일정을 본다.
