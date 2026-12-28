@@ -8,8 +8,8 @@ const Banner = styled.section`
   gap: var(--space-xl);
   padding: var(--space-xl) var(--space-2xl);
   border-radius: var(--radius-lg);
-  background: var(--color-brand);
-  color: var(--color-on-brand);
+  background: var(--color-banner);
+  color: var(--color-on-banner);
   box-shadow: var(--shadow-card);
 
   h2 {
@@ -48,7 +48,7 @@ const DayCircle = styled.div`
   place-items: center;
   inline-size: calc(var(--layout-stat-height) + var(--space-sm));
   block-size: calc(var(--layout-stat-height) + var(--space-sm));
-  border: var(--space-xs) solid var(--color-cyan);
+  border: var(--space-xs) solid var(--color-banner-accent);
   border-radius: var(--radius-full);
   font-family: var(--font-family-number);
   font-size: var(--font-size-num-lg);
