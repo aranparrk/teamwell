@@ -13,6 +13,22 @@ export const REVIEW_ACTIONS = {
   APPROVAL_REVOKED: "승인 취소",
 };
 
+// 확인 대기인 결과지에서 추출 코드(extractionErrorCode)마다 보여 주는 안내
+export const EXTRACTION_ERROR_MESSAGES = {
+  NAME_MISMATCH:
+    "결과지의 이름이 직원 이름과 달라요. 본인 결과지가 맞는지 확인해 주세요.",
+  NAME_NOT_FOUND:
+    "결과지에서 이름을 읽지 못했어요. 본인 결과지가 맞는지 확인해 주세요.",
+  ENCRYPTED_PDF:
+    "비밀번호가 걸린 결과지라 읽지 못했어요. 열리지 않으면 반려해 주세요.",
+  OCR_DISABLED:
+    "사진으로 된 결과지라 자동으로 읽지 못했어요. 원본을 보고 직접 입력해 주세요.",
+};
+
+// 위에 없는 실패 코드의 안내
+export const EXTRACTION_FAILED_MESSAGE =
+  "결과지 글자를 읽지 못했어요. 원본을 확인해 주세요.";
+
 // 반려할 때 고르는 흔한 사유(HEALTH 명세 API-HEALTH-004 반려 기준). 고르면 사유 칸에 문장이 채워지고 고쳐 쓸 수 있다.
 export const REJECTION_REASONS = [
   {

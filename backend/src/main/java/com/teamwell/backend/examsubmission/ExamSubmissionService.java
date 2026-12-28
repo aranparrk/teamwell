@@ -161,7 +161,8 @@ public class ExamSubmissionService {
                 submission.getExaminedOn(), toInstant(submission.getSubmittedAt()),
                 latest.getId().equals(submission.getId()),
                 submission.getExtractionStatus(), submission.getExtractionErrorCode(),
-                needsCheck(submission, judgments), judgments, items, submission.getOverallFinding(),
+                latest.getId().equals(submission.getId()) && needsCheck(submission, judgments, reviewStatus),
+                judgments, items, submission.getOverallFinding(),
                 reviewStatus, reviews, rejectionNotice, assignment.getAttendanceStatus(),
                 submissionRepository.findActiveFollowUpCaseId(assignment.getId()).orElse(null),
                 employee.getId().equals(viewer.employeeId()));
@@ -227,25 +228,34 @@ public class ExamSubmissionService {
             ReviewAction lastAction) {
         ExamAssignment assignment = submission.getExamAssignment();
         Employee employee = assignment.getEmployee();
+        ReviewStatus reviewStatus = ReviewStatus.of(submission.getExtractionStatus(), lastAction);
         return new ExamSubmissionListItemResponse(
                 submission.getId(), assignment.getId(), employee.getId(), employee.getEmployeeNo(),
                 employee.getName(), employee.getDepartment(), assignment.getExamYear().intValue(),
                 assignment.getExamType(), assignment.getRoundNo().intValue(), toInstant(submission.getSubmittedAt()),
-                ReviewStatus.of(submission.getExtractionStatus(), lastAction),
-                needsCheck(submission, judgments), judgments);
+                reviewStatus, needsCheck(submission, judgments, reviewStatus), judgments);
     }
 
     /**
-     * 추출 확인 필요 여부. 추출이 끝난 뒤 검진일이 없거나 판정이 0건이거나 추출이 실패했으면 true.
+     * 화면에 "추출 확인 필요"를 표시할지. 확인 대기인 결과지에서만 표시한다.
+     * 승인·반려한 건은 담당자가 이미 확인했으므로 표시하지 않는다.
+     * 목록·상세·대시보드가 같은 기준을 쓰도록 공개한다.
+     */
+    public boolean needsCheck(ExamSubmission submission, List<JudgmentCode> judgments, ReviewStatus reviewStatus) {
+        return reviewStatus == ReviewStatus.PENDING_REVIEW && needsCheck(submission, judgments);
+    }
+
+    /**
+     * 읽은 값에 확인할 것이 있는지. 추출이 끝난 뒤 검진일이 없거나 판정이 0건이거나, 추출이 실패했거나,
+     * 이름 확인 코드(NAME_NOT_FOUND, NAME_MISMATCH)가 있으면 true.
      * 아직 추출 중인 결과지는 값이 비어 있는 게 당연하므로 false다.
-     * 이름은 읽은 값을 담을 DB 칸이 없어(명세 4장 미정) 판단에 쓰지 못한다.
-     * 대시보드가 같은 기준으로 세도록 공개한다.
      */
     public boolean needsCheck(ExamSubmission submission, List<JudgmentCode> judgments) {
         if (!submission.getExtractionStatus().isFinished()) {
             return false;
         }
         return submission.getExtractionStatus() == ExtractionStatus.FAILED
+                || submission.getExtractionErrorCode() != null
                 || submission.getExaminedOn() == null
                 || judgments.isEmpty();
     }

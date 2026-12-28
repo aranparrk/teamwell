@@ -20,11 +20,16 @@ services:
     build: ./teamwell-ai
     ports:
       - "127.0.0.1:8000:8000"
+    environment:
+      AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:-}
     develop:
       watch:
         - action: sync+restart
           path: ./teamwell-ai/main.py
           target: /app/main.py
+        - action: sync+restart
+          path: ./teamwell-ai/extraction
+          target: /app/extraction
 
   backend:
     build: ./backend
@@ -42,6 +47,8 @@ services:
       GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-}
       MAIL_USERNAME: ${MAIL_USERNAME:-}
       MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      AI_SERVICE_URL: http://ai-service:8000
+      AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:-}
     volumes:
       - pdf-data:/data/pdfs
     depends_on:

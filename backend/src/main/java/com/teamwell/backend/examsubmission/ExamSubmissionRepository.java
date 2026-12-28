@@ -4,10 +4,12 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
+import org.springframework.data.domain.Limit;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -97,6 +99,25 @@ public interface ExamSubmissionRepository extends JpaRepository<ExamSubmission, 
     @Query(value = "SELECT employee_id FROM employee_affiliation_history WHERE account_id = :accountId",
             nativeQuery = true)
     List<Long> findPreviousEmployeeIds(@Param("accountId") Long accountId);
+
+    /** 그 추출 단계에 있는 결과지의 ID. 오래된 순이다. */
+    @Query("SELECT s.id FROM ExamSubmission s WHERE s.extractionStatus = :status ORDER BY s.submittedAt, s.id")
+    List<Long> findIdsByExtractionStatus(@Param("status") ExtractionStatus status, Limit limit);
+
+    /**
+     * 결과지가 아직 from 단계일 때만 to로 바꾼다. 같은 결과지를 두 작업이 함께 집지 못하게 한다.
+     *
+     * @return 바꿨으면 1, 이미 다른 단계면 0
+     */
+    @Modifying
+    @Query("UPDATE ExamSubmission s SET s.extractionStatus = :to WHERE s.id = :id AND s.extractionStatus = :from")
+    int changeExtractionStatus(@Param("id") Long id, @Param("from") ExtractionStatus from,
+            @Param("to") ExtractionStatus to);
+
+    /** from 단계의 결과지를 모두 to로 바꾸고 바꾼 건수를 돌려준다. */
+    @Modifying
+    @Query("UPDATE ExamSubmission s SET s.extractionStatus = :to WHERE s.extractionStatus = :from")
+    int changeAllExtractionStatus(@Param("from") ExtractionStatus from, @Param("to") ExtractionStatus to);
 
     /** 취소되지 않은 사후관리 건의 ID. */
     @Query(value = """
