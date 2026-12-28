@@ -19,6 +19,7 @@ ErrorCode = Literal[
     "ENCRYPTED_PDF",
     "OCR_DISABLED",
     "UNREADABLE",
+    "OCR_FAILED",
 ]
 
 
@@ -53,3 +54,5 @@ class ExtractionResponse(CamelModel):
     judgments: list[JudgmentCode] = []
     overall_finding: str | None = None
     items: list[ExtractionItem] = []
+    # 쪽마다 시계 방향으로 더 돌릴 각도. 사진을 읽지 않았으면 None
+    page_rotations: list[int] | None = None

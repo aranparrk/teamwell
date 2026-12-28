@@ -2,14 +2,17 @@
 
 import hmac
 import os
+import time
 from datetime import datetime, timedelta, timezone
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
 from fastapi.concurrency import run_in_threadpool
 
+from extraction import ocr_engine
 from extraction.parser import parse
 from extraction.pdf_reader import PdfReadError, read_words
+from extraction.photo_reader import clean, read_photo
 from extraction.schemas import ExtractionResponse
 
 MAX_PDF_BYTES = 10_485_760
@@ -38,9 +41,10 @@ async def create_extraction(request: Request, response: Response) -> ExtractionR
     # uvicorn은 쉬는 연결을 5초 뒤에 끊는데 Spring도 5초마다 부른다.
     # 끊기는 순간의 연결을 다시 쓰면 요청이 실패하므로 요청마다 연결을 닫는다.
     response.headers["Connection"] = "close"
+    received_at = time.monotonic()
     pdf = await _read_body(request)
     # 읽는 동안에도 /health가 답할 수 있게 다른 스레드에서 돌린다.
-    return await run_in_threadpool(_extract, pdf)
+    return await run_in_threadpool(_extract, pdf, received_at)
 
 
 async def _read_body(request: Request) -> bytes:
@@ -53,16 +57,28 @@ async def _read_body(request: Request) -> bytes:
     return bytes(body)
 
 
-def _extract(pdf: bytes) -> ExtractionResponse:
+def _extract(pdf: bytes, received_at: float) -> ExtractionResponse:
     if not pdf.startswith(PDF_SIGNATURE):
         return ExtractionResponse(status="FAILED", error_code="INVALID_PDF")
+    rotations = None
     try:
-        pages = read_words(pdf)
+        try:
+            pages = read_words(pdf)
+        except PdfReadError as error:
+            # 글자가 없는 PDF(사진 결과지)만, OCR을 켠 곳에서 그림으로 읽는다.
+            if error.code != "OCR_DISABLED" or not ocr_engine.is_enabled():
+                raise
+            pages, rotations = read_photo(pdf, received_at)
     except PdfReadError as error:
         return ExtractionResponse(status="FAILED", error_code=error.code)
     found = parse(pages, datetime.now(SEOUL).date())
+    if rotations is not None:
+        found = clean(found)
     if not (found.name or found.examined_on or found.judgments or found.items):
-        return ExtractionResponse(status="FAILED", error_code="UNREADABLE")
+        # 값을 못 읽어도 담당자가 바로 선 원본을 볼 수 있게 방향은 보낸다.
+        return ExtractionResponse(
+            status="FAILED", error_code="UNREADABLE", page_rotations=rotations
+        )
     return ExtractionResponse(
         status="SUCCEEDED",
         name=found.name,
@@ -70,4 +86,5 @@ def _extract(pdf: bytes) -> ExtractionResponse:
         judgments=found.judgments,
         overall_finding=found.overall_finding,
         items=found.items,
+        page_rotations=rotations,
     )
