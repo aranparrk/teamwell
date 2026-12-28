@@ -57,6 +57,9 @@ class FirstCompanyAdminRegistrationTest {
     @Autowired
     private TermCatalog termCatalog;
 
+    @Autowired
+    private GoogleProofTokenProvider googleProofTokenProvider;
+
     private Long companyId;
     private Long employeeId;
     private String signupToken;
@@ -202,6 +205,25 @@ class FirstCompanyAdminRegistrationTest {
 
         assertThat(statuses).containsExactlyInAnyOrder(201, 401);
         assertThat(accountCount()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("UT-BE-AUTH-144 초대받은 담당자가 Google로 가입하면 비밀번호 없는 인사 담당자 계정과 기업코드가 생긴다")
+    void registersFirstCompanyAdminWithGoogle() {
+        Map<String, Object> request = body();
+        request.keySet().removeAll(List.of("email", "password", "passwordConfirmation"));
+        request.put("googleProofToken", googleProofTokenProvider.createToken(
+                new GoogleIdentity("fake-google-first-admin", EMAIL, true), signupToken));
+
+        assertThat(post("/api/v1/auth/registrations/google", request)).hasStatus(HttpStatus.CREATED);
+
+        Map<String, Object> account = jdbcTemplate.queryForMap(
+                "SELECT * FROM accounts WHERE employee_id = ?", employeeId);
+        assertThat(account.get("role")).isEqualTo("COMPANY_ADMIN");
+        assertThat(account.get("google_subject")).isEqualTo("fake-google-first-admin");
+        assertThat(account.get("password_hash")).isNull();
+        assertThat(companyCode()).matches("TW-[0-9A-Z]{4}-[0-9A-Z]{4}");
+        assertThat(usedInvitationCount()).isEqualTo(1);
     }
 
     private Map<String, Object> body() {

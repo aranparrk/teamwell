@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * 약관 조회와 회원가입 API(AUTH 명세). 로그인 없이 부른다.
  */
-@Tag(name = "AUTH 회원가입 API", description = "가입 약관 조회, 이메일·비밀번호 회원가입")
+@Tag(name = "AUTH 회원가입 API", description = "가입 약관 조회, 이메일·비밀번호 회원가입, Google 회원가입")
 @Validated
 @RestController
 @RequestMapping("/api/v1/auth")
@@ -50,5 +50,22 @@ public class RegistrationController {
     ) {
         AuthController.requireCsrfHeader(csrfHeader);
         return DataResponse.of(registrationService.register(request));
+    }
+
+    @Operation(summary = "Google 회원가입",
+            description = "본인 인증과 Google 인증을 마친 사람의 계정을 비밀번호 없이 만들고 약관 동의를 기록합니다. "
+                    + "로그인 이메일은 Google이 확인해 준 이메일을 씁니다.")
+    @ApiResponse(responseCode = "409",
+            description = "이미 쓰는 이메일·Google 계정이거나 이미 가입한 임직원 (DUPLICATE_RESOURCE), "
+                    + "약관이 바뀌었거나 가입할 수 없는 상태 (INVALID_STATE)")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PostMapping("/registrations/google")
+    public DataResponse<RegistrationResponse> registerWithGoogle(
+            @Parameter(description = "CSRF 방어용 고정 헤더. 값은 1", example = "1")
+            @RequestHeader(name = AuthController.CSRF_HEADER, required = false) String csrfHeader,
+            @Valid @RequestBody GoogleRegistrationRequest request
+    ) {
+        AuthController.requireCsrfHeader(csrfHeader);
+        return DataResponse.of(registrationService.registerWithGoogle(request));
     }
 }

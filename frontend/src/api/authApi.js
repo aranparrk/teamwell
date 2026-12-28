@@ -173,6 +173,54 @@ export async function register({
 }
 
 /**
+ * Google 회원가입(API-AUTH-014, POST /api/v1/auth/registrations/google). 비밀번호 없는 계정이 만들어진다.
+ * @param {{ signupToken: string, googleProofToken: string, consents: Array<{ termCode: string, termVersion: string }>, profile?: object }} input 결과 교환(API-AUTH-004)에서 받은 값
+ * @returns {Promise<{ accountId: number, role: string, registrationType: string, loginRequired: boolean }>}
+ * @throws 401 AUTH_REQUIRED(증표 만료), 409 DUPLICATE_RESOURCE(이미 쓰는 이메일·Google 계정), 409 INVALID_STATE(약관 변경, 확인되지 않은 Google 이메일), 400 VALIDATION_FAILED
+ */
+export async function registerWithGoogle({
+  signupToken,
+  googleProofToken,
+  consents,
+  profile,
+}) {
+  const response = await client.post(
+    "/auth/registrations/google",
+    { signupToken, googleProofToken, consents, profile },
+    { headers: { "X-CSRF-Protection": "1" }, skipAuthRefresh: true },
+  );
+  return response.data.data;
+}
+
+/**
+ * Google 인증 시작(API-AUTH-002, POST /api/v1/auth/google/authorizations).
+ * @param {{ purpose: "LOGIN" | "SIGNUP" | "LINK", signupToken?: string, consents?: Array<object>, profile?: object, currentPassword?: string }} body SIGNUP은 signupToken·consents(·profile), LINK는 currentPassword가 필요하다
+ * @returns {Promise<{ authorizationUrl: string, expiresAt: string }>} 브라우저가 이동할 Google 주소
+ * @throws 401 AUTH_REQUIRED(가입 증표 만료), 401 INVALID_CREDENTIALS(현재 비밀번호 불일치), 409 INVALID_STATE(이미 연결됨), 429 RATE_LIMITED, 503 SERVICE_UNAVAILABLE(서버에 Google 설정 없음)
+ */
+export async function startGoogleAuthorization(body) {
+  const response = await client.post("/auth/google/authorizations", body, {
+    headers: { "X-CSRF-Protection": "1" },
+    // 연결(LINK)만 로그인한 상태에서 부르므로 토큰이 만료됐으면 갱신하고 다시 보낸다.
+    skipAuthRefresh: body.purpose !== "LINK",
+  });
+  return response.data.data;
+}
+
+/**
+ * Google 인증 결과 교환(API-AUTH-004, POST /api/v1/auth/google/exchange). 같은 결과는 한 번만 받을 수 있다.
+ * @returns {Promise<{ status: "AUTHENTICATED" | "SIGNUP_VERIFIED" | "LINKED" | "CANCELLED" | "FAILED", purpose: "LOGIN" | "SIGNUP" | "LINK", login: object | null, signupToken: string | null, registrationType: string | null, consents: Array<object> | null, profile: object | null, googleProofToken: string | null }>}
+ * @throws 401 AUTH_REQUIRED(만료되거나 이미 쓴 결과), 401 INVALID_CREDENTIALS(연결된 계정 없음), 403 FORBIDDEN(비활성·소속 없음), 409 DUPLICATE_RESOURCE(다른 계정에 연결된 Google)
+ */
+export async function exchangeGoogleResult() {
+  const response = await client.post("/auth/google/exchange", null, {
+    headers: { "X-CSRF-Protection": "1" },
+    skipAuthRefresh: true,
+  });
+  return response.data.data;
+}
+
+/**
  * 비밀번호 재설정 인증번호 요청(API-AUTH-017, POST /api/v1/auth/password-resets).
  * 가입된 이메일이 아니어도 같은 모양으로 성공한다. 가입 여부를 알려 주지 않으려는 것이다.
  * @param {string} email 로그인 이메일

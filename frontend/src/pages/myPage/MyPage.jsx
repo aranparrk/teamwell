@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useLocation } from "react-router";
 import styled from "styled-components";
 import { getMe } from "../../api/authApi";
 import { getErrorMessage } from "../../api/errorMessage";
@@ -7,6 +8,7 @@ import ErrorState from "../../components/feedback/ErrorState";
 import Skeleton from "../../components/feedback/Skeleton";
 import PageHeader from "../../components/layout/PageHeader";
 import { usePageBreadcrumbs } from "../../routes/usePageBreadcrumbs";
+import GoogleLinkForm from "./GoogleLinkForm";
 import PasswordChangeForm from "./PasswordChangeForm";
 import ProfileInfo from "./ProfileInfo";
 
@@ -23,6 +25,7 @@ const Sections = styled.div`
  */
 export default function MyPage() {
   const title = "마이페이지";
+  const location = useLocation();
   const breadcrumbs = usePageBreadcrumbs(title);
   const [me, setMe] = useState(null);
   const [errorMessage, setErrorMessage] = useState("");
@@ -72,6 +75,12 @@ export default function MyPage() {
           <>
             <Card title="내 정보">
               <ProfileInfo me={me} />
+            </Card>
+            <Card title="Google 계정 연결">
+              <GoogleLinkForm
+                linked={me.googleLinked}
+                justLinked={location.state?.googleLinked === true}
+              />
             </Card>
             {/* Google 전용 계정은 바꿀 비밀번호가 없어 메뉴를 숨긴다. */}
             {me.passwordConfigured && (

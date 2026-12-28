@@ -82,6 +82,16 @@ public class Account {
         return account;
     }
 
+    /** Google 계정을 연결한다. sub는 Google이 사용자마다 주는 바뀌지 않는 값이다. */
+    public void linkGoogle(String googleSubject) {
+        this.googleSubject = googleSubject;
+    }
+
+    /** 이메일의 주인이 맞는지 확인된 시각을 적는다. */
+    public void markEmailVerified(LocalDateTime now) {
+        this.emailVerifiedAt = now;
+    }
+
     /** 새 비밀번호의 해시로 바꾼다. 원문을 넘기지 않는다. */
     public void changePassword(String newPasswordHash) {
         this.passwordHash = newPasswordHash;
