@@ -22,7 +22,7 @@ import lombok.NoArgsConstructor;
 
 /**
  * 결과지 PDF 제출 한 건(exam_submissions). 재제출은 같은 검진 대상에 새 행으로 쌓인다.
- * 임직원이 제출하면 추출 대기(PENDING)로 시작하고, 보건 담당자가 못 읽은 검진일을 채울 수 있다.
+ * 임직원이 제출하면 추출 대기(PENDING)로 시작하고, 보건 담당자는 승인할 때 검진일을 채우거나 고칠 수 있다.
  */
 @Entity
 @Table(name = "exam_submissions")
@@ -121,8 +121,13 @@ public class ExamSubmission {
         this.extractedAt = extractedAt;
     }
 
+    /** 보건 담당자가 원본을 보고 검진일을 채우거나 고친다. */
+    public void changeExaminedOn(LocalDate value) {
+        this.examinedOn = value;
+    }
+
     /**
-     * 기계가 못 읽은 검진일을 보건 담당자가 직접 채운다. 이미 읽은 값은 바꾸지 않는다.
+     * 비어 있는 검진일만 채운다. 이미 있는 값은 바꾸지 않는다.
      *
      * @return 실제로 채웠으면 true
      */

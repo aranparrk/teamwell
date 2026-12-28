@@ -60,7 +60,8 @@ export async function getExamSubmissionPdf(submissionId, download = false) {
  * 이력이 한 줄 쌓이고, 반려하면 직원에게 알림이 간다. 승인은 알림 없이 검수 완료로만 표시된다.
  * @param {number} submissionId
  * @param {{ action: "APPROVED" | "REJECTED" | "APPROVAL_REVOKED", reason?: string, examinedOn?: string, judgments?: string[] }} review
- *   반려·승인 취소는 reason이 필수(최대 500자). examinedOn(YYYY-MM-DD)·judgments는 승인할 때만, 기계가 못 읽은 값을 직접 입력할 때 보낸다.
+ *   반려·승인 취소는 reason이 필수(최대 500자). examinedOn(YYYY-MM-DD)·judgments는 승인할 때만, 못 읽은 값을 입력하거나 읽은 값을 고칠 때 보낸다.
+ *   보낸 값으로 저장하고, 보내지 않은 값은 그대로 둔다. judgments는 고친 뒤의 전체 목록이다.
  * @returns {Promise<{ reviewId: number, submissionId: number, action: string, reviewStatus: string, reviewedAt: string, notificationId: number | null, deliveryStatus: string | null }>}
  * @throws 400 VALIDATION_FAILED, 403 FORBIDDEN(본인 결과지), 404 RESOURCE_NOT_FOUND, 409 INVALID_STATE
  */

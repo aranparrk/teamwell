@@ -492,5 +492,114 @@ describe("건강검진 결과 화면", () => {
 
       expect(screen.getByText(/검진일·판정 직접 입력/)).toBeInTheDocument();
     });
+
+    it("UT-FE-HEALTH-122 추출 코드마다 이유를 알려 주고, 값이 비었으면 그 안내도 함께 보여 준다", async () => {
+      const user = await openPending({
+        extractionStatus: "FAILED",
+        extractionErrorCode: "OCR_DISABLED",
+        examinedOn: null,
+        judgments: [],
+        needsCheck: true,
+      });
+      const emptyNotice = /검진일이나 판정을 기계가 읽지 못했어요/;
+      expect(
+        screen.getByText(/사진으로 된 결과지라 자동으로 읽지 못했어요/),
+      ).toBeInTheDocument();
+      expect(screen.queryByText(emptyNotice)).not.toBeInTheDocument();
+      expect(
+        screen.queryByText(/결과지 글자를 읽지 못했어요/),
+      ).not.toBeInTheDocument();
+
+      const cases = [
+        ["SUCCEEDED", "NAME_MISMATCH", /이름이 직원 이름과 달라요/],
+        ["SUCCEEDED", "NAME_NOT_FOUND", /이름을 읽지 못했어요/],
+        ["FAILED", "ENCRYPTED_PDF", /비밀번호가 걸린 결과지라/],
+        ["FAILED", "TIMEOUT", /원본을 확인해 주세요/],
+      ];
+      for (const [extractionStatus, extractionErrorCode, message] of cases) {
+        vi.mocked(getExamSubmission).mockResolvedValue(
+          detail({
+            reviewStatus: "PENDING_REVIEW",
+            ownRecord: false,
+            extractionStatus,
+            extractionErrorCode,
+            judgments: [],
+            needsCheck: true,
+          }),
+        );
+        await user.click(screen.getByRole("button", { name: "테스트직원일" }));
+
+        expect(await screen.findByText(message)).toBeInTheDocument();
+        // 이름 안내는 읽기에 성공한 것이라, 빈 값 안내를 함께 보여 준다.
+        expect(screen.queryAllByText(emptyNotice)).toHaveLength(
+          extractionStatus === "SUCCEEDED" ? 1 : 0,
+        );
+      }
+    });
+
+    it("UT-FE-HEALTH-123 읽은 값을 고치면 바꾼 값만 보낸다", async () => {
+      const user = await openPending({
+        judgments: ["NORMAL_A", "UNDER_TREATMENT"],
+      });
+      vi.mocked(reviewExamSubmission).mockResolvedValue({});
+
+      await user.click(screen.getByRole("button", { name: "읽은 값 고치기" }));
+      expect(screen.getByLabelText(/검진일/)).toHaveValue("2026-11-20");
+      expect(screen.getByRole("checkbox", { name: "정상A" })).toBeChecked();
+      // 뺐다가 다시 골라 순서만 바꾼 것은 바꾸지 않은 것이다.
+      await user.click(screen.getByRole("checkbox", { name: "정상A" }));
+      await user.click(screen.getByRole("checkbox", { name: "정상A" }));
+      await user.clear(screen.getByLabelText(/검진일/));
+      await user.type(screen.getByLabelText(/검진일/), "2026-11-19");
+      await user.click(screen.getByRole("button", { name: "승인" }));
+
+      expect(reviewExamSubmission).toHaveBeenCalledWith(501, {
+        action: "APPROVED",
+        examinedOn: "2026-11-19",
+      });
+    });
+
+    it("UT-FE-HEALTH-124 판정을 모두 지우면 승인되지 않는다", async () => {
+      const user = await openPending();
+
+      await user.click(screen.getByRole("button", { name: "읽은 값 고치기" }));
+      await user.click(screen.getByRole("checkbox", { name: "일반 질환의심" }));
+      await user.click(screen.getByRole("button", { name: "승인" }));
+
+      expect(
+        await screen.findByText("판정을 모두 지운 채로는 승인할 수 없어요."),
+      ).toBeVisible();
+      expect(reviewExamSubmission).not.toHaveBeenCalled();
+    });
+
+    it("읽은 값을 고치다 취소하면 고치던 값을 버리고 입력 칸을 닫는다", async () => {
+      const user = await openPending();
+      vi.mocked(reviewExamSubmission).mockResolvedValue({});
+
+      await user.click(screen.getByRole("button", { name: "읽은 값 고치기" }));
+      await user.clear(screen.getByLabelText(/검진일/));
+      await user.click(screen.getByRole("checkbox", { name: "일반 질환의심" }));
+      await user.click(screen.getByRole("button", { name: "승인" }));
+      await user.click(screen.getByRole("button", { name: "취소" }));
+
+      expect(screen.queryByLabelText(/검진일/)).not.toBeInTheDocument();
+      expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+      expect(screen.queryByText(/승인할 수 없어요/)).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: "취소" }),
+      ).not.toBeInTheDocument();
+
+      await user.click(screen.getByRole("button", { name: "읽은 값 고치기" }));
+      expect(screen.getByLabelText(/검진일/)).toHaveValue("2026-11-20");
+      expect(
+        screen.getByRole("checkbox", { name: "일반 질환의심" }),
+      ).toBeChecked();
+
+      await user.click(screen.getByRole("button", { name: "취소" }));
+      await user.click(screen.getByRole("button", { name: "승인" }));
+      expect(reviewExamSubmission).toHaveBeenCalledWith(501, {
+        action: "APPROVED",
+      });
+    });
   });
 });
