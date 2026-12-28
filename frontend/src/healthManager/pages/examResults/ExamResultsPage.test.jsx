@@ -206,7 +206,7 @@ describe("건강검진 결과 화면", () => {
     expect(screen.queryByText("공복혈당")).not.toBeInTheDocument();
   });
 
-  it("UT-FE-HEALTH-011 PDF 내려받기가 실패하면 서버 문구를 보여 준다", async () => {
+  it("UT-FE-HEALTH-011 결과지 내려받기가 실패하면 서버 문구를 보여 준다", async () => {
     vi.mocked(getExamSubmissions).mockResolvedValue(page([row()]));
     vi.mocked(getExamSubmission).mockResolvedValue(detail());
     vi.mocked(getExamSubmissionPdf).mockRejectedValue({
@@ -226,7 +226,7 @@ describe("건강검진 결과 화면", () => {
       await screen.findByRole("button", { name: "테스트직원일" }),
     );
     await user.click(
-      await screen.findByRole("button", { name: "PDF 내려받기" }),
+      await screen.findByRole("button", { name: "결과지 내려받기" }),
     );
 
     expect(

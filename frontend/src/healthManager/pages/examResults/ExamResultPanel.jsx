@@ -82,10 +82,10 @@ function PdfButtons({ detail }) {
     <Stack $gap="sm">
       <Row>
         <Button variant="secondary" disabled={busy} onClick={() => run(false)}>
-          결과지 PDF 보기
+          결과지 보기
         </Button>
         <Button variant="secondary" disabled={busy} onClick={() => run(true)}>
-          PDF 내려받기
+          결과지 내려받기
         </Button>
       </Row>
       {error && <Alert tone="error">{error}</Alert>}
@@ -100,7 +100,7 @@ function PanelBody({ detail, notice, onReviewed }) {
   return (
     <Stack $gap="section">
       {notice && <Alert tone="success">{notice}</Alert>}
-      <Alert>이 창이나 결과지 PDF를 열면 열람 기록이 남습니다.</Alert>
+      <Alert>이 창이나 결과지를 열면 열람 기록이 남습니다.</Alert>
 
       <Card>
         <Row $justify="space-between">

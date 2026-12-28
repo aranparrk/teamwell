@@ -54,4 +54,17 @@ describe("submitExamResult", () => {
 
     expect(captured.config.data.has("examinedOn")).toBe(false);
   });
+  it("UT-FE-EMP-058 사진은 photos에 고른 순서대로 담고 file은 보내지 않는다", async () => {
+    const captured = captureRequest();
+    const photos = ["1.jpg", "2.png"].map((name) => new File(["x"], name));
+
+    await submitExamResult(12, { photos, consentPolicyVersion: "v0.1" });
+
+    const { data } = captured.config;
+    expect(data.getAll("photos").map((photo) => photo.name)).toEqual([
+      "1.jpg",
+      "2.png",
+    ]);
+    expect(data.has("file")).toBe(false);
+  });
 });

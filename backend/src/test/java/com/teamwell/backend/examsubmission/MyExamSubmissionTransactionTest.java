@@ -3,6 +3,7 @@ package com.teamwell.backend.examsubmission;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.awt.Color;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -35,6 +36,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.multipart.MultipartFile;
 
 /**
  * 결과지 동시 제출과, 저장이 취소됐을 때의 파일 정리(API-EMP-005) 테스트. MySQL이 필요하다.
@@ -144,10 +146,27 @@ class MyExamSubmissionTransactionTest {
         assertThat(fileCount()).isEqualTo(before);
     }
 
+    @Test
+    @DisplayName("UT-BE-EMP-066 사진 제출도 DB 저장이 취소되면 합친 PDF를 지운다")
+    void deletesMergedPdfWhenRolledBack() throws IOException {
+        long before = fileCount();
+        var photos = List.<MultipartFile>of(FakePhotos.jpeg(10, 10, Color.RED));
+
+        assertThatThrownBy(() -> transactionTemplate.executeWithoutResult(status -> {
+            service.submit(principal, assignmentId,
+                    new MyExamSubmissionService.SubmitCommand(null, photos, null, consentVersion));
+            assertThat(pdfDir).isNotEmptyDirectory();
+            throw new IllegalStateException("DB 저장 실패(가짜)");
+        })).isInstanceOf(IllegalStateException.class);
+
+        assertThat(submissionCount()).isZero();
+        assertThat(fileCount()).isEqualTo(before);
+    }
+
     private MyExamSubmissionService.SubmitCommand command() {
         var file = new MockMultipartFile("file", "가짜.pdf", "application/pdf",
                 "%PDF-1.7 가짜".getBytes(StandardCharsets.UTF_8));
-        return new MyExamSubmissionService.SubmitCommand(file, null, consentVersion);
+        return new MyExamSubmissionService.SubmitCommand(file, null, null, consentVersion);
     }
 
     private static void sleep(Duration duration) {

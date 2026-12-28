@@ -9,6 +9,7 @@ import com.teamwell.backend.examsubmission.ExamAssignment;
 import com.teamwell.backend.examsubmission.ExamType;
 import com.teamwell.backend.global.error.BusinessException;
 import com.teamwell.backend.global.error.ErrorCode;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -24,11 +25,14 @@ public class MyExamAssignmentService {
 
     private final AccountRepository accountRepository;
     private final ExamAssignmentRepository examAssignmentRepository;
+    private final boolean photoSubmissionEnabled;
 
     public MyExamAssignmentService(AccountRepository accountRepository,
-            ExamAssignmentRepository examAssignmentRepository) {
+            ExamAssignmentRepository examAssignmentRepository,
+            @Value("${teamwell.exam-submission.photo-enabled}") boolean photoSubmissionEnabled) {
         this.accountRepository = accountRepository;
         this.examAssignmentRepository = examAssignmentRepository;
+        this.photoSubmissionEnabled = photoSubmissionEnabled;
     }
 
     /** 목록 조건. examYear, examType, attendanceStatus가 null이면 "조건 없음"이다. */
@@ -59,7 +63,7 @@ public class MyExamAssignmentService {
     @Transactional(readOnly = true)
     public MyExamAssignmentDetailResponse getDetail(AuthenticatedAccount principal, Long assignmentId) {
         return examAssignmentRepository.findByIdAndEmployeeId(assignmentId, currentEmployeeId(principal))
-                .map(MyExamAssignmentDetailResponse::from)
+                .map(assignment -> MyExamAssignmentDetailResponse.from(assignment, photoSubmissionEnabled))
                 .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
     }
 
