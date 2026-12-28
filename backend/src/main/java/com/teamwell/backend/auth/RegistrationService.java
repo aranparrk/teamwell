@@ -28,7 +28,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 회원가입(API-AUTH-013). 문자 인증을 마친 임직원과 초대 링크를 확인한 최초 인사 담당자의 계정을 만든다.
+ * 회원가입(API-AUTH-013, Google은 014). 문자 인증을 마친 임직원과 초대 링크를 확인한 최초 인사 담당자의 계정을 만든다.
  */
 @Service
 @RequiredArgsConstructor
@@ -45,8 +45,12 @@ public class RegistrationService {
             "초대 링크를 더 이상 쓸 수 없습니다. 운영자에게 초대 메일 재발송을 요청해 주세요.";
     private static final String ALREADY_REGISTERED_MESSAGE = "이미 가입한 임직원입니다. 로그인해 주세요.";
     private static final String DUPLICATE_EMAIL_MESSAGE = "이미 사용 중인 이메일입니다.";
+    private static final String DUPLICATE_GOOGLE_MESSAGE = "이미 가입에 사용한 Google 계정입니다. Google로 로그인해 주세요.";
+    private static final String UNVERIFIED_GOOGLE_EMAIL_MESSAGE =
+            "이메일 확인이 끝나지 않은 Google 계정입니다. 이메일과 비밀번호로 가입해 주세요.";
 
     private final SignupTokenProvider signupTokenProvider;
+    private final GoogleProofTokenProvider googleProofTokenProvider;
     private final TermCatalog termCatalog;
     private final EmployeeRepository employeeRepository;
     private final AccountRepository accountRepository;
@@ -70,9 +74,32 @@ public class RegistrationService {
         if (!request.password().equals(request.passwordConfirmation())) {
             throw new BusinessException(ErrorCode.VALIDATION_FAILED, PASSWORD_MISMATCH_MESSAGE);
         }
-        checkConsents(request.consents());
+        return register(request.signupToken(), new Applicant(
+                normalizeEmail(request.email()), request.password(), null, request.consents(), request.profile()));
+    }
 
-        SignupTokenProvider.VerifiedToken token = signupTokenProvider.parse(request.signupToken());
+    /**
+     * Google 계정으로 가입시킨다. 비밀번호는 만들지 않고, Google이 확인해 준 이메일을 로그인 이메일로 쓴다.
+     *
+     * @throws BusinessException 401 AUTH_REQUIRED: Google 증표가 만료·위조되었거나 다른 가입 증표의 것
+     *                           409 DUPLICATE_RESOURCE: 이미 다른 계정에 연결된 Google
+     *                           409 INVALID_STATE: Google이 이메일 주인을 확인하지 않은 계정
+     *                           그 밖의 오류는 register와 같다
+     */
+    @Transactional
+    public RegistrationResponse registerWithGoogle(GoogleRegistrationRequest request) {
+        GoogleIdentity google = googleProofTokenProvider.parse(request.googleProofToken(), request.signupToken());
+        if (!google.emailVerified() || google.email() == null) {
+            throw new BusinessException(ErrorCode.INVALID_STATE, UNVERIFIED_GOOGLE_EMAIL_MESSAGE);
+        }
+        return register(request.signupToken(), new Applicant(
+                normalizeEmail(google.email()), null, google.subject(), request.consents(), request.profile()));
+    }
+
+    private RegistrationResponse register(String signupToken, Applicant applicant) {
+        checkConsents(applicant.consents());
+
+        SignupTokenProvider.VerifiedToken token = signupTokenProvider.parse(signupToken);
         // 명부 행을 잠가 같은 사람의 가입 요청을 한 번에 하나씩 처리한다. 다른 조회보다 먼저 해야 최신 값을 읽는다.
         // 운영자의 초대 재발송도 같은 행을 잠그므로, 가입 도중에 링크가 취소되지 않는다.
         Employee employee = employeeRepository.findByIdForUpdate(token.employeeId())
@@ -80,18 +107,18 @@ public class RegistrationService {
         LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.SECONDS);
 
         if (token.invitationId() != null) {
-            return registerFirstCompanyAdmin(request, employee, token.invitationId(), now);
+            return registerFirstCompanyAdmin(applicant, employee, token.invitationId(), now);
         }
-        return registerEmployee(request, employee, token.verificationId(), now);
+        return registerEmployee(applicant, employee, token.verificationId(), now);
     }
 
     /** 문자 인증을 마친 임직원을 가입시킨다. 명부는 인사 담당자가 이미 다 채워 둔 상태여야 한다. */
     private RegistrationResponse registerEmployee(
-            RegistrationRequest request, Employee employee, Long verificationId, LocalDateTime now) {
+            Applicant applicant, Employee employee, Long verificationId, LocalDateTime now) {
         AuthVerification verification = verificationRepository.findById(verificationId)
                 .filter(found -> found.isUsableForSignup(employee))
                 .orElseThrow(this::invalidToken);
-        if (request.profile() != null) {
+        if (applicant.profile() != null) {
             throw new BusinessException(ErrorCode.VALIDATION_FAILED, PROFILE_NOT_ALLOWED_MESSAGE);
         }
         if (!employee.isActive() || !employee.isProfileComplete()) {
@@ -99,10 +126,9 @@ public class RegistrationService {
         }
         checkNotRegistered(employee);
 
-        String email = normalizeEmail(request.email());
         Account account = saveAccount(
-                Account.createEmployee(employee, email, passwordEncoder.encode(request.password())));
-        saveConsents(account, request.consents(), now);
+                Account.createEmployee(employee, applicant.email(), encodePassword(applicant)), applicant, now);
+        saveConsents(account, applicant.consents(), now);
         verification.markUsed(now);
 
         return new RegistrationResponse(account.getId(), account.getRole(), RegistrationType.EMPLOYEE, true);
@@ -110,7 +136,7 @@ public class RegistrationService {
 
     /** 초대 링크를 확인한 최초 인사 담당자를 가입시키고, 비어 있던 명부를 채운 뒤 기업코드를 발급한다. */
     private RegistrationResponse registerFirstCompanyAdmin(
-            RegistrationRequest request, Employee employee, Long invitationId, LocalDateTime now) {
+            Applicant applicant, Employee employee, Long invitationId, LocalDateTime now) {
         // 링크를 열어 둔 사이에 만료·취소됐거나 이미 썼을 수 있어서 가입할 때 다시 확인한다.
         CompanyInvitation invitation = invitationRepository.findById(invitationId)
                 .filter(found -> found.getEmployee().getId().equals(employee.getId()))
@@ -121,12 +147,11 @@ public class RegistrationService {
             throw new BusinessException(ErrorCode.INVALID_STATE, NOT_ALLOWED_MESSAGE);
         }
         checkNotRegistered(employee);
-        fillProfile(employee, request.profile());
+        fillProfile(employee, applicant.profile());
 
-        String email = normalizeEmail(request.email());
         Account account = saveAccount(
-                Account.createCompanyAdmin(employee, email, passwordEncoder.encode(request.password())));
-        saveConsents(account, request.consents(), now);
+                Account.createCompanyAdmin(employee, applicant.email(), encodePassword(applicant)), applicant, now);
+        saveConsents(account, applicant.consents(), now);
         invitation.markUsed(now);
         // 계정 생성과 초대 사용 기록이 끝난 뒤에 불러야 한다. 여기서 실패하면 위에서 저장한 것도 모두 되돌린다.
         companyCodeService.issueCompanyCode(employee.getCompany().getId(), account.getId(), now);
@@ -200,7 +225,19 @@ public class RegistrationService {
         return email.trim().toLowerCase(Locale.ROOT);
     }
 
-    private Account saveAccount(Account account) {
+    /** Google로 가입하면 비밀번호가 없으므로 해시도 없다. */
+    private String encodePassword(Applicant applicant) {
+        return applicant.password() == null ? null : passwordEncoder.encode(applicant.password());
+    }
+
+    private Account saveAccount(Account account, Applicant applicant, LocalDateTime now) {
+        if (applicant.googleSubject() != null) {
+            if (accountRepository.findByGoogleSubject(applicant.googleSubject()).isPresent()) {
+                throw new BusinessException(ErrorCode.DUPLICATE_RESOURCE, DUPLICATE_GOOGLE_MESSAGE);
+            }
+            account.linkGoogle(applicant.googleSubject());
+            account.markEmailVerified(now);   // Google이 이메일 주인을 확인해 준 경우만 여기까지 온다
+        }
         if (accountRepository.findByEmail(account.getEmail()).isPresent()) {
             throw new BusinessException(ErrorCode.DUPLICATE_RESOURCE, DUPLICATE_EMAIL_MESSAGE);
         }
@@ -208,11 +245,17 @@ public class RegistrationService {
             return accountRepository.saveAndFlush(account);
         } catch (DataIntegrityViolationException e) {
             // 위 확인과 저장 사이에 다른 사람이 같은 이메일로 먼저 가입하면 DB의 UNIQUE가 막는다.
+            // 같은 Google 계정으로 먼저 가입한 경우도 이메일이 같으므로 같은 문구를 쓴다.
             throw new BusinessException(ErrorCode.DUPLICATE_RESOURCE, DUPLICATE_EMAIL_MESSAGE);
         }
     }
 
     private BusinessException invalidToken() {
         return new BusinessException(ErrorCode.AUTH_REQUIRED, SignupTokenProvider.INVALID_TOKEN_MESSAGE);
+    }
+
+    /** 가입하려는 사람이 낸 값. 비밀번호 가입이면 googleSubject가, Google 가입이면 password가 null이다. */
+    private record Applicant(String email, String password, String googleSubject,
+            List<RegistrationRequest.TermConsent> consents, RegistrationRequest.SignupProfile profile) {
     }
 }

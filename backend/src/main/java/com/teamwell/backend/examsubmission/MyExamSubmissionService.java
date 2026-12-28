@@ -24,6 +24,8 @@ import jakarta.persistence.PersistenceContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.ByteArrayResource;
+import org.springframework.core.io.InputStreamSource;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -42,12 +44,16 @@ import org.springframework.web.multipart.MultipartFile;
 @Service
 public class MyExamSubmissionService {
 
-    /** 파일 크기 상한 10MB. DB의 chk_exam_submissions_file_size와 같다. */
+    /** 파일 크기 상한 10MB. DB의 chk_exam_submissions_file_size와 같다. 사진 한 장의 상한도 같다. */
     static final long MAX_FILE_SIZE_BYTES = 10_485_760;
+    static final int MAX_PHOTO_COUNT = 10;
+    static final long MAX_PHOTO_TOTAL_BYTES = 52_428_800;
 
     private static final Logger log = LoggerFactory.getLogger(MyExamSubmissionService.class);
 
     private static final byte[] PDF_SIGNATURE = "%PDF-".getBytes(StandardCharsets.US_ASCII);
+    private static final byte[] JPEG_SIGNATURE = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF};
+    private static final byte[] PNG_SIGNATURE = {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'};
     private static final int MAX_FILENAME_LENGTH = 255;
     private static final String FALLBACK_FILENAME = "result.pdf";
     // 서버는 UTC로 돌아서, 한국의 "오늘"을 기준으로 봐야 오전에 낸 당일 검진일이 미래로 막히지 않는다.
@@ -58,7 +64,9 @@ public class MyExamSubmissionService {
     private final ExamSubmissionRepository submissionRepository;
     private final ExamSubmissionReviewRepository reviewRepository;
     private final PdfStorage pdfStorage;
+    private final PhotoPdfConverter photoPdfConverter;
     private final String currentConsentPolicyVersion;
+    private final boolean photoSubmissionEnabled;
 
     @PersistenceContext
     private EntityManager entityManager;
@@ -68,17 +76,25 @@ public class MyExamSubmissionService {
             ExamSubmissionRepository submissionRepository,
             ExamSubmissionReviewRepository reviewRepository,
             PdfStorage pdfStorage,
-            @Value("${teamwell.exam-submission.consent-policy-version}") String currentConsentPolicyVersion) {
+            PhotoPdfConverter photoPdfConverter,
+            @Value("${teamwell.exam-submission.consent-policy-version}") String currentConsentPolicyVersion,
+            @Value("${teamwell.exam-submission.photo-enabled}") boolean photoSubmissionEnabled) {
         this.accountRepository = accountRepository;
         this.examAssignmentRepository = examAssignmentRepository;
         this.submissionRepository = submissionRepository;
         this.reviewRepository = reviewRepository;
         this.pdfStorage = pdfStorage;
+        this.photoPdfConverter = photoPdfConverter;
         this.currentConsentPolicyVersion = currentConsentPolicyVersion;
+        this.photoSubmissionEnabled = photoSubmissionEnabled;
     }
 
-    /** 제출 내용. 동의 여부(consentAgreed=true)는 컨트롤러에서 이미 검사했다. examinedOn은 없으면 null이다. */
-    public record SubmitCommand(MultipartFile file, LocalDate examinedOn, String consentPolicyVersion) {
+    /**
+     * 제출 내용. 동의 여부(consentAgreed=true)는 컨트롤러에서 이미 검사했다.
+     * file(PDF)과 photos(사진)는 둘 중 하나만 있어야 하고, 안 보낸 쪽과 examinedOn은 null이다.
+     */
+    public record SubmitCommand(MultipartFile file, List<MultipartFile> photos, LocalDate examinedOn,
+            String consentPolicyVersion) {
     }
 
     /**
@@ -99,18 +115,39 @@ public class MyExamSubmissionService {
             throw new BusinessException(ErrorCode.CONSENT_VERSION_MISMATCH);
         }
         checkExaminedOn(command.examinedOn());
-        checkFile(command.file());
+        boolean fromPhotos = command.photos() != null && !command.photos().isEmpty();
+        if (fromPhotos == (command.file() != null)) {
+            throw new BusinessException(ErrorCode.VALIDATION_FAILED,
+                    fromPhotos ? "PDF 파일과 사진 중 하나만 올려 주세요." : "PDF 파일을 선택해 주세요.");
+        }
+        if (fromPhotos) {
+            checkPhotos(command.photos());
+        } else {
+            checkFile(command.file());
+        }
 
         ExamAssignment assignment = examAssignmentRepository
                 .findMineForUpdate(assignmentId, account.getEmployee().getId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
         checkCanSubmit(assignmentId);
 
-        String storageKey = store(command.file());
+        // 변환은 낼 수 있는 상태인지 확인한 뒤에 한다. 사진 원본은 저장하지 않는다.
+        InputStreamSource content = command.file();
+        String filename;
+        long size;
+        if (fromPhotos) {
+            byte[] merged = photoPdfConverter.convert(command.photos(), MAX_FILE_SIZE_BYTES);
+            content = new ByteArrayResource(merged);
+            filename = "결과지_사진_" + command.photos().size() + "장.pdf";
+            size = merged.length;
+        } else {
+            filename = toFilename(command.file().getOriginalFilename());
+            size = command.file().getSize();
+        }
+        String storageKey = store(content);
         deleteFileOnRollback(storageKey);
 
-        var pdf = new ExamSubmission.StoredPdf(storageKey, toFilename(command.file().getOriginalFilename()),
-                Math.toIntExact(command.file().getSize()));
+        var pdf = new ExamSubmission.StoredPdf(storageKey, filename, Math.toIntExact(size));
         ExamSubmission submission = submissionRepository.saveAndFlush(new ExamSubmission(assignment, account, pdf,
                 command.examinedOn(), currentConsentPolicyVersion, LocalDateTime.now(ZoneOffset.UTC)));
         // submitted_at은 DB가 채우는 값이라 저장 뒤에 다시 읽어 온다.
@@ -201,16 +238,55 @@ public class MyExamSubmissionService {
             throw new BusinessException(ErrorCode.FILE_TOO_LARGE);
         }
         // 형식 이름은 보내는 쪽이 마음대로 적을 수 있어 파일 앞부분도 함께 본다.
-        if (!MediaType.APPLICATION_PDF_VALUE.equalsIgnoreCase(file.getContentType()) || !hasPdfSignature(file)) {
+        if (!MediaType.APPLICATION_PDF_VALUE.equalsIgnoreCase(file.getContentType())
+                || !startsWith(file, PDF_SIGNATURE)) {
             throw new BusinessException(ErrorCode.UNSUPPORTED_MEDIA_TYPE, "PDF 파일만 올릴 수 있습니다.");
         }
     }
 
-    private boolean hasPdfSignature(MultipartFile file) {
+    private void checkPhotos(List<MultipartFile> photos) {
+        if (!photoSubmissionEnabled) {
+            throw new BusinessException(ErrorCode.UNSUPPORTED_MEDIA_TYPE, "PDF 파일만 올릴 수 있습니다.");
+        }
+        if (photos.size() > MAX_PHOTO_COUNT) {
+            throw new BusinessException(ErrorCode.VALIDATION_FAILED, "사진은 10장까지 올릴 수 있어요.");
+        }
+        long total = 0;
+        for (MultipartFile photo : photos) {
+            if (photo.isEmpty()) {
+                throw new BusinessException(ErrorCode.VALIDATION_FAILED, "빈 사진이 있어요. 다시 선택해 주세요.");
+            }
+            if (photo.getSize() > MAX_FILE_SIZE_BYTES) {
+                throw new BusinessException(ErrorCode.FILE_TOO_LARGE, "사진은 한 장에 10MB까지 올릴 수 있어요.");
+            }
+            total += photo.getSize();
+        }
+        if (total > MAX_PHOTO_TOTAL_BYTES) {
+            throw new BusinessException(ErrorCode.FILE_TOO_LARGE, "사진은 모두 합쳐 50MB까지 올릴 수 있어요.");
+        }
+        photos.forEach(this::checkPhotoType);
+    }
+
+    private void checkPhotoType(MultipartFile photo) {
+        byte[] signature;
+        if (MediaType.IMAGE_JPEG_VALUE.equalsIgnoreCase(photo.getContentType())) {
+            signature = JPEG_SIGNATURE;
+        } else if (MediaType.IMAGE_PNG_VALUE.equalsIgnoreCase(photo.getContentType())) {
+            signature = PNG_SIGNATURE;
+        } else {
+            signature = null;
+        }
+        if (signature == null || !startsWith(photo, signature)) {
+            throw new BusinessException(ErrorCode.UNSUPPORTED_MEDIA_TYPE,
+                    "사진은 JPG·PNG만 올릴 수 있어요. HEIC 사진은 JPG로 바꿔 주세요.");
+        }
+    }
+
+    private boolean startsWith(MultipartFile file, byte[] signature) {
         try (InputStream content = file.getInputStream()) {
-            return Arrays.equals(content.readNBytes(PDF_SIGNATURE.length), PDF_SIGNATURE);
+            return Arrays.equals(content.readNBytes(signature.length), signature);
         } catch (IOException e) {
-            log.error("올린 PDF를 읽지 못했습니다.", e);
+            log.error("올린 파일을 읽지 못했습니다.", e);
             throw new BusinessException(ErrorCode.SERVICE_UNAVAILABLE);
         }
     }
@@ -242,9 +318,9 @@ public class MyExamSubmissionService {
         }
     }
 
-    private String store(MultipartFile file) {
+    private String store(InputStreamSource pdf) {
         try {
-            return pdfStorage.store(file);
+            return pdfStorage.store(pdf);
         } catch (PdfStorageException e) {
             // 저장 경로는 응답에 넣지 않고 로그에만 남긴다.
             log.error("결과지 PDF를 저장하지 못했습니다.", e);

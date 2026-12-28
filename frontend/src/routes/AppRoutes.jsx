@@ -1,11 +1,13 @@
 import { Navigate, Route, Routes } from "react-router";
 import App from "../App";
 import { useAuth } from "../auth/AuthContext";
-import { MY_HEALTH_ROLES, ROLES, getHomePath } from "../auth/roles";
+import { MY_HEALTH_ROLES, ROLES, ROLE_AREAS, getHomePath } from "../auth/roles";
 import Spinner from "../components/feedback/Spinner";
 import DevLoginPage from "../pages/auth/DevLoginPage";
+import GoogleCompletePage from "../pages/auth/google/GoogleCompletePage";
 import InvitationAcceptPage from "../pages/auth/invitation/InvitationAcceptPage";
 import LoginPage from "../pages/auth/LoginPage";
+import EmployeeManagementPage from "../pages/corp/EmployeeManagementPage";
 import PasswordResetPage from "../pages/auth/passwordReset/PasswordResetPage";
 import SignupPage from "../pages/auth/signup/SignupPage";
 import AiReviewsPage from "../healthManager/pages/aiReviews/AiReviewsPage";
@@ -20,6 +22,7 @@ import ExamResultDetailPage from "../pages/me/result/ExamResultDetailPage";
 import ExamResultListPage from "../pages/me/result/ExamResultListPage";
 import ExamSubmissionPage from "../pages/me/submission/ExamSubmissionPage";
 import SubmissionHistoryPage from "../pages/me/submission/SubmissionHistoryPage";
+import MyPage from "../pages/myPage/MyPage";
 import NotFoundPage from "../pages/NotFoundPage";
 import CompanyRegistrationPage from "../pages/ops/CompanyRegistrationPage";
 import CompanyListPage from "../pages/ops/CompanyListPage";
@@ -56,6 +59,12 @@ function HomeRedirect() {
   return <Navigate to={getHomePath(account.role)} replace />;
 }
 
+// 마이페이지는 네 역할이 같은 주소를 쓰므로, 사이드바 메뉴는 로그인한 역할의 것을 보여 준다.
+function MyPageShell() {
+  const { account } = useAuth();
+  return <AppShell area={ROLE_AREAS[account.role]} />;
+}
+
 /**
  * 전체 라우트 목록. 라우트는 이 파일 한 곳에서만 관리한다(FE-12). 이 파일은 공통 파일이다(COM-05).
  */
@@ -67,6 +76,8 @@ export default function AppRoutes() {
       <Route path="/signup" element={<SignupPage />} />
       {/* 최초 인사 담당자 초대 메일의 링크 주소(AUTH-02). 서버 설정 INVITATION_BASE_URL과 같아야 한다. */}
       <Route path="/invitation/accept" element={<InvitationAcceptPage />} />
+      {/* Google 인증 뒤 서버가 돌려보내는 주소. 서버의 GoogleLoginController와 같아야 한다. */}
+      <Route path="/auth/google/complete" element={<GoogleCompletePage />} />
       <Route path="/password-reset" element={<PasswordResetPage />} />
       {/* 개발용 로그인(시드 계정)은 npm run dev에서만 연다. 배포 빌드에는 이 주소가 없다. */}
       {import.meta.env.DEV && (
@@ -85,6 +96,11 @@ export default function AppRoutes() {
 
       <Route element={<RequireAuth allowedRoles={[ROLES.COMPANY_ADMIN]} />}>
         <Route path="/corp" element={<AppShell area="corp" />}>
+          <Route path="employees" element={<EmployeeManagementPage />} />
+          <Route
+            path="employees/:employeeId"
+            element={<EmployeeManagementPage />}
+          />
           {placeholderRoutes("corp")}
         </Route>
       </Route>
@@ -128,6 +144,13 @@ export default function AppRoutes() {
             element={<GuidanceDetailPage />}
           />
           {placeholderRoutes("me")}
+        </Route>
+      </Route>
+
+      {/* 마이페이지(AUTH-04). 로그인한 네 역할 모두 들어간다. */}
+      <Route element={<RequireAuth />}>
+        <Route path="/my-page" element={<MyPageShell />}>
+          <Route index element={<MyPage />} />
         </Route>
       </Route>
 

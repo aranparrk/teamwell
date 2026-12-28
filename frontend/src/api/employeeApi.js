@@ -1,0 +1,35 @@
+import client from "./client";
+
+function withoutEmpty(params) {
+  return Object.fromEntries(
+    Object.entries(params).filter(
+      ([, value]) => value !== undefined && value !== null && value !== "",
+    ),
+  );
+}
+
+/** 임직원 목록 조회(API-CORP-002). */
+export async function getEmployees(params = {}) {
+  const response = await client.get("/employees", {
+    params: withoutEmpty(params),
+  });
+  return response.data.data;
+}
+
+/** 임직원 상세 조회(API-CORP-003). */
+export async function getEmployee(employeeId) {
+  const response = await client.get(`/employees/${employeeId}`);
+  return response.data.data;
+}
+
+/** 임직원 개별 등록(API-CORP-004). */
+export async function createEmployee(employee) {
+  const response = await client.post("/employees", employee);
+  return response.data.data;
+}
+
+/** 입력한 항목만 임직원 명부에 반영(API-CORP-005). */
+export async function patchEmployee(employeeId, employee) {
+  const response = await client.patch(`/employees/${employeeId}`, employee);
+  return response.data.data;
+}

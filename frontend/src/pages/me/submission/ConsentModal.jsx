@@ -25,17 +25,18 @@ const Policy = styled.dl`
   }
 `;
 
-const ErrorArea = styled.div`
+const MessageArea = styled.div`
   margin-block-start: var(--space-lg);
 `;
 
 /**
  * 제출 건별 건강정보 동의 팝업(EMP-02). 동의해야 제출 버튼이 열리고, 닫으면 파일을 보내지 않는다.
  * 열 때마다 새로 그려야(조건부 렌더링) 이전 동의가 남지 않는다.
- * @param {{ submitting: boolean, errorMessage: string | null, onClose: () => void, onAgree: () => void }} props
+ * @param {{ submitting: boolean, submittingMessage?: string, errorMessage: string | null, onClose: () => void, onAgree: () => void }} props
  */
 export default function ConsentModal({
   submitting,
+  submittingMessage,
   errorMessage,
   onClose,
   onAgree,
@@ -73,10 +74,13 @@ export default function ConsentModal({
         disabled={submitting}
         onChange={(event) => setAgreed(event.target.checked)}
       />
+      {submitting && submittingMessage && (
+        <MessageArea role="status">{submittingMessage}</MessageArea>
+      )}
       {errorMessage && (
-        <ErrorArea>
+        <MessageArea>
           <Alert tone="error">{errorMessage}</Alert>
-        </ErrorArea>
+        </MessageArea>
       )}
     </Modal>
   );

@@ -12,8 +12,33 @@ export const EXAM_TYPE_LABELS = {
   ADDITIONAL: "추가검진",
 };
 
-// 아직 검진을 마치지 않은 상태. 배너에 올릴 "다음 검진" 후보다.
+// 아직 검진을 마치지 않은 상태. 배너에 올릴 "다음 검진" 후보이고, 검진일을 신고할 수 있다.
 const OPEN_STATUSES = ["NOT_EXAMINED", "PENDING_CONFIRMATION"];
+
+/** 이 일정의 검진일을 신고하거나 고칠 수 있는지. 완료·제외된 일정은 서버도 409로 막는다. */
+export function canReportExamDate({ attendanceStatus }) {
+  return OPEN_STATUSES.includes(attendanceStatus);
+}
+
+/** 오늘 날짜를 "YYYY-MM-DD"로 준다. toISOString은 UTC라 오전에 어제로 나와서 쓰지 않는다. */
+export function getTodayString(today = new Date()) {
+  const month = String(today.getMonth() + 1).padStart(2, "0");
+  const day = String(today.getDate()).padStart(2, "0");
+  return `${today.getFullYear()}-${month}-${day}`;
+}
+
+/**
+ * 신고할 검진일을 검사한다.
+ * @param {string} examinedOn "YYYY-MM-DD". 고르지 않았으면 빈 문자열
+ * @returns {string | null} 보여 줄 오류 문구. 문제가 없으면 null
+ */
+export function getExamDateError(examinedOn, today = new Date()) {
+  if (!examinedOn) return "검진일을 입력해 주세요.";
+  if (examinedOn > getTodayString(today)) {
+    return "검진일은 오늘이나 지난 날짜로 입력해 주세요.";
+  }
+  return null;
+}
 
 // "YYYY-MM-DD"를 그날 0시(로컬)로 바꾼다. new Date("YYYY-MM-DD")는 UTC로 읽혀 날짜가 하루 어긋날 수 있다.
 function toLocalDate(dateString) {
