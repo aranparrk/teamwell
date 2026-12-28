@@ -131,7 +131,7 @@ export default function ExamScheduleBanner({ assignment, today }) {
             : getTitle(daysLeft)}
         </h2>
         <Description>
-          검진 후에는 결과지 PDF를 올려 주세요. 보건 담당자가 확인하면 결과와
+          검진 후에는 결과지를 올려 주세요. 보건 담당자가 확인하면 결과와
           사후관리 안내를 이곳에서 볼 수 있어요.
         </Description>
       </div>
