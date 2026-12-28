@@ -4,6 +4,7 @@ import { useAuth } from "../auth/AuthContext";
 import { MY_HEALTH_ROLES, ROLES, getHomePath } from "../auth/roles";
 import Spinner from "../components/feedback/Spinner";
 import DevLoginPage from "../pages/auth/DevLoginPage";
+import InvitationAcceptPage from "../pages/auth/invitation/InvitationAcceptPage";
 import LoginPage from "../pages/auth/LoginPage";
 import PasswordResetPage from "../pages/auth/passwordReset/PasswordResetPage";
 import SignupPage from "../pages/auth/signup/SignupPage";
@@ -20,6 +21,8 @@ import ExamResultListPage from "../pages/me/result/ExamResultListPage";
 import ExamSubmissionPage from "../pages/me/submission/ExamSubmissionPage";
 import SubmissionHistoryPage from "../pages/me/submission/SubmissionHistoryPage";
 import NotFoundPage from "../pages/NotFoundPage";
+import CompanyRegistrationPage from "../pages/ops/CompanyRegistrationPage";
+import CompanyListPage from "../pages/ops/CompanyListPage";
 import PlaceholderPage from "../pages/PlaceholderPage";
 import AppShell from "./AppShell";
 import { MENUS, flattenMenus } from "./menus";
@@ -62,6 +65,8 @@ export default function AppRoutes() {
       <Route path="/" element={<HomeRedirect />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/signup" element={<SignupPage />} />
+      {/* 최초 인사 담당자 초대 메일의 링크 주소(AUTH-02). 서버 설정 INVITATION_BASE_URL과 같아야 한다. */}
+      <Route path="/invitation/accept" element={<InvitationAcceptPage />} />
       <Route path="/password-reset" element={<PasswordResetPage />} />
       {/* 개발용 로그인(시드 계정)은 npm run dev에서만 연다. 배포 빌드에는 이 주소가 없다. */}
       {import.meta.env.DEV && (
@@ -72,6 +77,8 @@ export default function AppRoutes() {
 
       <Route element={<RequireAuth allowedRoles={[ROLES.OPERATOR]} />}>
         <Route path="/ops" element={<AppShell area="ops" />}>
+          <Route path="companies/new" element={<CompanyRegistrationPage />} />
+          <Route path="companies" element={<CompanyListPage />} />
           {placeholderRoutes("ops")}
         </Route>
       </Route>
