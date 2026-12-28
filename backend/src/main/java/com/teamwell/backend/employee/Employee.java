@@ -142,6 +142,34 @@ public class Employee {
         }
     }
 
+    /** 인사 담당자가 기업 명부에 새 임직원을 등록한다. */
+    public static Employee register(Company company, String employeeNo, String name, String phoneNumber,
+            String workEmail, LocalDate birthDate, Gender gender, String department, String jobTitle,
+            LocalDate joinedOn) {
+        Employee employee = new Employee(company, employeeNo, name);
+        employee.updateProfile(phoneNumber, workEmail, birthDate, gender, department, jobTitle, joinedOn);
+        return employee;
+    }
+
+    /** 인사 담당자가 명부 정보를 수정한다. */
+    public void updateProfile(String employeeNo, String name, String phoneNumber, String workEmail,
+            LocalDate birthDate, Gender gender, String department, String jobTitle, LocalDate joinedOn) {
+        this.employeeNo = employeeNo;
+        this.name = name;
+        updateProfile(phoneNumber, workEmail, birthDate, gender, department, jobTitle, joinedOn);
+    }
+
+    private void updateProfile(String phoneNumber, String workEmail, LocalDate birthDate, Gender gender,
+            String department, String jobTitle, LocalDate joinedOn) {
+        this.phoneNumber = phoneNumber;
+        this.workEmail = workEmail;
+        this.birthDate = birthDate;
+        this.gender = gender;
+        this.department = department;
+        this.jobTitle = jobTitle;
+        this.joinedOn = joinedOn;
+    }
+
     // 가입 전에 기업과 최초 담당자의 필수 명부 정보를 저장한다.
     public Employee(Company company, String employeeNo, String name) {
         this.company = company;

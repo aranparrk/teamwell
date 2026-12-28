@@ -1,6 +1,7 @@
 package com.teamwell.backend.examassignment;
 
 import java.util.Optional;
+import java.util.List;
 
 import com.teamwell.backend.examsubmission.AttendanceStatus;
 import com.teamwell.backend.examsubmission.ExamAssignment;
@@ -14,6 +15,14 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface ExamAssignmentRepository extends JpaRepository<ExamAssignment, Long> {
+
+    @Query("""
+            SELECT a FROM ExamAssignment a
+            WHERE a.employee.id IN :employeeIds
+              AND a.examYear = :examYear AND a.examType = :examType AND a.roundNo = 1
+            """)
+    List<ExamAssignment> findRegularAssignments(@Param("employeeIds") List<Long> employeeIds,
+            @Param("examYear") Short examYear, @Param("examType") ExamType examType);
 
     /** 직원 한 명의 검진 일정. 조건 값이 null이면 그 조건은 걸지 않는다. */
     @Query("""

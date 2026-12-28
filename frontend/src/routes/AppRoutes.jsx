@@ -6,6 +6,7 @@ import Spinner from "../components/feedback/Spinner";
 import DevLoginPage from "../pages/auth/DevLoginPage";
 import InvitationAcceptPage from "../pages/auth/invitation/InvitationAcceptPage";
 import LoginPage from "../pages/auth/LoginPage";
+import EmployeeManagementPage from "../pages/corp/EmployeeManagementPage";
 import PasswordResetPage from "../pages/auth/passwordReset/PasswordResetPage";
 import SignupPage from "../pages/auth/signup/SignupPage";
 import AiReviewsPage from "../healthManager/pages/aiReviews/AiReviewsPage";
@@ -92,6 +93,11 @@ export default function AppRoutes() {
 
       <Route element={<RequireAuth allowedRoles={[ROLES.COMPANY_ADMIN]} />}>
         <Route path="/corp" element={<AppShell area="corp" />}>
+          <Route path="employees" element={<EmployeeManagementPage />} />
+          <Route
+            path="employees/:employeeId"
+            element={<EmployeeManagementPage />}
+          />
           {placeholderRoutes("corp")}
         </Route>
       </Route>
