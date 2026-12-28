@@ -1,7 +1,7 @@
 import { Navigate, Route, Routes } from "react-router";
 import App from "../App";
 import { useAuth } from "../auth/AuthContext";
-import { MY_HEALTH_ROLES, ROLES, getHomePath } from "../auth/roles";
+import { MY_HEALTH_ROLES, ROLES, ROLE_AREAS, getHomePath } from "../auth/roles";
 import Spinner from "../components/feedback/Spinner";
 import DevLoginPage from "../pages/auth/DevLoginPage";
 import InvitationAcceptPage from "../pages/auth/invitation/InvitationAcceptPage";
@@ -20,6 +20,7 @@ import ExamResultDetailPage from "../pages/me/result/ExamResultDetailPage";
 import ExamResultListPage from "../pages/me/result/ExamResultListPage";
 import ExamSubmissionPage from "../pages/me/submission/ExamSubmissionPage";
 import SubmissionHistoryPage from "../pages/me/submission/SubmissionHistoryPage";
+import MyPage from "../pages/myPage/MyPage";
 import NotFoundPage from "../pages/NotFoundPage";
 import CompanyRegistrationPage from "../pages/ops/CompanyRegistrationPage";
 import CompanyListPage from "../pages/ops/CompanyListPage";
@@ -54,6 +55,12 @@ function HomeRedirect() {
     return <Navigate to="/login" replace />;
   }
   return <Navigate to={getHomePath(account.role)} replace />;
+}
+
+// 마이페이지는 네 역할이 같은 주소를 쓰므로, 사이드바 메뉴는 로그인한 역할의 것을 보여 준다.
+function MyPageShell() {
+  const { account } = useAuth();
+  return <AppShell area={ROLE_AREAS[account.role]} />;
 }
 
 /**
@@ -128,6 +135,13 @@ export default function AppRoutes() {
             element={<GuidanceDetailPage />}
           />
           {placeholderRoutes("me")}
+        </Route>
+      </Route>
+
+      {/* 마이페이지(AUTH-04). 로그인한 네 역할 모두 들어간다. */}
+      <Route element={<RequireAuth />}>
+        <Route path="/my-page" element={<MyPageShell />}>
+          <Route index element={<MyPage />} />
         </Route>
       </Route>
 
