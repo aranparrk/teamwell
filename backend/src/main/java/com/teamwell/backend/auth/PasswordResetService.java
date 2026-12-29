@@ -237,7 +237,7 @@ public class PasswordResetService {
             return;
         }
         try {
-            smsSender.send(issued.phoneNumber(), "[TeamWell] 비밀번호 재설정 인증번호 [" + issued.code() + "]를 입력해 주세요.");
+            smsSender.send(issued.phoneNumber(), "[TEAM·WELL] 비밀번호 재설정 인증번호 [" + issued.code() + "]를 입력해 주세요.");
         } catch (MessageSendException e) {
             sendLimiter.fail(issued.phoneNumber());
             log.warn("비밀번호 재설정 문자를 보내지 못했습니다. verificationId={}", issued.verificationId(), e);

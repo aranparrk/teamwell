@@ -195,7 +195,7 @@ public class SmsVerificationService {
     private void sendCode(String phoneNumber, String code) {
         sendLimiter.start(phoneNumber);
         try {
-            smsSender.send(phoneNumber, "[TeamWell] 인증번호 [" + code + "]를 입력해 주세요.");
+            smsSender.send(phoneNumber, "[TEAM·WELL] 인증번호 [" + code + "]를 입력해 주세요.");
         } catch (MessageSendException e) {
             sendLimiter.fail(phoneNumber);
             // TODO(#57): 팀이 SMS_DELIVERY_FAILED 코드를 합의하면 바꾼다.
