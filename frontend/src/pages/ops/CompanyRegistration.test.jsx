@@ -20,6 +20,7 @@ const REGISTERED = {
   signupStatus: "PENDING",
   companyCode: null,
 };
+const originalGet = client.get;
 const originalPost = client.post;
 
 // API 함수의 응답 꺼내기까지 확인하려고 함수가 아니라 서버 응답을 가짜로 만든다.
@@ -31,6 +32,25 @@ function mockServer({ validation = VALID, registration = REGISTERED } = {}) {
     }
     return { data: { data } };
   });
+  // 등록한 뒤 이동하는 기업 관리 화면의 목록
+  client.get = vi.fn(async () => ({
+    data: {
+      data: {
+        items: [
+          {
+            ...REGISTERED,
+            ...registration,
+            firstAdminName: "가짜담당",
+            createdAt: "2026-12-17T03:00:00Z",
+          },
+        ],
+        page: 0,
+        size: 10,
+        totalCount: 1,
+        totalPages: 1,
+      },
+    },
+  }));
 }
 
 function serverError(code, message) {
@@ -70,6 +90,7 @@ async function fillAndGoNext(user) {
 
 describe("기업 등록", () => {
   afterEach(() => {
+    client.get = originalGet;
     client.post = originalPost;
   });
 
@@ -161,7 +182,9 @@ describe("기업 등록", () => {
     expect(
       await screen.findByText(/초대 메일 발송에 실패했습니다/),
     ).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "다시 보내기" }));
+    await user.click(
+      await screen.findByRole("button", { name: /다시 보내기/ }),
+    );
 
     await waitFor(() =>
       expect(client.post).toHaveBeenLastCalledWith(
