@@ -29,6 +29,7 @@ import MyPage from "../pages/myPage/MyPage";
 import NotFoundPage from "../pages/NotFoundPage";
 import CompanyRegistrationPage from "../pages/ops/CompanyRegistrationPage";
 import CompanyListPage from "../pages/ops/CompanyListPage";
+import OpsDashboardPage from "../pages/ops/OpsDashboardPage";
 import PlaceholderPage from "../pages/PlaceholderPage";
 import AppShell from "./AppShell";
 import { MENUS, flattenMenus } from "./menus";
@@ -94,6 +95,7 @@ export default function AppRoutes() {
 
       <Route element={<RequireAuth allowedRoles={[ROLES.OPERATOR]} />}>
         <Route path="/ops" element={<AppShell area="ops" />}>
+          <Route index element={<OpsDashboardPage />} />
           <Route path="companies/new" element={<CompanyRegistrationPage />} />
           <Route path="companies" element={<CompanyListPage />} />
           {placeholderRoutes("ops")}
