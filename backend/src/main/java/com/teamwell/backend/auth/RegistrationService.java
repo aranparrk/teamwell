@@ -10,6 +10,7 @@ import java.util.Map;
 
 import com.teamwell.backend.account.Account;
 import com.teamwell.backend.account.AccountRepository;
+import com.teamwell.backend.account.AccountRole;
 import com.teamwell.backend.account.AccountTermConsent;
 import com.teamwell.backend.account.AccountTermConsentRepository;
 import com.teamwell.backend.account.AuthVerification;
@@ -75,7 +76,7 @@ public class RegistrationService {
             throw new BusinessException(ErrorCode.VALIDATION_FAILED, PASSWORD_MISMATCH_MESSAGE);
         }
         return register(request.signupToken(), new Applicant(
-                normalizeEmail(request.email()), request.password(), null, request.consents(), request.profile()));
+                normalizeEmail(request.email()), request.password(), null, request.consents()), request.profile());
     }
 
     /**
@@ -93,12 +94,24 @@ public class RegistrationService {
             throw new BusinessException(ErrorCode.INVALID_STATE, UNVERIFIED_GOOGLE_EMAIL_MESSAGE);
         }
         return register(request.signupToken(), new Applicant(
-                normalizeEmail(google.email()), null, google.subject(), request.consents(), request.profile()));
+                normalizeEmail(google.email()), null, google.subject(), request.consents()), request.profile());
     }
 
-    private RegistrationResponse register(String signupToken, Applicant applicant) {
+    private RegistrationResponse register(String signupToken, Applicant applicant,
+            RegistrationRequest.SignupProfile profile) {
         checkConsents(applicant.consents());
+        return complete(signupToken, profile, (employee, role, now) -> createAccount(applicant, employee, role, now));
+    }
 
+    /**
+     * 가입 증표를 확인하고, 증표가 가리키는 명부에 계정을 붙인 뒤 인증·초대를 사용 처리한다.
+     * 새 계정 가입과 기존 계정 재소속(API-AUTH-016)이 함께 쓴다. 부르는 쪽의 트랜잭션 안에서 쓴다.
+     *
+     * @param connector 명부에 붙일 계정을 준비하는 방법. 명부 확인이 모두 끝난 뒤에 불린다
+     * @throws BusinessException register에 적은 오류 중 비밀번호·약관·이메일을 뺀 것
+     */
+    RegistrationResponse complete(String signupToken, RegistrationRequest.SignupProfile profile,
+            AccountConnector connector) {
         SignupTokenProvider.VerifiedToken token = signupTokenProvider.parse(signupToken);
         // 명부 행을 잠가 같은 사람의 가입 요청을 한 번에 하나씩 처리한다. 다른 조회보다 먼저 해야 최신 값을 읽는다.
         // 운영자의 초대 재발송도 같은 행을 잠그므로, 가입 도중에 링크가 취소되지 않는다.
@@ -107,18 +120,18 @@ public class RegistrationService {
         LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.SECONDS);
 
         if (token.invitationId() != null) {
-            return registerFirstCompanyAdmin(applicant, employee, token.invitationId(), now);
+            return completeFirstCompanyAdmin(connector, profile, employee, token.invitationId(), now);
         }
-        return registerEmployee(applicant, employee, token.verificationId(), now);
+        return completeEmployee(connector, profile, employee, token.verificationId(), now);
     }
 
-    /** 문자 인증을 마친 임직원을 가입시킨다. 명부는 인사 담당자가 이미 다 채워 둔 상태여야 한다. */
-    private RegistrationResponse registerEmployee(
-            Applicant applicant, Employee employee, Long verificationId, LocalDateTime now) {
+    /** 문자 인증을 마친 임직원의 계정을 붙인다. 명부는 인사 담당자가 이미 다 채워 둔 상태여야 한다. */
+    private RegistrationResponse completeEmployee(AccountConnector connector,
+            RegistrationRequest.SignupProfile profile, Employee employee, Long verificationId, LocalDateTime now) {
         AuthVerification verification = verificationRepository.findById(verificationId)
                 .filter(found -> found.isUsableForSignup(employee))
                 .orElseThrow(this::invalidToken);
-        if (applicant.profile() != null) {
+        if (profile != null) {
             throw new BusinessException(ErrorCode.VALIDATION_FAILED, PROFILE_NOT_ALLOWED_MESSAGE);
         }
         if (!employee.isActive() || !employee.isProfileComplete()) {
@@ -126,17 +139,15 @@ public class RegistrationService {
         }
         checkNotRegistered(employee);
 
-        Account account = saveAccount(
-                Account.createEmployee(employee, applicant.email(), encodePassword(applicant)), applicant, now);
-        saveConsents(account, applicant.consents(), now);
+        Account account = connector.connect(employee, AccountRole.EMPLOYEE, now);
         verification.markUsed(now);
 
         return new RegistrationResponse(account.getId(), account.getRole(), RegistrationType.EMPLOYEE, true);
     }
 
-    /** 초대 링크를 확인한 최초 인사 담당자를 가입시키고, 비어 있던 명부를 채운 뒤 기업코드를 발급한다. */
-    private RegistrationResponse registerFirstCompanyAdmin(
-            Applicant applicant, Employee employee, Long invitationId, LocalDateTime now) {
+    /** 초대 링크를 확인한 최초 인사 담당자의 계정을 붙이고, 비어 있던 명부를 채운 뒤 기업코드를 발급한다. */
+    private RegistrationResponse completeFirstCompanyAdmin(AccountConnector connector,
+            RegistrationRequest.SignupProfile profile, Employee employee, Long invitationId, LocalDateTime now) {
         // 링크를 열어 둔 사이에 만료·취소됐거나 이미 썼을 수 있어서 가입할 때 다시 확인한다.
         CompanyInvitation invitation = invitationRepository.findById(invitationId)
                 .filter(found -> found.getEmployee().getId().equals(employee.getId()))
@@ -147,17 +158,24 @@ public class RegistrationService {
             throw new BusinessException(ErrorCode.INVALID_STATE, NOT_ALLOWED_MESSAGE);
         }
         checkNotRegistered(employee);
-        fillProfile(employee, applicant.profile());
+        fillProfile(employee, profile);
 
-        Account account = saveAccount(
-                Account.createCompanyAdmin(employee, applicant.email(), encodePassword(applicant)), applicant, now);
-        saveConsents(account, applicant.consents(), now);
+        Account account = connector.connect(employee, AccountRole.COMPANY_ADMIN, now);
         invitation.markUsed(now);
         // 계정 생성과 초대 사용 기록이 끝난 뒤에 불러야 한다. 여기서 실패하면 위에서 저장한 것도 모두 되돌린다.
         companyCodeService.issueCompanyCode(employee.getCompany().getId(), account.getId(), now);
 
         return new RegistrationResponse(
                 account.getId(), account.getRole(), RegistrationType.FIRST_COMPANY_ADMIN, true);
+    }
+
+    private Account createAccount(Applicant applicant, Employee employee, AccountRole role, LocalDateTime now) {
+        Account account = role == AccountRole.COMPANY_ADMIN
+                ? Account.createCompanyAdmin(employee, applicant.email(), encodePassword(applicant))
+                : Account.createEmployee(employee, applicant.email(), encodePassword(applicant));
+        Account saved = saveAccount(account, applicant, now);
+        saveConsents(saved, applicant.consents(), now);
+        return saved;
     }
 
     private void checkNotRegistered(Employee employee) {
@@ -254,8 +272,14 @@ public class RegistrationService {
         return new BusinessException(ErrorCode.AUTH_REQUIRED, SignupTokenProvider.INVALID_TOKEN_MESSAGE);
     }
 
+    /** 확인이 끝난 명부 한 행에 붙일 계정을 준비한다(새로 만들거나, 쓰던 계정을 연결). */
+    @FunctionalInterface
+    interface AccountConnector {
+        Account connect(Employee employee, AccountRole role, LocalDateTime now);
+    }
+
     /** 가입하려는 사람이 낸 값. 비밀번호 가입이면 googleSubject가, Google 가입이면 password가 null이다. */
     private record Applicant(String email, String password, String googleSubject,
-            List<RegistrationRequest.TermConsent> consents, RegistrationRequest.SignupProfile profile) {
+            List<RegistrationRequest.TermConsent> consents) {
     }
 }
