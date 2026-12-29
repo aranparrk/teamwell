@@ -1,6 +1,8 @@
 package com.teamwell.backend.employee;
 
 import java.util.Optional;
+import java.util.Collection;
+import java.util.List;
 
 import com.teamwell.backend.examsubmission.AttendanceStatus;
 import com.teamwell.backend.examsubmission.ExamType;
@@ -42,6 +44,13 @@ public interface EmployeeRepository extends JpaRepository<Employee, Long> {
 
     /** 기업 안에서 현재 소속(퇴사 전)인 사번 한 명을 찾는다. */
     Optional<Employee> findByCompanyIdAndEmployeeNoAndEndedAtIsNull(Long companyId, String employeeNo);
+
+    /** 대상 지정 요청 간 중복 생성 방지를 위해 기업 재직 직원을 잠급니다. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT e FROM Employee e WHERE e.company.id = :companyId AND e.endedAt IS NULL "
+            + "AND e.id IN :employeeIds ORDER BY e.id")
+    List<Employee> findAllForRegularAssignment(@Param("companyId") Long companyId,
+            @Param("employeeIds") Collection<Long> employeeIds);
 
     /** 기업 안에 같은 사번의 다른 현재 임직원이 있는지 확인한다. */
     boolean existsByCompanyIdAndEmployeeNoAndEndedAtIsNullAndIdNot(

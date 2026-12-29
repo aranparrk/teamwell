@@ -50,6 +50,18 @@ public interface ExamSubmissionRepository extends JpaRepository<ExamSubmission, 
     /** 검진 건에서 가장 나중에 낸 결과지. */
     Optional<ExamSubmission> findFirstByExamAssignmentIdOrderBySubmittedAtDescIdDesc(Long examAssignmentId);
 
+    /** 검진 대상 목록의 각 할당에서 최신 결과지만 한 번에 조회합니다. */
+    @Query("""
+            SELECT s FROM ExamSubmission s
+            WHERE s.examAssignment.id IN :assignmentIds
+              AND NOT EXISTS (
+                SELECT newer.id FROM ExamSubmission newer
+                WHERE newer.examAssignment = s.examAssignment
+                  AND (newer.submittedAt > s.submittedAt
+                       OR (newer.submittedAt = s.submittedAt AND newer.id > s.id)))
+            """)
+    List<ExamSubmission> findLatestByAssignmentIds(@Param("assignmentIds") List<Long> assignmentIds);
+
     /** 검진 건의 제출 이력 중 파일명에 keyword가 들어간 것. 빈 문자열이면 전체다. */
     Page<ExamSubmission> findByExamAssignmentIdAndOriginalFilenameContaining(Long examAssignmentId, String keyword,
             Pageable pageable);

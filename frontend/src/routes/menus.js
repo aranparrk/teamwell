@@ -49,7 +49,12 @@ export const MENUS = {
       icon: KeyRound,
       implemented: true,
     },
-    { label: "건강검진 관리", path: "/corp/exams", icon: ClipboardList },
+    {
+      label: "건강검진 관리",
+      path: "/corp/exams",
+      icon: ClipboardList,
+      implemented: true,
+    },
     { label: "알림 관리", path: "/corp/notifications", icon: Bell },
   ],
   health: [
