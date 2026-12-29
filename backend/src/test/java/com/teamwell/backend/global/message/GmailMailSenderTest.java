@@ -33,6 +33,7 @@ class GmailMailSenderTest {
         verify(javaMailSender).send(message);
         message.saveChanges();  // 실제 발송 때처럼 본문 형식을 메일 헤더에 반영한다.
         assertThat(message.getFrom()).containsExactly(new InternetAddress("teamwell.noreply@gmail.com"));
+        assertThat(((InternetAddress) message.getFrom()[0]).getPersonal()).isEqualTo("TEAM·WELL");
         assertThat(message.getAllRecipients()).containsExactly(new InternetAddress("recipient@example.com"));
         assertThat(message.getSubject()).isEqualTo("제목");
         assertThat(message.getContentType()).startsWith("text/html");
