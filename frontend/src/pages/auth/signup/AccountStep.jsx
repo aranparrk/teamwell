@@ -14,6 +14,7 @@ import Input from "../../../components/form/Input";
 import PasswordInput from "../../../components/form/PasswordInput";
 import GoogleButton from "../google/GoogleButton";
 import useGoogleStart from "../google/useGoogleStart";
+import pickProfileErrors from "./pickProfileErrors";
 import SignupForm from "./SignupForm";
 import TermsAgreement from "./TermsAgreement";
 
@@ -21,19 +22,6 @@ const PASSWORD_MIN_LENGTH = 15;
 const PASSWORD_MISMATCH_MESSAGE = "비밀번호가 일치하지 않습니다.";
 // 매번 새 배열을 만들면 약관을 계속 다시 불러오게 되므로 하나를 함께 쓴다.
 const NO_CONSENTS = [];
-const PROFILE_FIELD_PREFIX = "profile.";
-
-// 서버는 명부 정보 칸의 오류를 "profile.phoneNumber"처럼 준다. 앞부분을 떼고 칸 이름만 남긴다.
-function pickProfileErrors(fieldErrors) {
-  return Object.fromEntries(
-    Object.entries(fieldErrors)
-      .filter(([field]) => field.startsWith(PROFILE_FIELD_PREFIX))
-      .map(([field, message]) => [
-        field.slice(PROFILE_FIELD_PREFIX.length),
-        message,
-      ]),
-  );
-}
 
 /**
  * 가입 마지막 단계: 약관에 동의하고 이메일·비밀번호나 Google로 계정을 만든다(AUTH-02-02·AUTH-03-02, API-AUTH-012~014).

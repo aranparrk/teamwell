@@ -71,6 +71,8 @@ public class SecurityConfig {
                             "/api/v1/auth/sms-verifications/confirm").permitAll();  // 가입 전이라 소속 확인 증표로 확인한다
                     auth.requestMatchers(HttpMethod.GET, "/api/v1/auth/terms").permitAll();  // 가입 전에 약관을 읽는다
                     auth.requestMatchers(HttpMethod.POST, "/api/v1/auth/registrations").permitAll();  // 가입 전이라 가입 증표로 확인한다
+                    auth.requestMatchers(HttpMethod.POST, "/api/v1/auth/reaffiliations/identity",
+                            "/api/v1/auth/reaffiliations").permitAll();  // 소속이 없어 로그인할 수 없는 계정이 증표로 확인받는다
                     auth.requestMatchers(HttpMethod.POST, "/api/v1/auth/password-resets",
                             "/api/v1/auth/password-resets/resend",
                             "/api/v1/auth/password-resets/complete").permitAll();  // 비밀번호를 잊어 로그인할 수 없을 때 부른다

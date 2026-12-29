@@ -4,8 +4,8 @@ import styled from "styled-components";
 import { useAuth } from "../../../auth/AuthContext";
 import { getHomePath } from "../../../auth/roles";
 import AuthLayout from "../../../layouts/AuthLayout";
-import AccountStep from "./AccountStep";
 import AffiliationStep from "./AffiliationStep";
+import JoinStep from "./JoinStep";
 import PhoneStep from "./PhoneStep";
 
 const LoginLink = styled(Link)`
@@ -23,11 +23,11 @@ const Hint = styled.p`
 const STEP_DESCRIPTIONS = {
   affiliation: "1/3 · 기업코드와 사번으로 소속을 확인해 주세요.",
   phone: "2/3 · 휴대전화로 본인 확인을 해 주세요.",
-  account: "3/3 · 약관에 동의하고 계정을 만들어 주세요.",
+  account: "3/3 · 새 계정을 만들거나 쓰던 계정을 연결해 주세요.",
 };
 
 /**
- * 임직원 회원가입 화면(AUTH-03). 소속 확인 → 휴대전화 인증 → 약관 동의와 계정 만들기 순서로 진행한다.
+ * 임직원 회원가입 화면(AUTH-03). 소속 확인 → 휴대전화 인증 → 계정 만들기(또는 쓰던 계정 연결) 순서로 진행한다.
  * 증표는 이 화면의 상태에만 둔다. 새로고침하면 처음부터 다시 한다.
  */
 export default function SignupPage() {
@@ -65,8 +65,8 @@ export default function SignupPage() {
             <LoginLink to="/login">기존 계정으로 로그인</LoginLink>
           </p>
           <Hint>
-            이전 직장에서 TEAM·WELL을 이용하셨다면, 사용하던 계정으로 로그인해
-            주세요.
+            이전 회사에서 TEAM·WELL을 이용하셨다면, 소속 확인과 휴대전화 인증을
+            마친 뒤 쓰던 계정을 새 회사에 연결할 수 있어요.
           </Hint>
         </>
       }
@@ -82,7 +82,7 @@ export default function SignupPage() {
         />
       )}
       {step === "account" && (
-        <AccountStep
+        <JoinStep
           signupToken={signupToken}
           onCompleted={() =>
             navigate("/login", {

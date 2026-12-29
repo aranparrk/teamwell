@@ -27,7 +27,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Google 로그인·가입·연결이 함께 쓰는 인증 API(AUTH 명세 002~004).
+ * Google 로그인·가입·재소속·연결이 함께 쓰는 인증 API(AUTH 명세 002~004).
  */
 @Tag(name = "AUTH Google 인증 API", description = "Google 인증 시작, Google 콜백, 인증 결과 교환")
 @Validated
@@ -60,7 +60,7 @@ public class GoogleLoginController {
     }
 
     @Operation(summary = "Google 인증 시작",
-            description = "로그인·가입·계정 연결 목적에 맞는 사람인지 확인하고 브라우저가 이동할 Google 주소를 줍니다.")
+            description = "로그인·가입·재소속·계정 연결 목적에 맞는 사람인지 확인하고 브라우저가 이동할 Google 주소를 줍니다.")
     @ApiResponse(responseCode = "409", description = "이미 Google이 연결된 계정 (INVALID_STATE)")
     @ApiResponse(responseCode = "429",
             description = "같은 IP에서 너무 많이 시작했거나 현재 비밀번호를 여러 번 틀림 (RATE_LIMITED)")
@@ -107,9 +107,10 @@ public class GoogleLoginController {
     }
 
     @Operation(summary = "Google 인증 결과 교환",
-            description = "콜백이 보관한 결과를 한 번만 꺼내 로그인하거나, 가입용 증표를 주거나, 본인 계정에 연결합니다.")
+            description = "콜백이 보관한 결과를 한 번만 꺼내 로그인하거나, 가입·재소속용 증표를 주거나, 본인 계정에 연결합니다.")
     @ApiResponse(responseCode = "409",
-            description = "다른 계정에 연결된 Google (DUPLICATE_RESOURCE), 이미 다른 Google이 연결된 계정 (INVALID_STATE)")
+            description = "다른 계정에 연결된 Google (DUPLICATE_RESOURCE), 이미 다른 Google이 연결된 계정이거나 "
+                    + "재소속하려는 계정에 이전 회사 소속이 남아 있음 (INVALID_STATE)")
     @PostMapping("/exchange")
     public ResponseEntity<DataResponse<GoogleExchangeResponse>> exchange(
             @Parameter(description = "CSRF 방어용 고정 헤더. 값은 1", example = "1")
