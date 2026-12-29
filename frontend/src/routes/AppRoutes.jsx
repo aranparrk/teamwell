@@ -7,6 +7,7 @@ import DevLoginPage from "../pages/auth/DevLoginPage";
 import GoogleCompletePage from "../pages/auth/google/GoogleCompletePage";
 import InvitationAcceptPage from "../pages/auth/invitation/InvitationAcceptPage";
 import LoginPage from "../pages/auth/LoginPage";
+import CompanyCodePage from "../pages/corp/CompanyCodePage";
 import EmployeeManagementPage from "../pages/corp/EmployeeManagementPage";
 import RoleManagementPage from "../pages/corp/RoleManagementPage";
 import PasswordResetPage from "../pages/auth/passwordReset/PasswordResetPage";
@@ -105,6 +106,7 @@ export default function AppRoutes() {
             path="employees/:employeeId"
             element={<EmployeeManagementPage />}
           />
+          <Route path="company-code" element={<CompanyCodePage />} />
           <Route path="roles" element={<RoleManagementPage />} />
           {placeholderRoutes("corp")}
         </Route>
