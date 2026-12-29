@@ -2,6 +2,8 @@ package com.teamwell.backend.examsubmission;
 
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import com.teamwell.backend.account.AccountRepository;
 import com.teamwell.backend.auth.AuthenticatedAccount;
@@ -74,7 +76,7 @@ public class ExamSubmissionReviewService {
         String reason = checkRequestShape(request);
         checkState(submission, action);
 
-        boolean manuallyEntered = action == ReviewAction.APPROVED && fillMissingValues(submission, request);
+        boolean manuallyEntered = action == ReviewAction.APPROVED && applyEnteredValues(submission, request);
 
         ExamSubmissionReview review = reviewRepository.saveAndFlush(new ExamSubmissionReview(
                 submission, accountRepository.getReferenceById(viewer.accountId()), action,
@@ -140,33 +142,43 @@ public class ExamSubmissionReviewService {
     }
 
     /**
-     * 기계가 못 읽은 검진일·판정을 요청 값으로 채운다. 이미 읽은 값은 바꾸지 않는다.
-     * 비어 있는데 입력도 없으면 승인할 수 없다.
+     * 승인할 때 검진일·판정을 요청 값으로 저장한다. 요청에 없는 값은 지금 값을 그대로 둔다.
+     * 빈 판정 목록은 보내지 않은 것과 같다. 저장한 뒤에도 값이 비어 있으면 승인할 수 없다.
      *
-     * @return 사람이 직접 채운 값이 하나라도 있으면 true
+     * @return 사람이 입력해 실제로 바뀐 값이 하나라도 있으면 true
      */
-    private boolean fillMissingValues(ExamSubmission submission, ExamSubmissionReviewRequest request) {
-        boolean dateMissing = submission.getExaminedOn() == null;
-        boolean judgmentMissing = judgmentRepository
-                .findByExamSubmissionIdInOrderByIdAsc(List.of(submission.getId())).isEmpty();
-        List<JudgmentCode> enteredJudgments = request.judgments() == null
-                ? List.of() : request.judgments().stream().distinct().toList();
+    private boolean applyEnteredValues(ExamSubmission submission, ExamSubmissionReviewRequest request) {
+        List<ExamSubmissionJudgment> saved = judgmentRepository
+                .findByExamSubmissionIdInOrderByIdAsc(List.of(submission.getId()));
+        Set<JudgmentCode> savedCodes = saved.stream().map(ExamSubmissionJudgment::getJudgmentCode)
+                .collect(Collectors.toSet());
+        Set<JudgmentCode> enteredCodes = request.judgments() == null
+                ? Set.of() : Set.copyOf(request.judgments());
 
-        if (dateMissing && request.examinedOn() == null) {
+        if (submission.getExaminedOn() == null && request.examinedOn() == null) {
             throw new BusinessException(ErrorCode.INVALID_STATE,
                     "검진일을 읽지 못했습니다. 원본을 보고 입력하거나 반려해 주세요.");
         }
-        if (judgmentMissing && enteredJudgments.isEmpty()) {
+        if (savedCodes.isEmpty() && enteredCodes.isEmpty()) {
             throw new BusinessException(ErrorCode.INVALID_STATE,
                     "판정을 읽지 못했습니다. 원본을 보고 입력하거나 반려해 주세요.");
         }
 
-        if (dateMissing) {
-            submission.fillExaminedOn(request.examinedOn());
+        boolean dateChanged = request.examinedOn() != null
+                && !request.examinedOn().equals(submission.getExaminedOn());
+        if (dateChanged) {
+            submission.changeExaminedOn(request.examinedOn());
         }
-        if (judgmentMissing) {
-            enteredJudgments.forEach(code -> judgmentRepository.save(new ExamSubmissionJudgment(submission, code)));
+        boolean judgmentsChanged = !enteredCodes.isEmpty() && !enteredCodes.equals(savedCodes);
+        if (judgmentsChanged) {
+            // 모두 지우고 다시 넣으면 중복 금지 제약에 걸릴 수 있어 달라진 것만 지우고 넣는다.
+            judgmentRepository.deleteAll(saved.stream()
+                    .filter(judgment -> !enteredCodes.contains(judgment.getJudgmentCode()))
+                    .toList());
+            request.judgments().stream().distinct()
+                    .filter(code -> !savedCodes.contains(code))
+                    .forEach(code -> judgmentRepository.save(new ExamSubmissionJudgment(submission, code)));
         }
-        return dateMissing || judgmentMissing;
+        return dateChanged || judgmentsChanged;
     }
 }

@@ -236,8 +236,8 @@ class ExamSubmissionReviewTest {
     }
 
     @Test
-    @DisplayName("UT-BE-HEALTH-034 못 읽은 검진일을 입력하고 승인하면 검진일이 저장되고, 기계가 읽은 값은 바꾸지 않는다")
-    void approveWithManualDateKeepsMachineValues() {
+    @DisplayName("UT-BE-HEALTH-034 못 읽은 검진일을 입력하고 승인하면 검진일이 저장되고, 읽은 값은 보낸 값으로 고친다")
+    void approveWithEnteredValuesReplacesMachineValues() {
         long noDate = support.insertSubmission(support.regularAssignmentId(
                 support.employeeIdByEmail("employee2@teamwell.test")),
                 support.accountIdByEmail("employee2@teamwell.test"), "2026-12-17 06:00:00", "SUCCEEDED", null,
@@ -250,17 +250,47 @@ class ExamSubmissionReviewTest {
 
         assertThat(jdbc.queryForObject("SELECT examined_on FROM exam_submissions WHERE id = ?", java.sql.Date.class,
                 noDate).toString()).isEqualTo("2026-10-05");
-        // 판정은 이미 읽혀 있으므로 보낸 값을 무시한다.
+        // 이미 읽은 판정도 보낸 값으로 고친다.
         assertThat(jdbc.queryForList(
                 "SELECT judgment_code FROM exam_submission_judgments WHERE exam_submission_id = ?",
-                String.class, noDate)).containsExactly("NORMAL_A");
+                String.class, noDate)).containsExactly("UNDER_TREATMENT");
         assertThat(manualFlag(noDate)).isTrue();
 
         // 다 읽힌 결과지를 입력 없이 승인하면 직접 입력 표시는 꺼져 있다.
-        review(submission, "{\"action\": \"APPROVED\", \"examinedOn\": \"2000-01-01\"}");
+        review(submission, "{\"action\": \"APPROVED\"}");
         assertThat(manualFlag(submission)).isFalse();
         assertThat(jdbc.queryForObject("SELECT examined_on FROM exam_submissions WHERE id = ?", java.sql.Date.class,
                 submission).toString()).isEqualTo("2026-11-20");
+    }
+
+    @Test
+    @DisplayName("UT-BE-HEALTH-208 승인할 때 읽은 값을 고치면 바뀌고 직접 입력 표시가 켜진다. 같은 값이면 켜지지 않는다")
+    void approveMarksManualOnlyWhenChanged() {
+        support.insertJudgment(submission, "NORMAL_B");
+
+        // 순서만 다르고 값이 같으면 바꾼 것이 아니다.
+        assertThat(review(submission, """
+                {"action": "APPROVED", "examinedOn": "2026-11-20",
+                 "judgments": ["NORMAL_B", "GENERAL_DISEASE_SUSPECTED"]}
+                """)).hasStatus(HttpStatus.CREATED);
+        assertThat(manualFlag(submission)).isFalse();
+
+        review(submission, "{\"action\": \"APPROVAL_REVOKED\", \"reason\": \"다시 확인\"}");
+        // 하나는 남기고, 하나는 지우고, 하나는 새로 넣는다. 빈 목록이 아닌 보낸 목록이 그대로 남는다.
+        assertThat(review(submission, """
+                {"action": "APPROVED", "examinedOn": "2026-11-19",
+                 "judgments": ["NORMAL_B", "UNDER_TREATMENT"]}
+                """)).hasStatus(HttpStatus.CREATED);
+
+        assertThat(jdbc.queryForList(
+                "SELECT judgment_code FROM exam_submission_judgments WHERE exam_submission_id = ?",
+                String.class, submission)).containsExactlyInAnyOrder("NORMAL_B", "UNDER_TREATMENT");
+        assertThat(jdbc.queryForObject("SELECT examined_on FROM exam_submissions WHERE id = ?", java.sql.Date.class,
+                submission).toString()).isEqualTo("2026-11-19");
+        assertThat(jdbc.queryForList(
+                "SELECT exam_info_manually_entered FROM exam_submission_reviews "
+                        + "WHERE exam_submission_id = ? AND action = 'APPROVED' ORDER BY id",
+                Boolean.class, submission)).containsExactly(false, true);
     }
 
     @Test

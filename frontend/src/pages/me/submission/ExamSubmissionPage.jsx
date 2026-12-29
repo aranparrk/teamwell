@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import styled from "styled-components";
 import { getErrorMessage } from "../../../api/errorMessage";
@@ -12,6 +12,7 @@ import Button from "../../../components/form/Button";
 import DatePicker from "../../../components/form/DatePicker";
 import FileUpload from "../../../components/form/FileUpload";
 import FormField from "../../../components/form/FormField";
+import Radio from "../../../components/form/Radio";
 import PageHeader from "../../../components/layout/PageHeader";
 import { usePageBreadcrumbs } from "../../../routes/usePageBreadcrumbs";
 import {
@@ -21,7 +22,8 @@ import {
 } from "../examScheduleUtils";
 import ConsentModal from "./ConsentModal";
 import { CONSENT_POLICY } from "./consentPolicy";
-import { formatFileSize, getFileError } from "./submissionFile";
+import PhotoList from "./PhotoList";
+import { formatFileSize, getFileError, getPhotoError } from "./submissionFile";
 import useExamAssignment from "./useExamAssignment";
 
 const Sections = styled.div`
@@ -51,6 +53,20 @@ const Summary = styled.dl`
 const Form = styled.form`
   display: grid;
   gap: var(--space-xl);
+`;
+
+const MethodGroup = styled.fieldset`
+  display: flex;
+  gap: var(--space-xl);
+  margin: 0;
+  padding: 0;
+  border: 0;
+
+  legend {
+    margin-block-end: var(--space-sm);
+    padding: 0;
+    font-weight: var(--font-weight-semibold);
+  }
 `;
 
 const Actions = styled.div`
@@ -90,20 +106,61 @@ function AssignmentSummary({ assignment }) {
   );
 }
 
+// 파일 입력칸은 고른 파일을 비우면 "선택된 파일 없음"이 보여서, 숨기고 버튼으로 연다.
+function PhotoPicker(props) {
+  const inputRef = useRef(null);
+  return (
+    <div>
+      <FileUpload {...props} ref={inputRef} hidden />
+      <Button
+        variant="secondary"
+        aria-describedby={props["aria-describedby"]}
+        onClick={() => inputRef.current.click()}
+      >
+        사진 추가
+      </Button>
+    </div>
+  );
+}
+
 function SubmissionForm({ assignment, onSubmitted, onCancel }) {
+  const [method, setMethod] = useState("pdf");
   const [file, setFile] = useState(null);
+  // 같은 파일을 두 번 골라도 목록에서 구분되게 사진마다 번호를 붙인다.
+  const [photoItems, setPhotoItems] = useState([]);
+  const nextPhotoId = useRef(0);
   const [fileError, setFileError] = useState(null);
   const [examinedOn, setExaminedOn] = useState(assignment.reportedExamOn ?? "");
   const [consentOpen, setConsentOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState(null);
 
+  const isPhoto = assignment.photoSubmissionEnabled && method === "photo";
+  const photos = photoItems.map((item) => item.file);
+
+  const changeMethod = (nextMethod) => {
+    setMethod(nextMethod);
+    // PDF 입력칸은 다시 그리면 비므로 고른 파일도 함께 비운다. 사진 목록은 남긴다.
+    setFile(null);
+    setFileError(null);
+    setSubmitError(null);
+  };
+
+  const changePhotos = (nextItems) => {
+    setPhotoItems(nextItems);
+    setFileError(
+      nextItems.length > 0
+        ? getPhotoError(nextItems.map((item) => item.file))
+        : null,
+    );
+  };
+
   const handleAgree = async () => {
     setSubmitting(true);
     setSubmitError(null);
     try {
       const submission = await submitExamResult(assignment.assignmentId, {
-        file,
+        ...(isPhoto ? { photos } : { file }),
         examinedOn,
         consentPolicyVersion: CONSENT_POLICY.version,
       });
@@ -120,7 +177,7 @@ function SubmissionForm({ assignment, onSubmitted, onCancel }) {
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
-          const error = getFileError(file);
+          const error = isPhoto ? getPhotoError(photos) : getFileError(file);
           setFileError(error);
           if (!error) {
             setSubmitError(null);
@@ -128,25 +185,72 @@ function SubmissionForm({ assignment, onSubmitted, onCancel }) {
           }
         }}
       >
-        <FormField
-          label="검진 결과지"
-          required
-          error={fileError}
-          helperText={
-            file
-              ? `선택한 파일 크기 ${formatFileSize(file.size)}`
-              : "PDF 파일 1개, 10MB 이하"
-          }
-        >
-          <FileUpload
-            accept="application/pdf"
-            onChange={(event) => {
-              const selected = event.target.files[0] ?? null;
-              setFile(selected);
-              setFileError(selected ? getFileError(selected) : null);
-            }}
-          />
-        </FormField>
+        {assignment.photoSubmissionEnabled && (
+          <MethodGroup>
+            <legend>제출 방식</legend>
+            <Radio
+              name="submissionMethod"
+              label="PDF 파일"
+              checked={!isPhoto}
+              onChange={() => changeMethod("pdf")}
+            />
+            <Radio
+              name="submissionMethod"
+              label="사진"
+              checked={isPhoto}
+              onChange={() => changeMethod("photo")}
+            />
+          </MethodGroup>
+        )}
+        {isPhoto ? (
+          <>
+            <FormField
+              key="photo"
+              label="검진 결과지"
+              required
+              error={fileError}
+              helperText="JPG·PNG 최대 10장, 한 장 10MB, 합계 50MB 이하. 목록 순서대로 한 파일로 합쳐요."
+            >
+              <PhotoPicker
+                accept="image/jpeg,image/png"
+                multiple
+                onChange={(event) => {
+                  const added = Array.from(event.target.files, (photo) => ({
+                    id: nextPhotoId.current++,
+                    file: photo,
+                  }));
+                  // 뺀 사진을 다시 고를 수 있게 입력값을 비운다.
+                  event.target.value = "";
+                  changePhotos([...photoItems, ...added]);
+                }}
+              />
+            </FormField>
+            {photoItems.length > 0 && (
+              <PhotoList items={photoItems} onChange={changePhotos} />
+            )}
+          </>
+        ) : (
+          <FormField
+            key="pdf"
+            label="검진 결과지"
+            required
+            error={fileError}
+            helperText={
+              file
+                ? `선택한 파일 크기 ${formatFileSize(file.size)}`
+                : "PDF 파일 1개, 10MB 이하"
+            }
+          >
+            <FileUpload
+              accept="application/pdf"
+              onChange={(event) => {
+                const selected = event.target.files[0] ?? null;
+                setFile(selected);
+                setFileError(selected ? getFileError(selected) : null);
+              }}
+            />
+          </FormField>
+        )}
         <FormField
           label="검진일 (선택)"
           helperText="결과지에 적힌 검진 날짜예요. 모르면 비워 두세요."
@@ -166,6 +270,11 @@ function SubmissionForm({ assignment, onSubmitted, onCancel }) {
       {consentOpen && (
         <ConsentModal
           submitting={submitting}
+          submittingMessage={
+            isPhoto
+              ? "사진을 한 파일로 합치고 있어요. 잠시만 기다려 주세요."
+              : undefined
+          }
           errorMessage={submitError}
           onClose={() => setConsentOpen(false)}
           onAgree={handleAgree}
@@ -212,7 +321,16 @@ export default function ExamSubmissionPage() {
                   결과지를 접수했어요. 내용을 읽은 뒤 보건 담당자가 확인해요.
                 </Alert>
                 <Actions>
-                  <Button onClick={goHome}>나의 건강 홈으로</Button>
+                  <Button variant="secondary" onClick={goHome}>
+                    나의 건강 홈으로
+                  </Button>
+                  <Button
+                    onClick={() =>
+                      navigate(`/me/exams/${assignmentId}/submissions`)
+                    }
+                  >
+                    제출 현황 보기
+                  </Button>
                 </Actions>
               </Card>
             ) : (

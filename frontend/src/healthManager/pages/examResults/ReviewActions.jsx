@@ -44,6 +44,7 @@ function getAvailability(detail) {
  * 결과지 승인·반려·승인 취소 버튼과 입력 칸.
  * 서버 답이 오기 전에는 모든 버튼을 막아 두 번 눌리지 않게 한다.
  * 기계가 검진일이나 판정을 못 읽었으면 원본을 보고 직접 입력한 뒤 승인한다.
+ * 읽은 값이 틀렸으면 "읽은 값 고치기"로 고치며, 바꾼 값만 보낸다.
  * @param {{ detail: object, onReviewed: (message: string) => void }} props
  */
 export default function ReviewActions({ detail, onReviewed }) {
@@ -56,11 +57,28 @@ export default function ReviewActions({ detail, onReviewed }) {
   const [reason, setReason] = useState("");
   const [examinedOn, setExaminedOn] = useState("");
   const [judgments, setJudgments] = useState([]);
+  const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   const needsDate = detail.examinedOn == null;
   const needsJudgments = detail.judgments.length === 0;
+  const hasReadValues = !needsDate || !needsJudgments;
+  const showDate = needsDate || editing;
+  const showJudgments = needsJudgments || editing;
+
+  const startEditing = () => {
+    if (!needsDate) setExaminedOn(detail.examinedOn);
+    if (!needsJudgments) setJudgments(detail.judgments);
+    setEditing(true);
+    setError("");
+  };
+
+  // 고치던 값은 보내지 않고, 다시 열면 읽은 값으로 새로 채워져요.
+  const cancelEditing = () => {
+    setEditing(false);
+    setError("");
+  };
 
   const submit = async (review, doneMessage) => {
     setBusy(true);
@@ -76,17 +94,31 @@ export default function ReviewActions({ detail, onReviewed }) {
   };
 
   const approve = () => {
-    if (needsDate && !examinedOn) {
-      setError("검진일을 읽지 못했어요. 원본을 보고 입력하거나 반려해 주세요.");
+    if (showDate && !examinedOn) {
+      setError(
+        needsDate
+          ? "검진일을 읽지 못했어요. 원본을 보고 입력하거나 반려해 주세요."
+          : "검진일을 비운 채로는 승인할 수 없어요.",
+      );
       return;
     }
-    if (needsJudgments && judgments.length === 0) {
-      setError("판정을 읽지 못했어요. 원본을 보고 고르거나 반려해 주세요.");
+    if (showJudgments && judgments.length === 0) {
+      setError(
+        needsJudgments
+          ? "판정을 읽지 못했어요. 원본을 보고 고르거나 반려해 주세요."
+          : "판정을 모두 지운 채로는 승인할 수 없어요.",
+      );
       return;
     }
     const review = { action: "APPROVED" };
-    if (needsDate) review.examinedOn = examinedOn;
-    if (needsJudgments) review.judgments = judgments;
+    if (showDate && examinedOn !== detail.examinedOn) {
+      review.examinedOn = examinedOn;
+    }
+    // 판정은 순서가 달라도 내용이 같으면 바꾸지 않은 거예요.
+    const judgmentsChanged =
+      judgments.length !== detail.judgments.length ||
+      judgments.some((code) => !detail.judgments.includes(code));
+    if (showJudgments && judgmentsChanged) review.judgments = judgments;
     submit(review, "승인했어요. 직원에게 알림은 가지 않아요.");
   };
 
@@ -122,13 +154,29 @@ export default function ReviewActions({ detail, onReviewed }) {
       <SectionTitle>결과지 처리</SectionTitle>
       {hint && <Muted>{hint}</Muted>}
 
-      {canReview && (needsDate || needsJudgments) && (
+      {canReview && hasReadValues && (
+        <Row>
+          {editing ? (
+            <Button variant="ghost" disabled={busy} onClick={cancelEditing}>
+              취소
+            </Button>
+          ) : (
+            <Button variant="secondary" disabled={busy} onClick={startEditing}>
+              읽은 값 고치기
+            </Button>
+          )}
+        </Row>
+      )}
+
+      {canReview && (showDate || showJudgments) && (
         <Stack $gap="sm">
-          <Alert tone="warning">
-            기계가 읽지 못한 값이 있어요. 원본 PDF를 보고 직접 입력한 뒤 승인할
-            수 있어요.
-          </Alert>
-          {needsDate && (
+          {(needsDate || needsJudgments) && (
+            <Alert tone="warning">
+              기계가 읽지 못한 값이 있어요. 원본 PDF를 보고 직접 입력한 뒤
+              승인할 수 있어요.
+            </Alert>
+          )}
+          {showDate && (
             <FormField label="검진일 (직접 입력)" required>
               <DatePicker
                 value={examinedOn}
@@ -137,7 +185,7 @@ export default function ReviewActions({ detail, onReviewed }) {
               />
             </FormField>
           )}
-          {needsJudgments && (
+          {showJudgments && (
             <fieldset>
               <legend>판정 (직접 입력, 여러 개 선택 가능)</legend>
               <Stack $gap="sm">

@@ -51,7 +51,7 @@ const Track = styled.span`
     inline-size: var(--chart-length);
     content: "";
     border-radius: var(--radius-full);
-    background: var(--color-brand);
+    background: var(--color-chart-1);
   }
 `;
 

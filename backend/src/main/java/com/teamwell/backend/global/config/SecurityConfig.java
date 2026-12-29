@@ -66,6 +66,7 @@ public class SecurityConfig {
                     auth.requestMatchers(HttpMethod.POST, "/api/v1/auth/token/refresh").permitAll();  // Access Token이 만료된 뒤 쿠키로 부른다
                     auth.requestMatchers(HttpMethod.POST, "/api/v1/auth/logout").permitAll();  // Access Token이 만료돼도 쿠키로 로그아웃할 수 있게 연다
                     auth.requestMatchers(HttpMethod.POST, "/api/v1/auth/affiliations/verify").permitAll();  // 가입 전이라 토큰이 없다
+                    auth.requestMatchers(HttpMethod.POST, "/api/v1/auth/invitations/verify").permitAll();  // 초대 메일 링크로 들어와 토큰이 없다
                     auth.requestMatchers(HttpMethod.POST, "/api/v1/auth/sms-verifications",
                             "/api/v1/auth/sms-verifications/confirm").permitAll();  // 가입 전이라 소속 확인 증표로 확인한다
                     auth.requestMatchers(HttpMethod.GET, "/api/v1/auth/terms").permitAll();  // 가입 전에 약관을 읽는다
@@ -73,6 +74,10 @@ public class SecurityConfig {
                     auth.requestMatchers(HttpMethod.POST, "/api/v1/auth/password-resets",
                             "/api/v1/auth/password-resets/resend",
                             "/api/v1/auth/password-resets/complete").permitAll();  // 비밀번호를 잊어 로그인할 수 없을 때 부른다
+                    auth.requestMatchers(HttpMethod.POST, "/api/v1/auth/google/authorizations",
+                            "/api/v1/auth/google/exchange",
+                            "/api/v1/auth/registrations/google").permitAll();  // Google 로그인·가입. 계정 연결은 서비스에서 로그인을 확인한다
+                    auth.requestMatchers(HttpMethod.GET, "/api/v1/auth/google/callback").permitAll();  // Google이 브라우저를 돌려보내는 주소
                     if (local) {
                         // local이 아니면 이 줄이 없으므로 개발용 주소도 "로그인 필요"로 남는다.
                         auth.requestMatchers(DEV_PATH).permitAll();

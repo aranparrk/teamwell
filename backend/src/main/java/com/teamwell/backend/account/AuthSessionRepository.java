@@ -28,4 +28,12 @@ public interface AuthSessionRepository extends JpaRepository<AuthSession, Long> 
     @Modifying
     @Query("UPDATE AuthSession s SET s.revokedAt = :now WHERE s.account.id = :accountId AND s.revokedAt IS NULL")
     void revokeAllByAccountId(Long accountId, LocalDateTime now);
+
+    /** 지금 쓰는 세션만 남기고 이 계정의 다른 로그인 세션을 모두 폐기한다. */
+    @Modifying
+    @Query("""
+            UPDATE AuthSession s SET s.revokedAt = :now
+            WHERE s.account.id = :accountId AND s.id <> :currentSessionId AND s.revokedAt IS NULL
+            """)
+    void revokeOthersByAccountId(Long accountId, Long currentSessionId, LocalDateTime now);
 }

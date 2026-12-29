@@ -2,14 +2,19 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { login } from "../../api/authApi";
+import { login, startGoogleAuthorization } from "../../api/authApi";
 import { AuthContext } from "../../auth/AuthContext";
 import { ROLES } from "../../auth/roles";
 import ThemeProvider from "../../theme/ThemeProvider";
+import redirectToGoogle from "./google/redirectToGoogle";
 import LoginPage from "./LoginPage";
 
 // 서버를 부르지 않고 로그인 API 결과를 직접 정한다.
-vi.mock("../../api/authApi", () => ({ login: vi.fn() }));
+vi.mock("../../api/authApi", () => ({
+  login: vi.fn(),
+  startGoogleAuthorization: vi.fn(),
+}));
+vi.mock("./google/redirectToGoogle", () => ({ default: vi.fn() }));
 
 function renderLoginPage(signIn = vi.fn()) {
   // AuthLayout의 로고가 테마(라이트·다크)를 읽으므로 ThemeProvider로 감싼다.
@@ -44,7 +49,7 @@ async function submit(email, password) {
 
 describe("로그인 화면", () => {
   beforeEach(() => {
-    vi.mocked(login).mockReset();
+    vi.resetAllMocks();
   });
 
   it("UT-FE-AUTH-001 로그인에 성공하면 로그인 상태로 바꾸고 역할의 첫 화면으로 간다", async () => {
@@ -93,5 +98,47 @@ describe("로그인 화면", () => {
     expect(passwordInput).toHaveFocus();
     expect(screen.getByLabelText(/이메일/)).toHaveValue("hr@teamwell.test");
     expect(signIn).not.toHaveBeenCalled();
+  });
+
+  it("UT-FE-AUTH-034 Google로 로그인을 누르면 서버가 준 Google 주소로 이동한다", async () => {
+    vi.mocked(startGoogleAuthorization).mockResolvedValue({
+      authorizationUrl: "https://accounts.google.test/auth",
+    });
+    renderLoginPage();
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Google로 로그인" }),
+    );
+
+    expect(startGoogleAuthorization).toHaveBeenCalledWith({ purpose: "LOGIN" });
+    expect(redirectToGoogle).toHaveBeenCalledWith(
+      "https://accounts.google.test/auth",
+    );
+  });
+
+  it("UT-FE-AUTH-035 Google 인증을 시작하지 못하면 이유를 보여 주고 버튼을 다시 누를 수 있다", async () => {
+    vi.mocked(startGoogleAuthorization).mockRejectedValue({
+      response: {
+        data: {
+          error: {
+            code: "SERVICE_UNAVAILABLE",
+            message: "Google 로그인을 사용할 수 없습니다.",
+          },
+        },
+      },
+    });
+    renderLoginPage();
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Google로 로그인" }),
+    );
+
+    expect(
+      await screen.findByText("Google 로그인을 사용할 수 없습니다."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Google로 로그인" }),
+    ).toBeEnabled();
+    expect(redirectToGoogle).not.toHaveBeenCalled();
   });
 });

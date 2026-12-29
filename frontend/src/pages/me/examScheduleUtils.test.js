@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { getDaysLeft, pickCurrentAssignment } from "./examScheduleUtils";
+import {
+  getDaysLeft,
+  getExamDateError,
+  pickCurrentAssignment,
+} from "./examScheduleUtils";
 
 describe("getDaysLeft", () => {
   const today = new Date(2026, 11, 22, 15, 30);
@@ -41,5 +45,19 @@ describe("pickCurrentAssignment", () => {
 
     expect(pickCurrentAssignment(items)).toBeNull();
     expect(pickCurrentAssignment([])).toBeNull();
+  });
+});
+
+describe("getExamDateError", () => {
+  it("UT-FE-EMP-050 오늘과 지난 날짜는 통과하고 빈 값과 내일은 막는다", () => {
+    // 한국 오전 8시는 UTC로 전날이라, 날짜를 UTC로 세면 오늘이 막힌다.
+    const today = new Date(2026, 11, 22, 8, 0);
+
+    expect(getExamDateError("2026-12-22", today)).toBeNull();
+    expect(getExamDateError("2025-09-12", today)).toBeNull();
+    expect(getExamDateError("2026-12-23", today)).toBe(
+      "검진일은 오늘이나 지난 날짜로 입력해 주세요.",
+    );
+    expect(getExamDateError("", today)).toBe("검진일을 입력해 주세요.");
   });
 });
