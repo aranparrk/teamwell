@@ -68,6 +68,11 @@ const STATUS_OPTIONS = Object.entries(STATUS_LABELS).map(([value, label]) => ({
 const CONFIRMABLE_STATUS_OPTIONS = STATUS_OPTIONS.filter(
   ({ value }) => value !== "PENDING_CONFIRMATION",
 );
+const PENDING_CONFIRMATION_OPTION = {
+  value: "PENDING_CONFIRMATION",
+  label: STATUS_LABELS.PENDING_CONFIRMATION,
+  disabled: true,
+};
 const REVIEW_OPTIONS = Object.entries(REVIEW_LABELS).map(([value, label]) => ({
   value,
   label,
@@ -239,7 +244,11 @@ export default function CorpExamAssignmentsPage() {
         <Select
           aria-label={`${item.employeeName} 수검 상태`}
           value={item.attendanceStatus}
-          options={CONFIRMABLE_STATUS_OPTIONS}
+          options={
+            item.attendanceStatus === "PENDING_CONFIRMATION"
+              ? [PENDING_CONFIRMATION_OPTION, ...CONFIRMABLE_STATUS_OPTIONS]
+              : CONFIRMABLE_STATUS_OPTIONS
+          }
           disabled={working}
           onChange={(event) =>
             updateAttendanceStatus(item.assignmentId, event.target.value)

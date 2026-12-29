@@ -187,4 +187,25 @@ describe("CORP-07 검진 대상 관리", () => {
     ).toBeInTheDocument();
     expect(status).toHaveValue("NOT_EXAMINED");
   });
+
+  it("UT-FE-CORP-017 확인 대기 상태를 비활성 옵션으로 현재 값에 표시한다", async () => {
+    getCorpExamAssignments.mockResolvedValue({
+      items: [{ ...ITEM, attendanceStatus: "PENDING_CONFIRMATION" }],
+      page: 0,
+      size: 20,
+      totalCount: 1,
+      totalPages: 1,
+    });
+    renderPage();
+
+    const status = await screen.findByRole("combobox", {
+      name: "홍길동 수검 상태",
+    });
+    const pendingOption = status.querySelector(
+      'option[value="PENDING_CONFIRMATION"]',
+    );
+    expect(status).toHaveValue("PENDING_CONFIRMATION");
+    expect(pendingOption).toHaveTextContent("확인 대기");
+    expect(pendingOption).toBeDisabled();
+  });
 });

@@ -24,12 +24,15 @@ import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class CorpExamAssignmentService {
 
+    private static final Logger log = LoggerFactory.getLogger(CorpExamAssignmentService.class);
     private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
     private final AccountRepository accountRepository;
     private final EmployeeRepository employeeRepository;
@@ -142,7 +145,12 @@ public class CorpExamAssignmentService {
         if (assignment.getExamType() != ExamType.REGULAR) {
             throw new BusinessException(ErrorCode.INVALID_STATE);
         }
-        assignment.confirmAttendance(attendanceStatus, LocalDateTime.now(ZoneOffset.UTC));
+        AttendanceStatus previousStatus = assignment.getAttendanceStatus();
+        if (previousStatus != attendanceStatus) {
+            assignment.confirmAttendance(attendanceStatus, LocalDateTime.now(ZoneOffset.UTC));
+        }
+        log.info("정기검진 수검 상태 확정: accountId={}, assignmentId={}, previousStatus={}, newStatus={}",
+                principal.accountId(), assignmentId, previousStatus, attendanceStatus);
         ExamSubmission submission = submissionRepository
                 .findFirstByExamAssignmentIdOrderBySubmittedAtDescIdDesc(assignmentId).orElse(null);
         CorpExamReviewStatus status = CorpExamReviewStatus.NOT_SUBMITTED;
