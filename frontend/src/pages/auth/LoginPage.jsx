@@ -120,6 +120,11 @@ export default function LoginPage() {
       {location.state?.signupCompleted && !errorMessage && (
         <Alert tone="success">가입이 완료되었습니다.</Alert>
       )}
+      {location.state?.reaffiliationCompleted && !errorMessage && (
+        <Alert tone="success">
+          쓰던 계정이 새 회사에 연결되었습니다. 다시 로그인해 주세요.
+        </Alert>
+      )}
       {location.state?.passwordResetCompleted && !errorMessage && (
         <Alert tone="success">비밀번호가 변경되었습니다.</Alert>
       )}

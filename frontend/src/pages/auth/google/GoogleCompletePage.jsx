@@ -1,14 +1,19 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import styled from "styled-components";
-import { exchangeGoogleResult, registerWithGoogle } from "../../../api/authApi";
+import {
+  exchangeGoogleResult,
+  reaffiliate,
+  registerWithGoogle,
+} from "../../../api/authApi";
 import { getErrorCode, getErrorMessage } from "../../../api/errorMessage";
 import { useAuth } from "../../../auth/AuthContext";
 import { getHomePath } from "../../../auth/roles";
 import EmptyState from "../../../components/feedback/EmptyState";
 import Spinner from "../../../components/feedback/Spinner";
 import AuthLayout from "../../../layouts/AuthLayout";
-import AccountStep from "../signup/AccountStep";
+import useReaffiliationFinish from "../reaffiliation/useReaffiliationFinish";
+import JoinStep from "../signup/JoinStep";
 
 const NextLink = styled(Link)`
   font-weight: var(--font-weight-semibold);
@@ -28,16 +33,17 @@ const PROFILE_REJECTED_MESSAGE =
   "입력한 내 정보를 다시 확인해야 해요. 초대 메일에 있는 링크를 다시 눌러 주세요.";
 
 /**
- * Google에서 돌아오는 화면(API-AUTH-003이 보내는 주소). 결과를 한 번 교환해 로그인·가입·연결을 마무리한다.
- * 가입하다가 취소하거나 실패하면 문자 인증부터 다시 하지 않도록 계정 만들기 단계를 이 화면에서 이어서 보여 준다.
+ * Google에서 돌아오는 화면(API-AUTH-003이 보내는 주소). 결과를 한 번 교환해 로그인·가입·재소속·연결을 마무리한다.
+ * 가입이나 재소속을 하다가 취소하거나 실패하면 문자 인증부터 다시 하지 않도록 마지막 단계를 이 화면에서 이어서 보여 준다.
  */
 export default function GoogleCompletePage() {
   const { status, signIn } = useAuth();
   const navigate = useNavigate();
+  const finishReaffiliation = useReaffiliationFinish();
   const requested = useRef(false);
   // 이어서 할 수 없을 때의 안내: { message, link }
   const [failure, setFailure] = useState(null);
-  // 가입을 이어서 할 때 필요한 값: { signupToken, registrationType, consents, profile, message }
+  // 가입이나 재소속을 이어서 할 때 필요한 값: { purpose, signupToken, registrationType, consents, profile, message }
   const [signup, setSignup] = useState(null);
 
   useEffect(() => {
@@ -49,8 +55,16 @@ export default function GoogleCompletePage() {
     requested.current = true;
 
     async function finishSignup(result) {
-      const { signupToken, googleProofToken, consents, profile } = result;
+      const { signupToken, consents, profile } = result;
       try {
+        if (result.purpose === "REAFFILIATION") {
+          const { accountProofToken } = result;
+          finishReaffiliation(
+            await reaffiliate({ signupToken, accountProofToken, profile }),
+          );
+          return;
+        }
+        const { googleProofToken } = result;
         await registerWithGoogle({
           signupToken,
           googleProofToken,
@@ -87,9 +101,15 @@ export default function GoogleCompletePage() {
         navigate(getHomePath(result.login.role), { replace: true });
       } else if (result.status === "LINKED") {
         navigate("/my-page", { replace: true, state: { googleLinked: true } });
-      } else if (result.status === "SIGNUP_VERIFIED") {
+      } else if (
+        result.status === "SIGNUP_VERIFIED" ||
+        result.status === "REAFFILIATION_VERIFIED"
+      ) {
         await finishSignup(result);
-      } else if (result.purpose === "SIGNUP") {
+      } else if (
+        result.purpose === "SIGNUP" ||
+        result.purpose === "REAFFILIATION"
+      ) {
         setSignup({ ...result, message: UNFINISHED_MESSAGES[result.status] });
       } else {
         setFailure({
@@ -100,7 +120,7 @@ export default function GoogleCompletePage() {
     }
 
     finish();
-  }, [status, signIn, navigate]);
+  }, [status, signIn, navigate, finishReaffiliation]);
 
   if (failure) {
     return (
@@ -121,9 +141,10 @@ export default function GoogleCompletePage() {
     return (
       <AuthLayout
         title="회원가입"
-        description="약관에 동의하고 계정을 만들어 주세요."
+        description="새 계정을 만들거나 쓰던 계정을 연결해 주세요."
       >
-        <AccountStep
+        <JoinStep
+          initialExisting={signup.purpose === "REAFFILIATION"}
           signupToken={signup.signupToken}
           profile={signup.profile ?? undefined}
           initialConsents={signup.consents ?? undefined}

@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   exchangeGoogleResult,
   getTerms,
+  reaffiliate,
   registerWithGoogle,
   startGoogleAuthorization,
 } from "../../../api/authApi";
@@ -20,6 +21,7 @@ import redirectToGoogle from "./redirectToGoogle";
 vi.mock("../../../api/authApi", () => ({
   exchangeGoogleResult: vi.fn(),
   getTerms: vi.fn(),
+  reaffiliate: vi.fn(),
   registerWithGoogle: vi.fn(),
   startGoogleAuthorization: vi.fn(),
 }));
@@ -55,6 +57,7 @@ function page(status, signIn) {
               />
               <Route path="/login" element={<LoginPage />} />
               <Route path="/signup" element={<p>회원가입 화면</p>} />
+              <Route path="/corp" element={<p>기업 관리 화면</p>} />
               <Route path="/me" element={<p>나의 건강 화면</p>} />
               <Route path="/my-page" element={<p>마이페이지 화면</p>} />
             </Routes>
@@ -220,5 +223,62 @@ describe("Google 인증 완료 화면", () => {
     });
     renderPage("authenticated");
     expect(await screen.findByText("마이페이지 화면")).toBeInTheDocument();
+  });
+
+  it("UT-FE-AUTH-053 Google로 본인 확인이 끝나면 바로 새 회사에 연결하고, 최초 담당자면 로그인되어 첫 화면으로 간다", async () => {
+    const login = {
+      accessToken: "fake-access-token",
+      role: ROLES.COMPANY_ADMIN,
+    };
+    const profile = { phoneNumber: "01000000000" };
+    exchangeGoogleResult.mockResolvedValue({
+      status: "REAFFILIATION_VERIFIED",
+      purpose: "REAFFILIATION",
+      signupToken: "fake-signup-token",
+      registrationType: "FIRST_COMPANY_ADMIN",
+      profile,
+      accountProofToken: "fake-account-proof",
+    });
+    reaffiliate.mockResolvedValue({ accountId: 1, login });
+    const { signIn } = renderPage();
+
+    expect(await screen.findByText("기업 관리 화면")).toBeInTheDocument();
+    expect(reaffiliate).toHaveBeenCalledTimes(1);
+    expect(reaffiliate).toHaveBeenCalledWith({
+      signupToken: "fake-signup-token",
+      accountProofToken: "fake-account-proof",
+      profile,
+    });
+    expect(signIn).toHaveBeenCalledWith(login);
+  });
+
+  it("UT-FE-AUTH-054 재소속하다 Google을 취소하면 쓰던 계정 연결 단계로 돌아가 다시 시도할 수 있다", async () => {
+    const user = userEvent.setup();
+    exchangeGoogleResult.mockResolvedValue({
+      status: "CANCELLED",
+      purpose: "REAFFILIATION",
+      signupToken: "fake-signup-token",
+      registrationType: "EMPLOYEE",
+      consents: null,
+      profile: null,
+    });
+    startGoogleAuthorization.mockResolvedValue({
+      authorizationUrl: "https://accounts.google.test/auth",
+    });
+    renderPage();
+
+    expect(
+      await screen.findByText("Google 인증을 취소했어요."),
+    ).toBeInTheDocument();
+    await user.click(
+      screen.getByRole("button", { name: "Google로 확인하고 연결" }),
+    );
+
+    expect(startGoogleAuthorization).toHaveBeenCalledWith({
+      purpose: "REAFFILIATION",
+      signupToken: "fake-signup-token",
+      profile: undefined,
+    });
+    expect(reaffiliate).not.toHaveBeenCalled();
   });
 });

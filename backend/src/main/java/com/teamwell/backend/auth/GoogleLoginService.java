@@ -25,7 +25,7 @@ import org.springframework.util.StringUtils;
  * Google 인증의 시작(API-AUTH-002), 콜백(003), 결과 교환(004)을 처리한다.
  * <p>
  * 시작할 때 만든 요청은 서버에 보관하고 열쇠만 브라우저 쿠키로 준다. 콜백은 결과를 다시 보관하고 화면으로 돌려보내며,
- * 화면이 결과를 받아 갈 때 로그인·가입 준비·연결을 한다. 토큰과 개인정보가 주소(URL)에 남지 않게 하려는 순서다.
+ * 화면이 결과를 받아 갈 때 로그인·가입 준비·재소속 본인 확인·연결을 한다. 토큰과 개인정보가 주소(URL)에 남지 않게 하려는 순서다.
  */
 @Service
 public class GoogleLoginService {
@@ -45,6 +45,7 @@ public class GoogleLoginService {
     private final SignupTokenProvider signupTokenProvider;
     private final AuthService authService;
     private final CurrentPasswordVerifier currentPasswordVerifier;
+    private final ReaffiliationService reaffiliationService;
     private final AccountRepository accountRepository;
     private final OneTimeStore<Flow> flows;
     private final OneTimeStore<Result> results;
@@ -52,7 +53,8 @@ public class GoogleLoginService {
 
     public GoogleLoginService(GoogleOAuthClient googleOAuthClient, GoogleProofTokenProvider googleProofTokenProvider,
             SignupTokenProvider signupTokenProvider, AuthService authService,
-            CurrentPasswordVerifier currentPasswordVerifier, AccountRepository accountRepository,
+            CurrentPasswordVerifier currentPasswordVerifier, ReaffiliationService reaffiliationService,
+            AccountRepository accountRepository,
             @Value("${teamwell.auth.google.flow-expiration}") Duration flowExpiration,
             @Value("${teamwell.auth.google.result-expiration}") Duration resultExpiration,
             @Value("${teamwell.auth.google.max-starts-per-ip}") int maxStartsPerIp,
@@ -62,6 +64,7 @@ public class GoogleLoginService {
         this.signupTokenProvider = signupTokenProvider;
         this.authService = authService;
         this.currentPasswordVerifier = currentPasswordVerifier;
+        this.reaffiliationService = reaffiliationService;
         this.accountRepository = accountRepository;
         Clock clock = Clock.systemUTC();
         this.flows = new OneTimeStore<>(flowExpiration, clock);
@@ -89,7 +92,8 @@ public class GoogleLoginService {
 
         Flow flow = switch (request.purpose()) {
             case LOGIN -> new Flow(GooglePurpose.LOGIN, authorizationRequest, null, null);
-            case SIGNUP -> new Flow(GooglePurpose.SIGNUP, authorizationRequest, null, createSignupDraft(request));
+            case SIGNUP, REAFFILIATION ->
+                    new Flow(request.purpose(), authorizationRequest, null, createSignupDraft(request));
             case LINK -> {
                 checkLinkable(principal, request.currentPassword());
                 yield new Flow(GooglePurpose.LINK, authorizationRequest, principal, null);
@@ -105,7 +109,7 @@ public class GoogleLoginService {
         SignupTokenProvider.VerifiedToken token = signupTokenProvider.parse(request.signupToken());
         RegistrationType type = token.invitationId() != null
                 ? RegistrationType.FIRST_COMPANY_ADMIN : RegistrationType.EMPLOYEE;
-        // 약관과 명부 정보는 보관만 하고, 맞는지는 가입할 때(API-AUTH-014) 확인한다.
+        // 약관과 명부 정보는 보관만 하고, 맞는지는 가입·재소속할 때(API-AUTH-014·016) 확인한다.
         return new SignupDraft(request.signupToken(), type, request.consents(), request.profile());
     }
 
@@ -159,10 +163,10 @@ public class GoogleLoginService {
      * 보관한 결과를 한 번만 꺼내 목적대로 처리한다.
      *
      * @throws BusinessException 401 AUTH_REQUIRED: 없는·만료된·이미 쓴 결과, 연결 중에 로그아웃함
-     *                           401 INVALID_CREDENTIALS: 로그인인데 이 Google이 연결된 계정이 없음
-     *                           403 FORBIDDEN: 비활성 계정, 또는 운영자가 아닌데 현재 소속이 없음
+     *                           401 INVALID_CREDENTIALS: 로그인·재소속인데 이 Google이 연결된 계정이 없음
+     *                           403 FORBIDDEN: 비활성 계정, 로그인인데 현재 소속이 없음, 재소속인데 운영자 계정
      *                           409 DUPLICATE_RESOURCE: 다른 계정에 이미 연결된 Google
-     *                           409 INVALID_STATE: 이미 다른 Google이 연결된 계정
+     *                           409 INVALID_STATE: 이미 다른 Google이 연결된 계정, 재소속인데 이전 소속이 남아 있음
      */
     @Transactional
     public ExchangeResult exchange(String resultKey) {
@@ -170,7 +174,7 @@ public class GoogleLoginService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.AUTH_REQUIRED, INVALID_RESULT_MESSAGE));
         Flow flow = result.flow();
 
-        if (flow.purpose() == GooglePurpose.SIGNUP) {
+        if (flow.signupDraft() != null) {
             return new ExchangeResult(toSignupResponse(result), null);
         }
         if (result.failure() != null) {
@@ -188,16 +192,28 @@ public class GoogleLoginService {
     /** 취소·실패해도 문자 인증부터 다시 하지 않도록 시작할 때 맡긴 값을 함께 돌려준다. */
     private GoogleExchangeResponse toSignupResponse(Result result) {
         SignupDraft draft = result.flow().signupDraft();
-        boolean verified = result.failure() == null;
+        GooglePurpose purpose = result.flow().purpose();
+        GoogleExchangeStatus status = result.failure();
+        String googleProofToken = null;
+        String accountProofToken = null;
+        if (status == null && purpose == GooglePurpose.SIGNUP) {
+            status = GoogleExchangeStatus.SIGNUP_VERIFIED;
+            googleProofToken = googleProofTokenProvider.createToken(result.identity(), draft.signupToken());
+        } else if (status == null) {
+            status = GoogleExchangeStatus.REAFFILIATION_VERIFIED;
+            accountProofToken = reaffiliationService.verifyGoogleIdentity(result.identity().subject())
+                    .accountProofToken();
+        }
         return new GoogleExchangeResponse(
-                verified ? GoogleExchangeStatus.SIGNUP_VERIFIED : result.failure(),
-                GooglePurpose.SIGNUP,
+                status,
+                purpose,
                 null,
                 draft.signupToken(),
                 draft.registrationType(),
                 draft.consents(),
                 draft.profile(),
-                verified ? googleProofTokenProvider.createToken(result.identity(), draft.signupToken()) : null);
+                googleProofToken,
+                accountProofToken);
     }
 
     private void link(AuthenticatedAccount principal, String googleSubject) {
@@ -232,7 +248,7 @@ public class GoogleLoginService {
     public record ExchangeResult(GoogleExchangeResponse response, AuthService.LoginResult login) {
     }
 
-    /** Google에 다녀오는 동안 보관하는 값. principal은 LINK, signupDraft는 SIGNUP에만 있다. */
+    /** Google에 다녀오는 동안 보관하는 값. principal은 LINK, signupDraft는 SIGNUP·REAFFILIATION에만 있다. */
     private record Flow(GooglePurpose purpose, OAuth2AuthorizationRequest authorizationRequest,
             AuthenticatedAccount principal, SignupDraft signupDraft) {
     }

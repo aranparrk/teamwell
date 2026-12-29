@@ -10,8 +10,8 @@ import ErrorState from "../../../components/feedback/ErrorState";
 import Spinner from "../../../components/feedback/Spinner";
 import Button from "../../../components/form/Button";
 import AuthLayout from "../../../layouts/AuthLayout";
-import AccountStep from "../signup/AccountStep";
 import formatSeconds from "../signup/formatSeconds";
+import JoinStep from "../signup/JoinStep";
 import useCountdown from "../signup/useCountdown";
 import ProfileStep from "./ProfileStep";
 
@@ -34,7 +34,7 @@ const UNUSABLE_MESSAGES = {
 
 /**
  * 최초 인사 담당자 초대 가입 화면(AUTH-02). 초대 메일의 링크로 들어온다.
- * 링크 확인 → 명부 정보 입력 → 약관 동의와 계정 만들기 순서로 진행한다.
+ * 링크 확인 → 명부 정보 입력 → 계정 만들기(또는 쓰던 계정 연결) 순서로 진행한다.
  */
 export default function InvitationAcceptPage() {
   const { status, signOut } = useAuth();
@@ -130,7 +130,7 @@ export default function InvitationAcceptPage() {
       description={
         step === "profile"
           ? "1/2 · 초대 정보를 확인하고 내 정보를 입력해 주세요."
-          : "2/2 · 약관에 동의하고 계정을 만들어 주세요."
+          : "2/2 · 새 계정을 만들거나 쓰던 계정을 연결해 주세요."
       }
     >
       {expired ? (
@@ -152,7 +152,7 @@ export default function InvitationAcceptPage() {
         />
       ) : (
         <>
-          <AccountStep
+          <JoinStep
             signupToken={invitation.signupToken}
             profile={profile}
             expired={expired}

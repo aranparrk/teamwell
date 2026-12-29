@@ -60,6 +60,9 @@ class FirstCompanyAdminRegistrationTest {
     @Autowired
     private GoogleProofTokenProvider googleProofTokenProvider;
 
+    @Autowired
+    private AccountProofTokenProvider accountProofTokenProvider;
+
     private Long companyId;
     private Long employeeId;
     private String signupToken;
@@ -224,6 +227,35 @@ class FirstCompanyAdminRegistrationTest {
         assertThat(account.get("password_hash")).isNull();
         assertThat(companyCode()).matches("TW-[0-9A-Z]{4}-[0-9A-Z]{4}");
         assertThat(usedInvitationCount()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("UT-BE-AUTH-167 초대받은 담당자가 쓰던 계정을 연결하면 인사 담당자로 바뀌고 기업코드가 생기며 바로 로그인된다")
+    void reaffiliatesFirstCompanyAdmin() throws Exception {
+        jdbcTemplate.update("INSERT INTO accounts (email, password_hash, role) VALUES (?, 'fake-hash', 'EMPLOYEE')",
+                EMAIL);
+        Long accountId = jdbcTemplate.queryForObject("SELECT id FROM accounts WHERE email = ?", Long.class, EMAIL);
+        try {
+            Map<String, Object> request = new LinkedHashMap<>(Map.of("signupToken", signupToken,
+                    "accountProofToken", accountProofTokenProvider.createToken(accountId).token()));
+            assertThat(post("/api/v1/auth/reaffiliations", request)).hasStatus(HttpStatus.BAD_REQUEST);
+            assertNothingSaved();
+
+            request.put("profile", body().get("profile"));
+            MvcTestResult result = post("/api/v1/auth/reaffiliations", request);
+
+            assertThat(result).hasStatus(HttpStatus.OK);
+            assertThat(result.getResponse().getCookie(AuthController.REFRESH_COOKIE_NAME)).isNotNull();
+            assertThat(data(result).path("accountId").asLong()).isEqualTo(accountId);
+            assertThat(data(result).path("loginRequired").asBoolean()).isFalse();
+            assertThat(data(result).path("login").path("role").asString()).isEqualTo("COMPANY_ADMIN");
+            assertThat(data(result).path("login").path("companyId").asLong()).isEqualTo(companyId);
+            assertThat(companyCode()).matches("TW-[0-9A-Z]{4}-[0-9A-Z]{4}");
+            assertThat(usedInvitationCount()).isEqualTo(1);
+        } finally {
+            // 연결에 실패하면 소속이 비어 공통 정리에서 지워지지 않으므로 직접 지운다.
+            jdbcTemplate.update("DELETE FROM accounts WHERE id = ? AND employee_id IS NULL", accountId);
+        }
     }
 
     private Map<String, Object> body() {

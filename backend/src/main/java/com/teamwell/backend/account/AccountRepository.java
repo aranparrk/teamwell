@@ -3,6 +3,7 @@ package com.teamwell.backend.account;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.time.LocalDateTime;
 
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.EntityGraph;
@@ -44,4 +45,14 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
     /** 임직원 목록에 계정 가입 여부와 역할을 함께 표시한다. */
     @EntityGraph(attributePaths = "employee")
     List<Account> findAllByEmployeeIdIn(Collection<Long> employeeIds);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT a FROM Account a JOIN FETCH a.employee e WHERE a.role = com.teamwell.backend.account.AccountRole.COMPANY_ADMIN AND e.company.id = :companyId AND e.endedAt IS NULL ORDER BY a.id")
+    List<Account> lockCompanyAdmins(@org.springframework.data.repository.query.Param("companyId") Long companyId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @EntityGraph(attributePaths = {"employee", "employee.company"})
+    @Query("SELECT a FROM Account a WHERE a.id = :accountId")
+    Optional<Account> findByIdForRoleChange(@org.springframework.data.repository.query.Param("accountId") Long accountId);
+
 }
