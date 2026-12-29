@@ -33,26 +33,40 @@ public final class OpsInvitationMailTemplate {
 
     /**
      * HTML 본문을 만든다. 전달받은 값은 모두 여기서 이스케이프한다.
-     * 메일 앱은 style 태그나 외부 CSS를 지우는 경우가 많아 태그마다 스타일을 직접 쓴다.
+     * 메일 앱은 style 태그나 외부 CSS, body 스타일, 문단 기본 간격을 지우는 경우가 있어
+     * 글꼴은 바깥 div에, 글자 크기와 간격은 태그마다 직접 쓴다.
      */
     public static String content(
             String firstAdminName, String companyName, String invitationLink, String expiresAt) {
         return """
                 <!DOCTYPE html>
                 <html lang="ko">
-                <body style="margin:0;padding:24px;font-family:sans-serif;font-size:16px;line-height:1.6;color:#1f2937;">
-                <p>안녕하세요, %1$s님.</p>
-                <p>%2$s의 인사 담당자로 TEAM·WELL에 초대되었습니다.<br>
-                TEAM·WELL은 임직원 건강검진 일정과 사후관리를 돕는 서비스입니다.</p>
-                <p>아래 버튼을 눌러 가입을 완료해 주세요.</p>
-                <p style="margin:24px 0;"><a href="%3$s" style="display:inline-block;padding:12px 28px;\
-                background-color:#4f2bd7;color:#ffffff;font-weight:bold;text-decoration:none;border-radius:8px;">가입하기</a></p>
-                <p>버튼이 눌리지 않으면 아래 주소를 브라우저에 붙여 넣어 주세요.<br>
-                <a href="%3$s" style="word-break:break-all;">%3$s</a></p>
-                <p>이 링크는 %4$s까지 한 번만 사용할 수 있습니다.<br>
-                만료되었다면 TEAM·WELL 담당자에게 재발송을 요청해 주세요.</p>
-                <p style="font-size:14px;color:#6b7280;">본인이 받을 메일이 아니라면 이 메일을 무시해 주세요.<br>
-                이 메일은 발신 전용입니다.</p>
+                <body style="margin:0;padding:0;">
+                <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" border="0">
+                <tr><td align="center" style="padding:32px 16px;">
+                <div style="max-width:520px;margin:0 auto;padding:36px 32px;box-sizing:border-box;text-align:left;\
+                border:1px solid #d1d5db;border-radius:12px;background-color:#ffffff;\
+                font-family:'Apple SD Gothic Neo','Malgun Gothic',sans-serif;color:#1f2937;word-break:keep-all;">
+                <p style="margin:0 0 24px;font-size:15px;line-height:1.5;font-weight:bold;color:#4f2bd7;">TEAM·WELL</p>
+                <h1 style="margin:0 0 24px;font-size:22px;line-height:1.4;font-weight:bold;color:#111827;">인사 담당자 가입 안내</h1>
+                <p style="margin:0 0 16px;font-size:16px;line-height:1.6;">안녕하세요, %1$s님.</p>
+                <p style="margin:0 0 28px;font-size:16px;line-height:1.6;"><strong>%2$s</strong>의 인사 담당자로 초대되었습니다.<br>
+                아래 버튼을 눌러 가입을 완료해 주세요.</p>
+                <a href="%3$s" style="display:block;margin:0 0 28px;padding:16px 0;border:2px solid #4f2bd7;\
+                border-radius:8px;background-color:#ffffff;color:#4f2bd7;font-size:18px;line-height:1.5;\
+                font-weight:bold;text-align:center;text-decoration:none;">가입하기</a>
+                <div style="margin:0 0 28px;padding:16px;background-color:#f3f0ff;border-radius:8px;">
+                <p style="margin:0 0 4px;font-size:15px;line-height:1.6;"><strong>%4$s까지</strong> 한 번만 사용할 수 있습니다.</p>
+                <p style="margin:0;font-size:14px;line-height:1.6;color:#4b5563;">만료되었다면 TEAM·WELL 담당자에게 재발송을 요청해 주세요.</p>
+                </div>
+                <div style="padding:20px 0 0;border-top:1px solid #e5e7eb;">
+                <p style="margin:0;font-size:13px;line-height:1.6;color:#6b7280;">버튼이 눌리지 않으면 아래 주소를 브라우저에 붙여 넣어 주세요.</p>
+                <p style="margin:0 0 16px;font-size:13px;line-height:1.6;"><a href="%3$s" style="color:#6b7280;word-break:break-all;">%3$s</a></p>
+                <p style="margin:0;font-size:13px;line-height:1.6;color:#6b7280;">본인이 받을 메일이 아니라면 무시해 주세요. 발신 전용 메일입니다.</p>
+                </div>
+                </div>
+                </td></tr>
+                </table>
                 </body>
                 </html>
                 """.formatted(escape(firstAdminName), escape(companyName), escape(invitationLink), escape(expiresAt));
