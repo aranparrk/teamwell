@@ -33,4 +33,9 @@ public interface CorpExamAssignmentRepository extends JpaRepository<ExamAssignme
     @Query("SELECT a FROM ExamAssignment a JOIN FETCH a.employee e WHERE a.id = :id AND e.company.id = :companyId AND e.endedAt IS NULL AND a.examType = :examType AND a.roundNo = 1")
     Optional<ExamAssignment> findRegularForUpdate(@Param("id") Long id, @Param("companyId") Long companyId,
             @Param("examType") ExamType examType);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT a FROM ExamAssignment a JOIN FETCH a.employee e WHERE a.id = :id AND e.company.id = :companyId")
+    Optional<ExamAssignment> findForAttendanceConfirmation(@Param("id") Long id,
+            @Param("companyId") Long companyId);
 }

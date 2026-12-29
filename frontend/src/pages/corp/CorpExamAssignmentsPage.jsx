@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import styled from "styled-components";
 import {
   assignRegularExamTargets,
+  confirmExamAttendance,
   getCorpExamAssignments,
   patchExamAssignmentDueDate,
 } from "../../api/examAssignmentApi";
@@ -64,6 +65,14 @@ const STATUS_OPTIONS = Object.entries(STATUS_LABELS).map(([value, label]) => ({
   value,
   label,
 }));
+const CONFIRMABLE_STATUS_OPTIONS = STATUS_OPTIONS.filter(
+  ({ value }) => value !== "PENDING_CONFIRMATION",
+);
+const PENDING_CONFIRMATION_OPTION = {
+  value: "PENDING_CONFIRMATION",
+  label: STATUS_LABELS.PENDING_CONFIRMATION,
+  disabled: true,
+};
 const REVIEW_OPTIONS = Object.entries(REVIEW_LABELS).map(([value, label]) => ({
   value,
   label,
@@ -204,15 +213,58 @@ export default function CorpExamAssignmentsPage() {
     }
   }
 
+  async function updateAttendanceStatus(assignmentId, attendanceStatus) {
+    setWorking(true);
+    setNotice("");
+    try {
+      await confirmExamAttendance(assignmentId, attendanceStatus);
+      setNotice("수검 상태를 확정했습니다.");
+      refresh();
+    } catch (error) {
+      setNotice(getErrorMessage(error));
+    } finally {
+      setWorking(false);
+    }
+  }
+
   const columns = [
     { key: "employeeNo", header: "사번" },
     { key: "employeeName", header: "이름" },
+    {
+      key: "reportedExamOn",
+      header: "신고 검진일",
+      render: (item) => item.reportedExamOn ?? "-",
+    },
     { key: "department", header: "부서" },
     { key: "jobTitle", header: "직급" },
     {
       key: "attendanceStatus",
       header: "수검 상태",
-      render: (item) => STATUS_LABELS[item.attendanceStatus] ?? "-",
+      render: (item) => (
+        <Select
+          aria-label={`${item.employeeName} 수검 상태`}
+          value={item.attendanceStatus}
+          options={
+            item.attendanceStatus === "PENDING_CONFIRMATION"
+              ? [PENDING_CONFIRMATION_OPTION, ...CONFIRMABLE_STATUS_OPTIONS]
+              : CONFIRMABLE_STATUS_OPTIONS
+          }
+          disabled={working}
+          onChange={(event) =>
+            updateAttendanceStatus(item.assignmentId, event.target.value)
+          }
+        />
+      ),
+    },
+    {
+      key: "completedAt",
+      header: "확정 시각",
+      render: (item) =>
+        item.completedAt
+          ? new Date(item.completedAt).toLocaleString("ko-KR", {
+              timeZone: "Asia/Seoul",
+            })
+          : "-",
     },
     {
       key: "pdfSubmitted",

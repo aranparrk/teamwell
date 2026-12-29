@@ -22,7 +22,9 @@ import com.teamwell.backend.examsubmission.ExamType;
 import com.teamwell.backend.global.error.BusinessException;
 import com.teamwell.backend.global.error.ErrorCode;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -152,11 +154,45 @@ class CorpExamAssignmentServiceTest {
         verify(submissionRepository, never()).findFirstByExamAssignmentIdOrderBySubmittedAtDescIdDesc(999L);
     }
 
+    @Test
+    @DisplayName("UT-BE-CORP-076 추가검진 대상의 수검 상태 변경은 409로 거절한다")
+    void rejectsAdditionalExamAttendanceConfirmation() {
+        ExamAssignment assignment = assignment(employeeOne, 72L, AttendanceStatus.PENDING_CONFIRMATION);
+        when(assignment.getExamType()).thenReturn(ExamType.ADDITIONAL);
+        when(assignmentRepository.findForAttendanceConfirmation(72L, COMPANY_ID))
+                .thenReturn(Optional.of(assignment));
+
+        assertThatThrownBy(() -> service.confirmAttendance(PRINCIPAL, 72L, AttendanceStatus.COMPLETED))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.INVALID_STATE);
+        verify(submissionRepository, never()).findFirstByExamAssignmentIdOrderBySubmittedAtDescIdDesc(72L);
+    }
+
+    @Test
+    @DisplayName("UT-BE-CORP-078 같은 완료 상태를 다시 확정해도 완료 시각을 바꾸지 않는다")
+    void keepsCompletedAtWhenConfirmingSameStatus() {
+        LocalDateTime completedAt = LocalDateTime.of(2026, 12, 29, 1, 2, 3);
+        ExamAssignment assignment = ExamAssignment.createRegular(employeeOne, (short) 2026);
+        assignment.confirmAttendance(AttendanceStatus.COMPLETED, completedAt);
+        when(assignmentRepository.findForAttendanceConfirmation(78L, COMPANY_ID))
+                .thenReturn(Optional.of(assignment));
+        when(submissionRepository.findFirstByExamAssignmentIdOrderBySubmittedAtDescIdDesc(78L))
+                .thenReturn(Optional.empty());
+
+        CorpExamAssignmentListItemResponse response =
+                service.confirmAttendance(PRINCIPAL, 78L, AttendanceStatus.COMPLETED);
+
+        assertThat(assignment.getAttendanceStatus()).isEqualTo(AttendanceStatus.COMPLETED);
+        assertThat(assignment.getCompletedAt()).isEqualTo(completedAt);
+        assertThat(response.completedAt()).isEqualTo(completedAt.toInstant(ZoneOffset.UTC));
+    }
+
     private ExamAssignment assignment(Employee employee, Long id, AttendanceStatus status) {
         ExamAssignment assignment = mock(ExamAssignment.class);
         when(assignment.getEmployee()).thenReturn(employee);
         when(assignment.getId()).thenReturn(id);
         when(assignment.getAttendanceStatus()).thenReturn(status);
+        when(assignment.getExamType()).thenReturn(ExamType.REGULAR);
         when(assignment.getDueOn()).thenReturn(null);
         return assignment;
     }

@@ -20,6 +20,15 @@ export async function patchExamAssignmentDueDate(assignmentId, dueOn) {
   return response.data.data;
 }
 
+/** 정기검진 수검 상태를 확정(API-CORP-017). */
+export async function confirmExamAttendance(assignmentId, attendanceStatus) {
+  const response = await client.patch(
+    `/exam-assignments/${assignmentId}/attendance`,
+    { attendanceStatus },
+  );
+  return response.data.data;
+}
+
 /**
  * 내 검진 일정 목록 조회(API-EMP-002).
  * @param {{ examYear?: number, examType?: string, attendanceStatus?: string, page?: number, size?: number, sort?: string }} [params]
