@@ -43,7 +43,12 @@ export const MENUS = {
       icon: ShieldCheck,
       implemented: true,
     },
-    { label: "기업코드 관리", path: "/corp/company-code", icon: KeyRound },
+    {
+      label: "기업코드 관리",
+      path: "/corp/company-code",
+      icon: KeyRound,
+      implemented: true,
+    },
     {
       label: "건강검진 관리",
       path: "/corp/exams",

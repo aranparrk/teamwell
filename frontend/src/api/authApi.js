@@ -216,8 +216,39 @@ export async function registerWithGoogle({
 }
 
 /**
+ * 재소속용 본인 확인(API-AUTH-015, POST /api/v1/auth/reaffiliations/identity). 로그인되지는 않는다.
+ * @param {{ email: string, password: string }} credentials 이전 회사에서 쓰던 계정
+ * @returns {Promise<{ accountProofToken: string, expiresAt: string }>}
+ * @throws 401 INVALID_CREDENTIALS, 403 FORBIDDEN(비활성·운영자), 409 INVALID_STATE(이전 소속이 남음), 429 RATE_LIMITED
+ */
+export async function verifyReaffiliationIdentity({ email, password }) {
+  const response = await client.post(
+    "/auth/reaffiliations/identity",
+    { email, password },
+    { skipAuthRefresh: true },
+  );
+  return response.data.data;
+}
+
+/**
+ * 기존 계정을 새 회사에 연결(API-AUTH-016, POST /api/v1/auth/reaffiliations).
+ * 최초 인사 담당자는 바로 로그인되어 login이 오고, 임직원은 login이 null이라 다시 로그인해야 한다.
+ * @param {{ signupToken: string, accountProofToken: string, profile?: object }} input profile은 최초 인사 담당자만 보낸다
+ * @returns {Promise<{ accountId: number, role: string, registrationType: string, loginRequired: boolean, login: object | null }>}
+ * @throws 401 AUTH_REQUIRED(증표 만료), 403 FORBIDDEN, 409 INVALID_STATE(이전 소속이 남음·명부 상태), 409 DUPLICATE_RESOURCE(명부에 다른 계정이 연결됨), 400 VALIDATION_FAILED
+ */
+export async function reaffiliate({ signupToken, accountProofToken, profile }) {
+  const response = await client.post(
+    "/auth/reaffiliations",
+    { signupToken, accountProofToken, profile },
+    { headers: { "X-CSRF-Protection": "1" }, skipAuthRefresh: true },
+  );
+  return response.data.data;
+}
+
+/**
  * Google 인증 시작(API-AUTH-002, POST /api/v1/auth/google/authorizations).
- * @param {{ purpose: "LOGIN" | "SIGNUP" | "LINK", signupToken?: string, consents?: Array<object>, profile?: object, currentPassword?: string }} body SIGNUP은 signupToken·consents(·profile), LINK는 currentPassword가 필요하다
+ * @param {{ purpose: "LOGIN" | "SIGNUP" | "REAFFILIATION" | "LINK", signupToken?: string, consents?: Array<object>, profile?: object, currentPassword?: string }} body SIGNUP은 signupToken·consents(·profile), REAFFILIATION은 signupToken(·profile), LINK는 currentPassword가 필요하다
  * @returns {Promise<{ authorizationUrl: string, expiresAt: string }>} 브라우저가 이동할 Google 주소
  * @throws 401 AUTH_REQUIRED(가입 증표 만료), 401 INVALID_CREDENTIALS(현재 비밀번호 불일치), 409 INVALID_STATE(이미 연결됨), 429 RATE_LIMITED, 503 SERVICE_UNAVAILABLE(서버에 Google 설정 없음)
  */
@@ -232,8 +263,8 @@ export async function startGoogleAuthorization(body) {
 
 /**
  * Google 인증 결과 교환(API-AUTH-004, POST /api/v1/auth/google/exchange). 같은 결과는 한 번만 받을 수 있다.
- * @returns {Promise<{ status: "AUTHENTICATED" | "SIGNUP_VERIFIED" | "LINKED" | "CANCELLED" | "FAILED", purpose: "LOGIN" | "SIGNUP" | "LINK", login: object | null, signupToken: string | null, registrationType: string | null, consents: Array<object> | null, profile: object | null, googleProofToken: string | null }>}
- * @throws 401 AUTH_REQUIRED(만료되거나 이미 쓴 결과), 401 INVALID_CREDENTIALS(연결된 계정 없음), 403 FORBIDDEN(비활성·소속 없음), 409 DUPLICATE_RESOURCE(다른 계정에 연결된 Google)
+ * @returns {Promise<{ status: "AUTHENTICATED" | "SIGNUP_VERIFIED" | "REAFFILIATION_VERIFIED" | "LINKED" | "CANCELLED" | "FAILED", purpose: "LOGIN" | "SIGNUP" | "REAFFILIATION" | "LINK", login: object | null, signupToken: string | null, registrationType: string | null, consents: Array<object> | null, profile: object | null, googleProofToken: string | null, accountProofToken: string | null }>}
+ * @throws 401 AUTH_REQUIRED(만료되거나 이미 쓴 결과), 401 INVALID_CREDENTIALS(연결된 계정 없음), 403 FORBIDDEN(비활성·소속 없음), 409 DUPLICATE_RESOURCE(다른 계정에 연결된 Google), 409 INVALID_STATE(재소속인데 이전 소속이 남음)
  */
 export async function exchangeGoogleResult() {
   const response = await client.post("/auth/google/exchange", null, {

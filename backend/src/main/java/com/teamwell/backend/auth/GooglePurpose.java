@@ -10,6 +10,9 @@ public enum GooglePurpose {
     /** 본인 인증이나 초대 확인을 마친 사람의 가입 */
     SIGNUP,
 
+    /** 소속이 없는 기존 계정을 새 회사에 연결하기 전의 본인 확인 */
+    REAFFILIATION,
+
     /** 로그인한 본인 계정에 Google 연결 */
     LINK
 }
