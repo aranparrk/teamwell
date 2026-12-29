@@ -19,7 +19,6 @@ import com.teamwell.backend.examsubmission.ExamAssignment;
 import com.teamwell.backend.examsubmission.ExamSubmissionRepository;
 import com.teamwell.backend.examsubmission.ExamSubmissionReviewRepository;
 import com.teamwell.backend.examsubmission.ExamType;
-import com.teamwell.backend.examsubmission.ReviewStatus;
 import com.teamwell.backend.global.error.BusinessException;
 import com.teamwell.backend.global.error.ErrorCode;
 import java.time.LocalDate;
@@ -77,13 +76,17 @@ class CorpExamAssignmentServiceTest {
     @Test
     @DisplayName("UT-BE-CORP-017 올해 재직 임직원에게 정기검진 대상을 지정한다")
     void assignsMissingRegularTargets() {
-        short year = (short) LocalDate.now(SEOUL).getYear();
+        short year = 2027;
         ExamAssignment existing = mock(ExamAssignment.class);
         when(existing.getEmployee()).thenReturn(employeeOne);
-        when(employeeRepository.findAllForRegularAssignment(COMPANY_ID)).thenReturn(List.of(employeeOne, employeeTwo));
-        when(assignmentRepository.findRegularByCompany(COMPANY_ID, year, ExamType.REGULAR)).thenReturn(List.of(existing));
+        when(employeeRepository.findAllForRegularAssignment(COMPANY_ID, List.of(1L, 2L)))
+                .thenReturn(List.of(employeeOne, employeeTwo));
+        when(assignmentRepository.findRegularForEmployees(COMPANY_ID, year, ExamType.REGULAR, List.of(1L, 2L)))
+                .thenReturn(List.of(existing));
 
-        CorpExamAssignmentTargetResponse response = service.assignRegular(PRINCIPAL);
+        LocalDate dueOn = LocalDate.of(2027, 12, 31);
+        CorpExamAssignmentTargetResponse response = service.assignRegular(PRINCIPAL,
+                new CorpExamAssignmentCreateRequest((int) year, dueOn, List.of(1L, 2L)));
 
         assertThat(response).isEqualTo(new CorpExamAssignmentTargetResponse(1, 1, year));
         verify(assignmentRepository).save(org.mockito.ArgumentMatchers.argThat(
@@ -91,6 +94,7 @@ class CorpExamAssignmentServiceTest {
                         && assignment.getExamYear() == year
                         && assignment.getExamType() == ExamType.REGULAR
                         && assignment.getRoundNo() == 1
+                        && dueOn.equals(assignment.getDueOn())
                         && assignment.getAttendanceStatus() == AttendanceStatus.NOT_EXAMINED));
     }
 
@@ -98,18 +102,21 @@ class CorpExamAssignmentServiceTest {
     @DisplayName("UT-BE-CORP-018 검진 대상 목록을 부서·직급·수검 상태로 필터링한다")
     void filtersRegularTargetList() {
         ExamAssignment assignment = assignment(employeeOne, 71L, AttendanceStatus.NOT_EXAMINED);
-        when(assignmentRepository.findRegularByCompany(COMPANY_ID,
-                (short) LocalDate.now(SEOUL).getYear(), ExamType.REGULAR)).thenReturn(List.of(assignment));
+        short year = (short) LocalDate.now(SEOUL).getYear();
+        when(assignmentRepository.searchRegularByCompany(COMPANY_ID, year, ExamType.REGULAR, "E0001"))
+                .thenReturn(List.of(assignment));
+        when(assignment.getExamYear()).thenReturn(year);
         when(submissionRepository.findLatestByAssignmentIds(List.of(71L))).thenReturn(List.of());
 
-        CorpExamAssignmentPageResponse response = service.list(PRINCIPAL, "인사팀", "대리",
+        CorpExamAssignmentPageResponse response = service.list(PRINCIPAL, (int) year, " E0001 ", "인사팀", "대리",
                 AttendanceStatus.NOT_EXAMINED, null, 0, 20);
-        CorpExamAssignmentPageResponse empty = service.list(PRINCIPAL, "개발팀", null,
-                AttendanceStatus.NOT_EXAMINED, ReviewStatus.APPROVED, 0, 20);
+        CorpExamAssignmentPageResponse empty = service.list(PRINCIPAL, (int) year, "E0001", "개발팀", null,
+                AttendanceStatus.NOT_EXAMINED, CorpExamReviewStatus.APPROVED, 0, 20);
 
         assertThat(response.items()).hasSize(1);
         assertThat(response.items().getFirst().pdfSubmitted()).isFalse();
-        assertThat(response.items().getFirst().reviewStatus()).isNull();
+        assertThat(response.items().getFirst().reviewStatus()).isEqualTo(CorpExamReviewStatus.NOT_SUBMITTED);
+        assertThat(response.items().getFirst().examYear()).isEqualTo(year);
         assertThat(response.totalCount()).isEqualTo(1);
         assertThat(empty.items()).isEmpty();
         assertThat(empty.totalCount()).isZero();

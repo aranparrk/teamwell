@@ -7,17 +7,16 @@ export async function getCorpExamAssignments(params = {}) {
 }
 
 /** 올해 재직 임직원에게 정기검진 대상을 지정(API-CORP-014). */
-export async function assignRegularExamTargets() {
-  const response = await client.post("/exam-assignments/regular");
+export async function assignRegularExamTargets(request) {
+  const response = await client.post("/exam-assignments", request);
   return response.data.data;
 }
 
 /** 직원별 정기검진 마감일 변경(API-CORP-015). */
 export async function patchExamAssignmentDueDate(assignmentId, dueOn) {
-  const response = await client.patch(
-    `/exam-assignments/${assignmentId}/due-date`,
-    { dueOn },
-  );
+  const response = await client.patch(`/exam-assignments/${assignmentId}`, {
+    dueOn,
+  });
   return response.data.data;
 }
 

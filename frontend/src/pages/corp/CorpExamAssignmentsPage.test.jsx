@@ -7,6 +7,7 @@ import {
   getCorpExamAssignments,
   patchExamAssignmentDueDate,
 } from "../../api/examAssignmentApi";
+import { getEmployees } from "../../api/employeeApi";
 import { AuthContext } from "../../auth/AuthContext";
 import ThemeProvider from "../../theme/ThemeProvider";
 import CorpExamAssignmentsPage from "./CorpExamAssignmentsPage";
@@ -16,7 +17,9 @@ vi.mock("../../api/examAssignmentApi", () => ({
   getCorpExamAssignments: vi.fn(),
   patchExamAssignmentDueDate: vi.fn(),
 }));
+vi.mock("../../api/employeeApi", () => ({ getEmployees: vi.fn() }));
 
+const CURRENT_YEAR = new Date().getFullYear();
 const ITEM = {
   assignmentId: 71,
   employeeId: 1,
@@ -25,11 +28,11 @@ const ITEM = {
   department: "인사팀",
   jobTitle: "대리",
   attendanceStatus: "NOT_EXAMINED",
+  examYear: CURRENT_YEAR,
   pdfSubmitted: false,
-  reviewStatus: null,
+  reviewStatus: "NOT_SUBMITTED",
   dueOn: null,
 };
-
 function renderPage() {
   return render(
     <ThemeProvider>
@@ -59,8 +62,15 @@ describe("CORP-07 검진 대상 관리", () => {
       totalCount: 1,
       totalPages: 1,
     });
+    getEmployees.mockResolvedValue({
+      items: [{ employeeId: 1, employeeNo: "E0001", name: "홍길동" }],
+      page: 0,
+      size: 100,
+      totalCount: 1,
+      totalPages: 1,
+    });
     assignRegularExamTargets.mockResolvedValue({
-      examYear: 2026,
+      examYear: CURRENT_YEAR,
       createdCount: 1,
       skippedCount: 2,
     });
@@ -74,14 +84,23 @@ describe("CORP-07 검진 대상 관리", () => {
     const user = userEvent.setup();
     renderPage();
     await screen.findByText("홍길동");
-    await user.click(screen.getByRole("button", { name: "올해 대상 지정" }));
+    await user.click(await screen.findByLabelText("홍길동 (E0001)"));
+    await user.type(screen.getByLabelText("공통 마감일"), "2027-12-31");
+    await user.click(screen.getByRole("button", { name: "선택 대상 지정" }));
 
     await waitFor(() =>
-      expect(assignRegularExamTargets).toHaveBeenCalledTimes(1),
+      expect(assignRegularExamTargets).toHaveBeenCalledWith({
+        examYear: CURRENT_YEAR,
+        dueOn: "2027-12-31",
+        employeeIds: [1],
+      }),
     );
     expect(
       await screen.findByText(/정기검진 대상 1명을 추가했습니다/),
     ).toBeInTheDocument();
+    expect(
+      screen.getByRole("table", { name: "정기검진 대상 목록" }),
+    ).toHaveTextContent("미제출");
   });
 
   it("UT-FE-CORP-010 검진 상태 필터를 바꾸면 첫 페이지에서 다시 조회한다", async () => {
@@ -95,10 +114,12 @@ describe("CORP-07 검진 대상 관리", () => {
 
     await waitFor(() =>
       expect(getCorpExamAssignments).toHaveBeenLastCalledWith({
+        keyword: "",
         department: "",
         jobTitle: "",
         attendanceStatus: "COMPLETED",
         reviewStatus: "",
+        examYear: CURRENT_YEAR,
         page: 0,
         size: 20,
       }),

@@ -3,7 +3,6 @@ package com.teamwell.backend.examassignment;
 import com.teamwell.backend.employee.Employee;
 import com.teamwell.backend.examsubmission.AttendanceStatus;
 import com.teamwell.backend.examsubmission.ExamAssignment;
-import com.teamwell.backend.examsubmission.ReviewStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDate;
 
@@ -15,15 +14,17 @@ public record CorpExamAssignmentListItemResponse(
         @Schema(description = "이름", example = "홍길동") String name,
         @Schema(description = "부서", example = "인사팀") String department,
         @Schema(description = "직급", example = "대리") String jobTitle,
+        @Schema(description = "검진 연도", example = "2027") Short examYear,
         @Schema(description = "수검 상태", example = "NOT_EXAMINED") AttendanceStatus attendanceStatus,
         @Schema(description = "결과지 제출 여부", example = "false") boolean pdfSubmitted,
-        @Schema(description = "결과지 검수 상태. 제출 전이면 null", nullable = true, example = "PENDING_REVIEW") ReviewStatus reviewStatus,
+        @Schema(description = "결과지 검수 상태. 미제출이면 NOT_SUBMITTED", example = "PENDING_REVIEW") CorpExamReviewStatus reviewStatus,
         @Schema(description = "개별 마감일", nullable = true, example = "2027-12-31") LocalDate dueOn) {
 
-    static CorpExamAssignmentListItemResponse from(ExamAssignment assignment, boolean pdfSubmitted, ReviewStatus reviewStatus) {
+    static CorpExamAssignmentListItemResponse from(ExamAssignment assignment, boolean pdfSubmitted,
+            CorpExamReviewStatus reviewStatus) {
         Employee employee = assignment.getEmployee();
         return new CorpExamAssignmentListItemResponse(assignment.getId(), employee.getId(), employee.getEmployeeNo(),
-                employee.getName(), employee.getDepartment(), employee.getJobTitle(), assignment.getAttendanceStatus(),
-                pdfSubmitted, reviewStatus, assignment.getDueOn());
+                employee.getName(), employee.getDepartment(), employee.getJobTitle(), assignment.getExamYear(),
+                assignment.getAttendanceStatus(), pdfSubmitted, reviewStatus, assignment.getDueOn());
     }
 }

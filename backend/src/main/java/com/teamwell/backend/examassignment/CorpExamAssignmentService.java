@@ -13,13 +13,13 @@ import com.teamwell.backend.examsubmission.ExamSubmissionRepository;
 import com.teamwell.backend.examsubmission.ExamSubmissionReviewRepository;
 import com.teamwell.backend.examsubmission.ExamType;
 import com.teamwell.backend.examsubmission.ReviewAction;
-import com.teamwell.backend.examsubmission.ReviewStatus;
 import com.teamwell.backend.global.error.BusinessException;
 import com.teamwell.backend.global.error.ErrorCode;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import org.springframework.stereotype.Service;
@@ -46,30 +46,39 @@ public class CorpExamAssignmentService {
     }
 
     @Transactional
-    public CorpExamAssignmentTargetResponse assignRegular(AuthenticatedAccount principal) {
+    public CorpExamAssignmentTargetResponse assignRegular(AuthenticatedAccount principal,
+            CorpExamAssignmentCreateRequest request) {
         Long companyId = currentCompanyId(principal);
-        short year = (short) LocalDate.now(SEOUL).getYear();
-        List<Employee> employees = employeeRepository.findAllForRegularAssignment(companyId);
-        List<Long> ids = employees.stream().map(Employee::getId).toList();
-        List<ExamAssignment> found = ids.isEmpty() ? List.of()
-                : assignmentRepository.findRegularByCompany(companyId, year, ExamType.REGULAR);
+        short year = request.examYear().shortValue();
+        List<Long> ids = List.copyOf(new LinkedHashSet<>(request.employeeIds()));
+        List<Employee> employees = employeeRepository.findAllForRegularAssignment(companyId, ids);
+        if (employees.size() != ids.size()) {
+            throw new BusinessException(ErrorCode.RESOURCE_NOT_FOUND);
+        }
+        List<ExamAssignment> found = assignmentRepository.findRegularForEmployees(
+                companyId, year, ExamType.REGULAR, ids);
         java.util.Set<Long> assigned = found.stream().map(a -> a.getEmployee().getId()).collect(java.util.stream.Collectors.toSet());
         int created = 0;
         for (Employee employee : employees) {
             if (!assigned.contains(employee.getId())) {
-                assignmentRepository.save(ExamAssignment.createRegular(employee, year));
+                ExamAssignment assignment = ExamAssignment.createRegular(employee, year);
+                assignment.changeDueOn(request.dueOn());
+                assignmentRepository.save(assignment);
                 created++;
             }
         }
-        return new CorpExamAssignmentTargetResponse(created, employees.size() - created, year);
+        return new CorpExamAssignmentTargetResponse(created, ids.size() - created, year);
     }
 
     @Transactional(readOnly = true)
-    public CorpExamAssignmentPageResponse list(AuthenticatedAccount principal, String department, String jobTitle,
-            AttendanceStatus attendanceStatus, ReviewStatus reviewStatus, int page, int size) {
+    public CorpExamAssignmentPageResponse list(AuthenticatedAccount principal, Integer examYear, String keyword,
+            String department, String jobTitle,
+            AttendanceStatus attendanceStatus, CorpExamReviewStatus reviewStatus, int page, int size) {
         Long companyId = currentCompanyId(principal);
-        short year = (short) LocalDate.now(SEOUL).getYear();
-        List<ExamAssignment> assignments = assignmentRepository.findRegularByCompany(companyId, year, ExamType.REGULAR);
+        short year = (short) (examYear == null ? LocalDate.now(SEOUL).getYear() : examYear);
+        String normalizedKeyword = hasText(keyword) ? keyword.trim() : null;
+        List<ExamAssignment> assignments = assignmentRepository.searchRegularByCompany(
+                companyId, year, ExamType.REGULAR, normalizedKeyword);
         List<Long> ids = assignments.stream().map(ExamAssignment::getId).toList();
         Map<Long, ExamSubmission> latestByAssignment = ids.isEmpty() ? Map.of()
                 : submissionRepository.findLatestByAssignmentIds(ids).stream()
@@ -88,12 +97,12 @@ public class CorpExamAssignmentService {
             if (hasText(jobTitle) && !jobTitle.trim().equals(employee.getJobTitle())) continue;
             if (attendanceStatus != null && assignment.getAttendanceStatus() != attendanceStatus) continue;
             ExamSubmission submission = latestByAssignment.get(assignment.getId());
-            ReviewStatus status = submission == null ? null
-                    : ReviewStatus.of(submission.getExtractionStatus(), actions.get(submission.getId()));
+            CorpExamReviewStatus status = CorpExamReviewStatus.from(
+                    submission, submission == null ? null : actions.get(submission.getId()));
             if (reviewStatus != null && status != reviewStatus) continue;
             matched.add(CorpExamAssignmentListItemResponse.from(assignment, submission != null, status));
         }
-        int start = Math.min(page * size, matched.size());
+        int start = (int) Math.min((long) page * size, matched.size());
         int end = Math.min(start + size, matched.size());
         int totalPages = (int) Math.ceil((double) matched.size() / size);
         return new CorpExamAssignmentPageResponse(matched.subList(start, end), page, size, matched.size(), totalPages);
@@ -108,20 +117,27 @@ public class CorpExamAssignmentService {
         assignment.changeDueOn(dueOn);
         ExamSubmission submission = submissionRepository
                 .findFirstByExamAssignmentIdOrderBySubmittedAtDescIdDesc(assignmentId).orElse(null);
-        ReviewStatus status = null;
+        CorpExamReviewStatus status;
         if (submission != null) {
             ReviewAction action = reviewRepository.findFirstByExamSubmissionIdOrderByIdDesc(submission.getId())
                     .map(review -> review.getAction()).orElse(null);
-            status = ReviewStatus.of(submission.getExtractionStatus(), action);
+            status = CorpExamReviewStatus.from(submission, action);
+        } else {
+            status = CorpExamReviewStatus.NOT_SUBMITTED;
         }
         return CorpExamAssignmentListItemResponse.from(assignment, submission != null, status);
     }
 
     private Long currentCompanyId(AuthenticatedAccount principal) {
+        if (principal.role() != AccountRole.COMPANY_ADMIN) {
+            throw new BusinessException(ErrorCode.FORBIDDEN);
+        }
         Account account = accountRepository.findById(principal.accountId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.AUTH_REQUIRED));
-        if (account.getRole() != AccountRole.COMPANY_ADMIN || account.getEmployee() == null
-                || !account.getEmployee().isActive()) throw new BusinessException(ErrorCode.FORBIDDEN);
+        if (account.getRole() != principal.role() || account.getEmployee() == null
+                || !account.getEmployee().isActive()) {
+            throw new BusinessException(ErrorCode.FORBIDDEN);
+        }
         return account.getEmployee().getCompany().getId();
     }
 
