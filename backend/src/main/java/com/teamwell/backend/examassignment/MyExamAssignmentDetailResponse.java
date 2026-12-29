@@ -10,7 +10,7 @@ import com.teamwell.backend.followup.UtcTimes;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 /**
- * 내 검진 일정 상세(API-EMP-003). 목록 한 건의 값에 추가검진을 요청한 사후관리 ID를 더한다.
+ * 내 검진 일정 상세(API-EMP-003). 목록 한 건의 값에 추가검진을 요청한 사후관리 ID와 사진 제출 가능 여부를 더한다.
  */
 public record MyExamAssignmentDetailResponse(
         @Schema(description = "검진 대상 ID", example = "12")
@@ -41,13 +41,16 @@ public record MyExamAssignmentDetailResponse(
         Instant completedAt,
 
         @Schema(description = "추가검진을 요청한 사후관리 ID. 정기검진이면 null", example = "7", nullable = true)
-        Long sourceFollowUpCaseId) {
+        Long sourceFollowUpCaseId,
 
-    static MyExamAssignmentDetailResponse from(ExamAssignment assignment) {
+        @Schema(description = "결과지를 사진으로도 낼 수 있는지. 서버 설정값", example = "true")
+        boolean photoSubmissionEnabled) {
+
+    static MyExamAssignmentDetailResponse from(ExamAssignment assignment, boolean photoSubmissionEnabled) {
         return new MyExamAssignmentDetailResponse(assignment.getId(), assignment.getExamYear().intValue(),
                 assignment.getExamType(), assignment.getRoundNo().intValue(), assignment.getScheduledOn(),
                 assignment.getDueOn(), assignment.getReportedExamOn(), assignment.getAttendanceStatus(),
                 UtcTimes.toInstant(assignment.getCompletedAt()),
-                assignment.getSourceFollowUpCaseId());
+                assignment.getSourceFollowUpCaseId(), photoSubmissionEnabled);
     }
 }

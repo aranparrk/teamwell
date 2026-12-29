@@ -2,6 +2,7 @@ package com.teamwell.backend.auth;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.Date;
 
@@ -9,8 +10,10 @@ import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 
 import com.teamwell.backend.account.AuthVerification;
+import com.teamwell.backend.employee.Employee;
 import com.teamwell.backend.global.error.BusinessException;
 import com.teamwell.backend.global.error.ErrorCode;
+import com.teamwell.backend.ops.CompanyInvitation;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
@@ -18,7 +21,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /**
- * 가입 증표(signupToken)를 만들고 검사한다. "문자 인증까지 끝낸 이 임직원이 가입을 마무리할 수 있다"는 짧은 확인증이다.
+ * 가입 증표(signupToken)를 만들고 검사한다. "문자 인증이나 초대 확인까지 끝낸 이 임직원이 가입을 마무리할 수 있다"는 짧은 확인증이다.
  * 소속 확인 증표와 같은 방식으로 암호화하지만, 키와 받는 곳(aud)이 달라 서로 바꿔 쓸 수 없다.
  */
 @Component
@@ -28,6 +31,7 @@ public class SignupTokenProvider {
 
     private static final String AUDIENCE = "teamwell-signup";
     private static final String VERIFICATION_ID_CLAIM = "vid";
+    private static final String INVITATION_ID_CLAIM = "iid";
     private static final String KEY_PURPOSE = "teamwell-signup-token:";
 
     private final SecretKey key;
@@ -46,14 +50,23 @@ public class SignupTokenProvider {
 
     /** 끝난 문자 인증 한 건에 묶인 가입 증표를 만든다. 만료 시각은 응답과 토큰이 같도록 초 단위로 맞춘다. */
     public IssuedToken createToken(AuthVerification verification) {
-        Instant now = Instant.now().truncatedTo(ChronoUnit.SECONDS);
-        Instant expiresAt = now.plus(expiration);
+        Instant expiresAt = Instant.now().truncatedTo(ChronoUnit.SECONDS).plus(expiration);
+        return createToken(verification.getEmployee(), VERIFICATION_ID_CLAIM, verification.getId(), expiresAt);
+    }
+
+    /** 초대 한 건에 묶인 가입 증표를 만든다. 초대 링크보다 오래 쓸 수 없게 만료 시각을 초대와 똑같이 맞춘다. */
+    public IssuedToken createToken(CompanyInvitation invitation) {
+        Instant expiresAt = invitation.getExpiresAt().toInstant(ZoneOffset.UTC);
+        return createToken(invitation.getEmployee(), INVITATION_ID_CLAIM, invitation.getId(), expiresAt);
+    }
+
+    private IssuedToken createToken(Employee employee, String proofClaim, Long proofId, Instant expiresAt) {
         String token = Jwts.builder()
-                .subject(String.valueOf(verification.getEmployee().getId()))
-                .claim(VERIFICATION_ID_CLAIM, verification.getId())
+                .subject(String.valueOf(employee.getId()))
+                .claim(proofClaim, proofId)
                 .issuer(issuer)
                 .audience().add(AUDIENCE).and()
-                .issuedAt(Date.from(now))
+                .issuedAt(Date.from(Instant.now()))
                 .expiration(Date.from(expiresAt))
                 .encryptWith(key, Jwts.ENC.A256GCM)
                 .compact();
@@ -76,7 +89,8 @@ public class SignupTokenProvider {
                     .parseEncryptedClaims(token)
                     .getPayload();
             return new VerifiedToken(Long.valueOf(claims.getSubject()),
-                    claims.get(VERIFICATION_ID_CLAIM, Long.class));
+                    claims.get(VERIFICATION_ID_CLAIM, Long.class),
+                    claims.get(INVITATION_ID_CLAIM, Long.class));
         } catch (JwtException | IllegalArgumentException e) {
             // TODO(#57): 팀이 INVALID_SIGNUP_TOKEN 코드를 합의하면 바꾼다.
             throw new BusinessException(ErrorCode.AUTH_REQUIRED, INVALID_TOKEN_MESSAGE);
@@ -87,7 +101,10 @@ public class SignupTokenProvider {
     public record IssuedToken(String token, Instant expiresAt) {
     }
 
-    /** 검사를 통과한 증표에 들어 있던 값. API 응답 DTO가 아니다. */
-    public record VerifiedToken(Long employeeId, Long verificationId) {
+    /**
+     * 검사를 통과한 증표에 들어 있던 값. API 응답 DTO가 아니다.
+     * 문자 인증으로 받은 증표면 invitationId가, 초대 링크로 받은 증표면 verificationId가 null이다.
+     */
+    public record VerifiedToken(Long employeeId, Long verificationId, Long invitationId) {
     }
 }

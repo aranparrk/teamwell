@@ -65,7 +65,7 @@ export default function SignupPage() {
             <LoginLink to="/login">기존 계정으로 로그인</LoginLink>
           </p>
           <Hint>
-            이전 직장에서 TeamWell을 이용하셨다면, 사용하던 계정으로 로그인해
+            이전 직장에서 TEAM·WELL을 이용하셨다면, 사용하던 계정으로 로그인해
             주세요.
           </Hint>
         </>

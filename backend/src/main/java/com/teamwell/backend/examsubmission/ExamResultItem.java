@@ -49,4 +49,15 @@ public class ExamResultItem {
 
     @Column(name = "reference_range", length = 100)
     private String referenceRange;
+
+    /** 결과지에서 읽은 검사 항목 한 줄. */
+    public ExamResultItem(ExamSubmission examSubmission, ExtractionResult.Item item) {
+        this.examSubmission = examSubmission;
+        this.itemCode = item.itemCode();
+        this.itemName = item.itemName();
+        this.numericValue = item.numericValue();
+        this.textValue = item.textValue();
+        this.unit = item.unit();
+        this.referenceRange = item.referenceRange();
+    }
 }

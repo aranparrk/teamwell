@@ -99,11 +99,36 @@ public class CompanyInvitation {
         this.deliveryStatus = DeliveryStatus.FAILED;
     }
 
+    /** API 응답에 노출할 초대 상태를 한곳에서 계산한다. DB 저장용 PENDING은 미발송으로 보여 준다. */
+    public String invitationStatusAt(LocalDateTime now) {
+        Objects.requireNonNull(now);
+        if (usedAt != null) {
+            return null;
+        }
+        if (revokedAt != null || deliveryStatus == DeliveryStatus.PENDING) {
+            return "NOT_SENT";
+        }
+        if (deliveryStatus == DeliveryStatus.FAILED) {
+            return DeliveryStatus.FAILED.name();
+        }
+        return expiresAt.isAfter(now) ? DeliveryStatus.SENT.name() : "EXPIRED";
+    }
+
     /**
      * 재발송 등으로 더 이상 쓸 수 없게 된 초대 링크를 취소한다.
      */
     public void revoke(LocalDateTime revokedAt) {
         this.revokedAt = Objects.requireNonNull(revokedAt);
+    }
+
+    /** 초대로 가입을 마친 시각을 기록한다. 이후 같은 링크는 쓸 수 없다. */
+    public void markUsed(LocalDateTime usedAt) {
+        this.usedAt = Objects.requireNonNull(usedAt);
+    }
+
+    /** 만료 시각이 되는 순간부터 쓸 수 없다. */
+    public boolean isExpiredAt(LocalDateTime now) {
+        return !now.isBefore(expiresAt);
     }
 
     /**

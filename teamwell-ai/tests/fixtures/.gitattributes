@@ -1,0 +1,2 @@
+# PDF는 줄바꿈을 바꾸면 깨진다. autocrlf 설정과 관계없이 그대로 둔다.
+*.pdf binary

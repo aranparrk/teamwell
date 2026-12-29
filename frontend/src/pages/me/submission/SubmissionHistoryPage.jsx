@@ -31,13 +31,18 @@ const STATUS_MESSAGES = {
   REJECTED: "결과지가 반려됐어요. 사유를 확인하고 다시 제출해 주세요.",
 };
 
+// 자동 읽기에 실패하고 아직 검수 전이면 서버가 재제출을 받는다.
+function isUnreviewedExtractionFailure({ extraction, review }) {
+  return extraction.status === "FAILED" && review.lastAction === null;
+}
+
 // 검수 상태만으로는 추출 실패와 승인 취소가 드러나지 않아 먼저 가려낸다.
 function getStatusMessage({ extraction, review }) {
   if (review.lastAction === "APPROVAL_REVOKED") {
     return "검수 완료가 취소되어 보건 담당자가 다시 확인하고 있어요.";
   }
-  if (extraction.status === "FAILED" && review.lastAction === null) {
-    return "결과지를 자동으로 읽지 못했어요. 보건 담당자가 원본을 직접 확인할 예정이에요.";
+  if (isUnreviewedExtractionFailure({ extraction, review })) {
+    return "결과지를 자동으로 읽지 못했어요. 보건 담당자가 원본을 직접 확인할 예정이에요. 선명한 파일로 다시 제출할 수도 있어요.";
   }
   return STATUS_MESSAGES[review.status];
 }
@@ -79,7 +84,8 @@ function CurrentStatus({ submission, onResubmit }) {
             {revoked ? "취소 사유" : "반려 사유"}: {review.reason}
           </Alert>
         )}
-        {review.status === "REJECTED" && (
+        {(review.status === "REJECTED" ||
+          isUnreviewedExtractionFailure(submission)) && (
           <Button onClick={onResubmit}>다시 제출하기</Button>
         )}
       </Current>

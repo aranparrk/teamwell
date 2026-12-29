@@ -4,6 +4,7 @@ import {
   getAccessToken,
   setAccessToken,
 } from "./accessToken";
+import { getErrorCode } from "./errorMessage";
 
 /** 토큰 갱신 주소(API-AUTH-005). 이 요청이 401이면 다시 갱신하지 않는다. */
 export const REFRESH_PATH = "/auth/token/refresh";
@@ -73,7 +74,9 @@ client.interceptors.response.use(
   (response) => response,
   async (error) => {
     const { config, response } = error;
-    const isUnauthorized = response?.status === 401;
+    // 비밀번호가 틀려서 난 401은 토큰 만료가 아니다. 갱신하고 다시 보내면 틀린 횟수만 두 번 세어진다.
+    const isUnauthorized =
+      response?.status === 401 && getErrorCode(error) !== "INVALID_CREDENTIALS";
     if (
       !isUnauthorized ||
       !config ||
