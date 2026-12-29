@@ -4,6 +4,7 @@ import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   assignRegularExamTargets,
+  confirmExamAttendance,
   getCorpExamAssignments,
   patchExamAssignmentDueDate,
 } from "../../api/examAssignmentApi";
@@ -14,6 +15,7 @@ import CorpExamAssignmentsPage from "./CorpExamAssignmentsPage";
 
 vi.mock("../../api/examAssignmentApi", () => ({
   assignRegularExamTargets: vi.fn(),
+  confirmExamAttendance: vi.fn(),
   getCorpExamAssignments: vi.fn(),
   patchExamAssignmentDueDate: vi.fn(),
 }));
@@ -28,6 +30,8 @@ const ITEM = {
   department: "인사팀",
   jobTitle: "대리",
   attendanceStatus: "NOT_EXAMINED",
+  reportedExamOn: "2026-12-20",
+  completedAt: null,
   examYear: CURRENT_YEAR,
   pdfSubmitted: false,
   reviewStatus: "NOT_SUBMITTED",
@@ -77,6 +81,10 @@ describe("CORP-07 검진 대상 관리", () => {
     patchExamAssignmentDueDate.mockResolvedValue({
       ...ITEM,
       dueOn: "2027-12-31",
+    });
+    confirmExamAttendance.mockResolvedValue({
+      ...ITEM,
+      attendanceStatus: "EXCLUDED",
     });
   });
 
@@ -139,5 +147,44 @@ describe("CORP-07 검진 대상 관리", () => {
     expect(
       await screen.findByText("검진 마감일을 저장했습니다."),
     ).toBeInTheDocument();
+  });
+
+  it("UT-FE-CORP-015 신고 검진일을 확인하고 정기검진 수검 상태를 확정한다", async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    expect(await screen.findByText("2026-12-20")).toBeInTheDocument();
+    const status = screen.getByRole("combobox", { name: "홍길동 수검 상태" });
+    expect(
+      status.querySelector('option[value="PENDING_CONFIRMATION"]'),
+    ).toBeNull();
+    await user.selectOptions(status, "EXCLUDED");
+
+    await waitFor(() =>
+      expect(confirmExamAttendance).toHaveBeenCalledWith(71, "EXCLUDED"),
+    );
+    expect(
+      await screen.findByText("수검 상태를 확정했습니다."),
+    ).toBeInTheDocument();
+  });
+
+  it("UT-FE-CORP-016 수검 상태 확정이 실패하면 서버 안내를 보여 주고 기존 상태를 유지한다", async () => {
+    const user = userEvent.setup();
+    confirmExamAttendance.mockRejectedValue({
+      response: {
+        data: { error: { message: "정기검진 대상만 확정할 수 있습니다." } },
+      },
+    });
+    renderPage();
+
+    const status = await screen.findByRole("combobox", {
+      name: "홍길동 수검 상태",
+    });
+    await user.selectOptions(status, "EXCLUDED");
+
+    expect(
+      await screen.findByText("정기검진 대상만 확정할 수 있습니다."),
+    ).toBeInTheDocument();
+    expect(status).toHaveValue("NOT_EXAMINED");
   });
 });

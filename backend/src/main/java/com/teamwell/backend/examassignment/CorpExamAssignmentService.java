@@ -16,7 +16,9 @@ import com.teamwell.backend.examsubmission.ReviewAction;
 import com.teamwell.backend.global.error.BusinessException;
 import com.teamwell.backend.global.error.ErrorCode;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
@@ -124,6 +126,30 @@ public class CorpExamAssignmentService {
             status = CorpExamReviewStatus.from(submission, action);
         } else {
             status = CorpExamReviewStatus.NOT_SUBMITTED;
+        }
+        return CorpExamAssignmentListItemResponse.from(assignment, submission != null, status);
+    }
+
+    @Transactional
+    public CorpExamAssignmentListItemResponse confirmAttendance(AuthenticatedAccount principal, Long assignmentId,
+            AttendanceStatus attendanceStatus) {
+        Long companyId = currentCompanyId(principal);
+        if (attendanceStatus == AttendanceStatus.PENDING_CONFIRMATION) {
+            throw new BusinessException(ErrorCode.VALIDATION_FAILED);
+        }
+        ExamAssignment assignment = assignmentRepository.findForAttendanceConfirmation(assignmentId, companyId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
+        if (assignment.getExamType() != ExamType.REGULAR) {
+            throw new BusinessException(ErrorCode.INVALID_STATE);
+        }
+        assignment.confirmAttendance(attendanceStatus, LocalDateTime.now(ZoneOffset.UTC));
+        ExamSubmission submission = submissionRepository
+                .findFirstByExamAssignmentIdOrderBySubmittedAtDescIdDesc(assignmentId).orElse(null);
+        CorpExamReviewStatus status = CorpExamReviewStatus.NOT_SUBMITTED;
+        if (submission != null) {
+            ReviewAction action = reviewRepository.findFirstByExamSubmissionIdOrderByIdDesc(submission.getId())
+                    .map(review -> review.getAction()).orElse(null);
+            status = CorpExamReviewStatus.from(submission, action);
         }
         return CorpExamAssignmentListItemResponse.from(assignment, submission != null, status);
     }

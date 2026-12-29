@@ -152,11 +152,26 @@ class CorpExamAssignmentServiceTest {
         verify(submissionRepository, never()).findFirstByExamAssignmentIdOrderBySubmittedAtDescIdDesc(999L);
     }
 
+    @Test
+    @DisplayName("UT-BE-CORP-076 추가검진 대상의 수검 상태 변경은 409로 거절한다")
+    void rejectsAdditionalExamAttendanceConfirmation() {
+        ExamAssignment assignment = assignment(employeeOne, 72L, AttendanceStatus.PENDING_CONFIRMATION);
+        when(assignment.getExamType()).thenReturn(ExamType.ADDITIONAL);
+        when(assignmentRepository.findForAttendanceConfirmation(72L, COMPANY_ID))
+                .thenReturn(Optional.of(assignment));
+
+        assertThatThrownBy(() -> service.confirmAttendance(PRINCIPAL, 72L, AttendanceStatus.COMPLETED))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.INVALID_STATE);
+        verify(submissionRepository, never()).findFirstByExamAssignmentIdOrderBySubmittedAtDescIdDesc(72L);
+    }
+
     private ExamAssignment assignment(Employee employee, Long id, AttendanceStatus status) {
         ExamAssignment assignment = mock(ExamAssignment.class);
         when(assignment.getEmployee()).thenReturn(employee);
         when(assignment.getId()).thenReturn(id);
         when(assignment.getAttendanceStatus()).thenReturn(status);
+        when(assignment.getExamType()).thenReturn(ExamType.REGULAR);
         when(assignment.getDueOn()).thenReturn(null);
         return assignment;
     }
