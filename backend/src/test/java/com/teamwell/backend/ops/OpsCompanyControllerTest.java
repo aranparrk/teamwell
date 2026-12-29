@@ -50,7 +50,8 @@ class OpsCompanyControllerTest {
     @BeforeEach
     void setUp() {
         mvc = MockMvcBuilders
-                .standaloneSetup(new OpsCompanyController(service))
+                .standaloneSetup(new OpsCompanyController(
+                        service, mock(OpsCompanyListService.class), mock(OpsCompanyDetailService.class)))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .setCustomArgumentResolvers(
                         new AuthenticationPrincipalArgumentResolver()

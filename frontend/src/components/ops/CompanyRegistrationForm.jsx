@@ -8,6 +8,7 @@ import {
 } from "../../api/errorMessage";
 import Button from "../form/Button";
 import FormField from "../form/FormField";
+import { formatBusinessNumber } from "./formatBusinessNumber";
 
 const Layout = styled.div`
   display: grid;
@@ -146,13 +147,6 @@ const FIELDS = [
     "담당자 사원번호를 입력해 주세요.",
   ],
 ];
-
-function formatBusinessNumber(value) {
-  const digits = value.replace(/\D/g, "").slice(0, 10);
-  return [digits.slice(0, 3), digits.slice(3, 5), digits.slice(5)]
-    .filter(Boolean)
-    .join("-");
-}
 
 function validateCompany(values) {
   const errors = {};
