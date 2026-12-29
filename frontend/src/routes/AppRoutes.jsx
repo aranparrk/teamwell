@@ -9,6 +9,7 @@ import InvitationAcceptPage from "../pages/auth/invitation/InvitationAcceptPage"
 import LoginPage from "../pages/auth/LoginPage";
 import CompanyCodePage from "../pages/corp/CompanyCodePage";
 import EmployeeManagementPage from "../pages/corp/EmployeeManagementPage";
+import RoleManagementPage from "../pages/corp/RoleManagementPage";
 import PasswordResetPage from "../pages/auth/passwordReset/PasswordResetPage";
 import SignupPage from "../pages/auth/signup/SignupPage";
 import AiReviewsPage from "../healthManager/pages/aiReviews/AiReviewsPage";
@@ -45,8 +46,7 @@ function placeholderRoutes(area) {
           element={<PlaceholderPage title={title} />}
         />
       ) : (
-        <Route key={path} index element={<PlaceholderPage title={title} />}
-        />
+        <Route key={path} index element={<PlaceholderPage title={title} />} />
       );
     },
   );
@@ -107,6 +107,7 @@ export default function AppRoutes() {
             element={<EmployeeManagementPage />}
           />
           <Route path="company-code" element={<CompanyCodePage />} />
+          <Route path="roles" element={<RoleManagementPage />} />
           {placeholderRoutes("corp")}
         </Route>
       </Route>

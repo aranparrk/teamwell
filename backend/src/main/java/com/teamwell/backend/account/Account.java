@@ -97,6 +97,11 @@ public class Account {
         this.passwordHash = newPasswordHash;
     }
 
+    /** 같은 회사 인사 담당자가 계정 권한을 변경합니다. */
+    public void changeRole(AccountRole role) {
+        this.role = role;
+    }
+
     /** 문자로 비밀번호를 재설정할 수 있는 계정인지 확인한다. 운영자·Google 전용·비활성·무소속 계정은 대상이 아니다(AUTH 명세 API-AUTH-017). */
     public boolean canResetPassword() {
         return passwordHash != null

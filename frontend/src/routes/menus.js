@@ -37,7 +37,12 @@ export const MENUS = {
       icon: LayoutDashboard,
     },
     { label: "임직원 관리", path: "/corp/employees", icon: Users },
-    { label: "권한 관리", path: "/corp/roles", icon: ShieldCheck },
+    {
+      label: "권한 관리",
+      path: "/corp/roles",
+      icon: ShieldCheck,
+      implemented: true,
+    },
     {
       label: "기업코드 관리",
       path: "/corp/company-code",
