@@ -22,23 +22,22 @@ public class CompanyService {
     }
 
     @Transactional(readOnly = true)
-    public CompanyMeResponse getMyCompany(AuthenticatedAccount account) {
+    public CompanyMeResponse getMyCompany(AuthenticatedAccount principal) {
+        if (principal.role() != AccountRole.COMPANY_ADMIN) {
+            throw new BusinessException(ErrorCode.FORBIDDEN);
+        }
 
-        Account loginAccount = accountRepository.findById(account.accountId())
+        Account loginAccount = accountRepository.findById(principal.accountId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.AUTH_REQUIRED));
 
-        if (loginAccount.getRole() != AccountRole.COMPANY_ADMIN) {
+        if (loginAccount.getRole() != principal.role()
+                || loginAccount.getEmployee() == null
+                || !loginAccount.getEmployee().isActive()) {
             throw new BusinessException(ErrorCode.FORBIDDEN);
         }
 
         Employee employee = loginAccount.getEmployee();
-
-        if (employee == null || !employee.isActive()) {
-            return new CompanyMeResponse(null, null, null);
-        }
-
         Company company = employee.getCompany();
-
         return new CompanyMeResponse(
                 company.getId(),
                 company.getCompanyCode(),
