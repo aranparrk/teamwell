@@ -46,7 +46,7 @@ class CompanyServiceTest {
     }
 
     @Test
-    @DisplayName("UT-BE-CORP-020 활성 인사 담당자는 소속 회사 정보를 조회한다")
+    @DisplayName("UT-BE-CORP-016 활성 인사 담당자는 소속 회사 정보를 조회한다")
     void returnsCompanyCodeForActiveCompanyAdmin() {
         when(company.getCompanyCode()).thenReturn("TW-12AB-34CD");
 

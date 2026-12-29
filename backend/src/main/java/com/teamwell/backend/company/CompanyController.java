@@ -1,6 +1,7 @@
 package com.teamwell.backend.company;
 
 import com.teamwell.backend.auth.AuthenticatedAccount;
+import com.teamwell.backend.auth.DataResponse;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -32,9 +33,9 @@ public class CompanyController {
     @ApiResponse(responseCode = "401", description = "로그인 필요")
     @ApiResponse(responseCode = "404", description = "계정 정보 없음")
     @GetMapping("/me")
-    public CompanyMeResponse getMyCompany(
+    public DataResponse<CompanyMeResponse> getMyCompany(
             @AuthenticationPrincipal AuthenticatedAccount account
     ) {
-        return companyService.getMyCompany(account);
+        return DataResponse.of(companyService.getMyCompany(account));
     }
 }

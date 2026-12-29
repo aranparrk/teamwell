@@ -41,9 +41,9 @@ class CompanyControllerTest {
 
         mvc.perform(get(URL))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.companyId").value(40))
-                .andExpect(jsonPath("$.companyCode").value("TW-12AB-34CD"))
-                .andExpect(jsonPath("$.companyName").value("팀웰 테스트 기업"));
+                .andExpect(jsonPath("$.data.companyId").value(40))
+                .andExpect(jsonPath("$.data.companyCode").value("TW-12AB-34CD"))
+                .andExpect(jsonPath("$.data.companyName").value("팀웰 테스트 기업"));
     }
 
     @Test
@@ -55,9 +55,9 @@ class CompanyControllerTest {
 
         mvc.perform(get(URL))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.companyCode").value(org.hamcrest.Matchers.nullValue()))
-                .andExpect(jsonPath("$.companyId").value(40))
-                .andExpect(jsonPath("$.companyName").value("팀웰 테스트 기업"));
+                .andExpect(jsonPath("$.data.companyCode").value(org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$.data.companyId").value(40))
+                .andExpect(jsonPath("$.data.companyName").value("팀웰 테스트 기업"));
     }
 
     @Test
