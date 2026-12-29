@@ -6,10 +6,12 @@ import { getErrorMessage } from "../../api/errorMessage";
 import Card from "../../components/display/Card";
 import DataTable from "../../components/display/DataTable";
 import Alert from "../../components/feedback/Alert";
+import ConfirmDialog from "../../components/feedback/ConfirmDialog";
 import ErrorState from "../../components/feedback/ErrorState";
 import Skeleton from "../../components/feedback/Skeleton";
 import Select from "../../components/form/Select";
 import PageHeader from "../../components/layout/PageHeader";
+import Pagination from "../../components/navigation/Pagination";
 import { usePageBreadcrumbs } from "../../routes/usePageBreadcrumbs";
 
 const RoleCell = styled.div`
@@ -22,6 +24,11 @@ const ROLE_OPTIONS = [
   { value: "HEALTH_MANAGER", label: "보건 담당자" },
   { value: "COMPANY_ADMIN", label: "인사 담당자" },
 ];
+const ROLE_CHANGE_TO_LABEL = {
+  EMPLOYEE: "임직원으로",
+  HEALTH_MANAGER: "보건 담당자로",
+  COMPANY_ADMIN: "인사 담당자로",
+};
 
 export default function RoleManagementPage() {
   const breadcrumbs = usePageBreadcrumbs("권한 관리", [{ label: "기업 관리" }]);
@@ -30,13 +37,20 @@ export default function RoleManagementPage() {
   const [message, setMessage] = useState("");
   const [notice, setNotice] = useState("");
   const [retry, setRetry] = useState(0);
+  const [page, setPage] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+  const [pendingChange, setPendingChange] = useState(null);
 
   useEffect(() => {
     let active = true;
-    getEmployees({ page: 0, size: 100, employmentStatus: "ACTIVE" })
+    getEmployees({ page, size: 20, employmentStatus: "ACTIVE" })
       .then(
-        (result) =>
-          active && (setEmployees(result.items), setStatus("success")),
+        (result) => {
+          if (!active) return;
+          setEmployees(result.items);
+          setTotalPages(result.totalPages ?? 1);
+          setStatus("success");
+        },
       )
       .catch(
         (error) =>
@@ -45,9 +59,10 @@ export default function RoleManagementPage() {
     return () => {
       active = false;
     };
-  }, [retry]);
+  }, [page, retry]);
 
-  async function updateRole(employee, role) {
+  async function updateRole() {
+    const { employee, role } = pendingChange;
     setNotice("");
     try {
       await changeAccountRole(employee.accountId, role);
@@ -61,6 +76,8 @@ export default function RoleManagementPage() {
       );
     } catch (error) {
       setNotice(getErrorMessage(error));
+    } finally {
+      setPendingChange(null);
     }
   }
 
@@ -77,7 +94,12 @@ export default function RoleManagementPage() {
             <Select
               aria-label={`${employee.name} 권한`}
               value={employee.role ?? "EMPLOYEE"}
-              onChange={(event) => updateRole(employee, event.target.value)}
+              onChange={(event) => {
+                const role = event.target.value;
+                if (role !== (employee.role ?? "EMPLOYEE")) {
+                  setPendingChange({ employee, role });
+                }
+              }}
               options={ROLE_OPTIONS}
             />
           </RoleCell>
@@ -108,15 +130,44 @@ export default function RoleManagementPage() {
           />
         )}
         {status === "success" && (
-          <DataTable
-            label="임직원 권한 목록"
-            columns={columns}
-            rows={employees}
-            getRowKey={(employee) => employee.employeeId}
-            emptyMessage="재직 임직원이 없습니다."
-          />
+          <>
+            <DataTable
+              label="임직원 권한 목록"
+              columns={columns}
+              rows={employees}
+              getRowKey={(employee) => employee.employeeId}
+              emptyMessage="재직 임직원이 없습니다."
+            />
+            <Pagination
+              page={page + 1}
+              totalPages={totalPages}
+              onPageChange={(nextPage) => setPage(nextPage - 1)}
+              label="임직원 권한 목록 페이지 이동"
+            />
+          </>
         )}
       </Card>
+      <ConfirmDialog
+        open={Boolean(pendingChange)}
+        title="권한 변경 확인"
+        onCancel={() => setPendingChange(null)}
+        onConfirm={updateRole}
+        confirmLabel="변경"
+        cancelLabel="취소"
+      >
+        {pendingChange && (
+          <p>
+            {pendingChange.employee.name}님의 권한을{" "}
+            {ROLE_OPTIONS.find(
+              (option) => option.value === (pendingChange.employee.role ?? "EMPLOYEE"),
+            )?.label ?? "임직원"}
+            에서{" "}
+            {ROLE_CHANGE_TO_LABEL[pendingChange.role] ?? "임직원으로"}{" "}
+            변경할까요? 변경하면 {pendingChange.employee.name}님은 다시 로그인해야
+            합니다.
+          </p>
+        )}
+      </ConfirmDialog>
     </>
   );
 }
