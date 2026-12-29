@@ -258,6 +258,22 @@ class CorpExamAssignmentListIntegrationTest {
         assertThat(storedAttendanceStatus(additionalAssignmentId)).isEqualTo("PENDING_CONFIRMATION");
     }
 
+    @Test
+    @DisplayName("UT-BE-CORP-079 같은 완료 상태 재요청은 200이고 기존 완료 시각을 유지한다")
+    void keepsCompletionTimeWhenSameStatusIsRequestedAgain() {
+        String completedAt = "2026-12-20 03:04:05";
+        jdbc.update("UPDATE exam_assignments SET attendance_status = 'COMPLETED', completed_at = ? WHERE id = ?",
+                completedAt, attendanceAssignmentId);
+
+        MvcTestResult result = confirmAttendance(attendanceAssignmentId, "COMPLETED");
+
+        assertThat(result).hasStatus(HttpStatus.OK);
+        JsonNode data = objectMapper.readTree(result.getResponse().getContentAsByteArray()).path("data");
+        assertThat(data.path("attendanceStatus").asString()).isEqualTo("COMPLETED");
+        assertThat(data.path("completedAt").asString()).isEqualTo("2026-12-20T03:04:05Z");
+        assertThat(storedCompletedAt(attendanceAssignmentId)).isEqualTo(completedAt);
+    }
+
     private MvcTestResult confirmAttendance(long assignmentId, String attendanceStatus) {
         return mvc.patch().uri("/api/v1/exam-assignments/" + assignmentId + "/attendance")
                 .header("Authorization", "Bearer " + companyAdminToken)
