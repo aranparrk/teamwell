@@ -9,6 +9,7 @@ import InvitationAcceptPage from "../pages/auth/invitation/InvitationAcceptPage"
 import LoginPage from "../pages/auth/LoginPage";
 import CorpExamAssignmentsPage from "../pages/corp/CorpExamAssignmentsPage";
 import EmployeeManagementPage from "../pages/corp/EmployeeManagementPage";
+import RoleManagementPage from "../pages/corp/RoleManagementPage";
 import PasswordResetPage from "../pages/auth/passwordReset/PasswordResetPage";
 import SignupPage from "../pages/auth/signup/SignupPage";
 import AiReviewsPage from "../healthManager/pages/aiReviews/AiReviewsPage";
@@ -106,6 +107,7 @@ export default function AppRoutes() {
             element={<EmployeeManagementPage />}
           />
           <Route path="exams" element={<CorpExamAssignmentsPage />} />
+          <Route path="roles" element={<RoleManagementPage />} />
           {placeholderRoutes("corp")}
         </Route>
       </Route>
