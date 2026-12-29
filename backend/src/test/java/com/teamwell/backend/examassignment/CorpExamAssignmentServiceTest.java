@@ -75,7 +75,7 @@ class CorpExamAssignmentServiceTest {
     }
 
     @Test
-    @DisplayName("UT-BE-CORP-016 올해 재직 임직원에게 정기검진 대상을 지정한다")
+    @DisplayName("UT-BE-CORP-017 올해 재직 임직원에게 정기검진 대상을 지정한다")
     void assignsMissingRegularTargets() {
         short year = (short) LocalDate.now(SEOUL).getYear();
         ExamAssignment existing = mock(ExamAssignment.class);
@@ -95,7 +95,7 @@ class CorpExamAssignmentServiceTest {
     }
 
     @Test
-    @DisplayName("UT-BE-CORP-017 검진 대상 목록을 부서·직급·수검 상태로 필터링한다")
+    @DisplayName("UT-BE-CORP-018 검진 대상 목록을 부서·직급·수검 상태로 필터링한다")
     void filtersRegularTargetList() {
         ExamAssignment assignment = assignment(employeeOne, 71L, AttendanceStatus.NOT_EXAMINED);
         when(assignmentRepository.findRegularByCompany(COMPANY_ID,
@@ -116,7 +116,7 @@ class CorpExamAssignmentServiceTest {
     }
 
     @Test
-    @DisplayName("UT-BE-CORP-018 같은 기업 정기검진 대상의 직원별 마감일을 변경한다")
+    @DisplayName("UT-BE-CORP-019 같은 기업 정기검진 대상의 직원별 마감일을 변경한다")
     void changesDueDate() {
         LocalDate dueOn = LocalDate.of(2027, 12, 31);
         ExamAssignment assignment = ExamAssignment.createRegular(employeeOne,
@@ -134,7 +134,7 @@ class CorpExamAssignmentServiceTest {
     }
 
     @Test
-    @DisplayName("UT-BE-CORP-019 다른 기업의 검진 대상은 찾을 수 없도록 404를 반환한다")
+    @DisplayName("UT-BE-CORP-020 다른 기업의 검진 대상은 찾을 수 없도록 404를 반환한다")
     void hidesAssignmentOutsideCompany() {
         when(assignmentRepository.findRegularForUpdate(999L, COMPANY_ID, ExamType.REGULAR))
                 .thenReturn(Optional.empty());
