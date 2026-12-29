@@ -8,6 +8,7 @@ import ErrorState from "../../components/feedback/ErrorState";
 import Skeleton from "../../components/feedback/Skeleton";
 import PageHeader from "../../components/layout/PageHeader";
 import { usePageBreadcrumbs } from "../../routes/usePageBreadcrumbs";
+import EmployeeProfile from "./EmployeeProfile";
 import GoogleLinkForm from "./GoogleLinkForm";
 import PasswordChangeForm from "./PasswordChangeForm";
 import ProfileInfo from "./ProfileInfo";
@@ -77,6 +78,12 @@ export default function MyPage() {
             <Card title="내 정보">
               <ProfileInfo me={me} />
             </Card>
+            {/* 운영자는 명부가 없다. */}
+            {me.employeeId !== null && (
+              <Card title="명부 정보">
+                <EmployeeProfile />
+              </Card>
+            )}
             <Card title="Google 계정 연결">
               <GoogleLinkForm
                 linked={me.googleLinked}
