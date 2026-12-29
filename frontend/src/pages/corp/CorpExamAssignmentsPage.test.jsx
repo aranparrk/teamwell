@@ -24,7 +24,7 @@ const ITEM = {
   assignmentId: 71,
   employeeId: 1,
   employeeNo: "E0001",
-  name: "홍길동",
+  employeeName: "홍길동",
   department: "인사팀",
   jobTitle: "대리",
   attendanceStatus: "NOT_EXAMINED",

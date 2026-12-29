@@ -15,6 +15,8 @@ import java.time.LocalDate;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -36,6 +38,7 @@ public class CorpExamAssignmentController {
     @Operation(summary = "정기검진 대상 지정", description = "검진 연도와 마감일, 선택한 임직원을 정기검진 대상으로 지정합니다.")
     @ApiResponse(responseCode = "404", description = "선택한 임직원이 해당 기업에 속하지 않거나 재직 중이 아님")
     @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
     public DataResponse<CorpExamAssignmentTargetResponse> assignRegular(
             @AuthenticationPrincipal AuthenticatedAccount principal,
             @Valid @RequestBody CorpExamAssignmentCreateRequest request) {

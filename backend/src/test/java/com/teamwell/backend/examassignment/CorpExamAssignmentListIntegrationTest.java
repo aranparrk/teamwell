@@ -66,7 +66,7 @@ class CorpExamAssignmentListIntegrationTest {
     }
 
     @Test
-    @DisplayName("UT-BE-CORP-021 MySQL에서 검진 대상 목록을 읽기 전용 조회한다")
+    @DisplayName("UT-BE-CORP-069 MySQL에서 검진 대상 목록을 읽기 전용 조회한다")
     void readsAssignmentListInReadOnlyTransaction() {
         MvcTestResult result = mvc.get().uri("/api/v1/exam-assignments?examYear=" + examYear)
                 .header("Authorization", "Bearer " + companyAdminToken)
@@ -77,13 +77,46 @@ class CorpExamAssignmentListIntegrationTest {
         assertThat(data.path("page").asInt()).isZero();
         assertThat(data.path("items").isArray()).isTrue();
         if (!data.path("items").isEmpty()) {
-            assertThat(data.path("items").get(0).path("examYear").asInt()).isEqualTo(examYear);
-            assertThat(data.path("items").get(0).path("reviewStatus").asString()).isEqualTo("NOT_SUBMITTED");
+            JsonNode item = data.path("items").get(0);
+            assertThat(item.path("examYear").asInt()).isEqualTo(examYear);
+            assertThat(item.path("employeeName").asString()).isNotBlank();
+            assertThat(item.has("name")).isFalse();
+            assertThat(item.path("examType").asString()).isEqualTo("REGULAR");
+            assertThat(item.has("reportedExamOn")).isTrue();
+            assertThat(item.has("completedAt")).isTrue();
+            assertThat(item.path("reviewStatus").asString()).isEqualTo("NOT_SUBMITTED");
         }
     }
 
     @Test
-    @DisplayName("UT-BE-CORP-022 마감일 변경에 null을 보내면 요청을 거절한다")
+    @DisplayName("UT-BE-CORP-071 대상 지정 응답은 201과 요청 대상 수를 반환한다")
+    void assignsTargetsWithCreatedStatusAndRequestedCount() {
+        Long employeeId = jdbc.queryForObject("""
+                SELECT a.employee_id FROM exam_assignments a
+                JOIN employees e ON e.id = a.employee_id
+                WHERE e.company_id = ? AND e.ended_at IS NULL AND a.exam_year = ?
+                  AND a.exam_type = 'REGULAR' AND a.round_no = 1
+                ORDER BY a.id LIMIT 1
+                """, Long.class, companyId, examYear);
+        String request = """
+                {"examYear": %d, "dueOn": "%d-12-31", "employeeIds": [%d]}
+                """.formatted(examYear, examYear, employeeId);
+
+        MvcTestResult result = mvc.post().uri("/api/v1/exam-assignments")
+                .header("Authorization", "Bearer " + companyAdminToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(request)
+                .exchange();
+
+        assertThat(result).hasStatus(HttpStatus.CREATED);
+        JsonNode data = objectMapper.readTree(result.getResponse().getContentAsByteArray()).path("data");
+        assertThat(data.path("requestedCount").asInt()).isEqualTo(1);
+        assertThat(data.path("createdCount").asInt()).isZero();
+        assertThat(data.path("skippedCount").asInt()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("UT-BE-CORP-070 마감일 변경에 null을 보내면 요청을 거절한다")
     void rejectsNullDueDate() {
         Long assignmentId = jdbc.queryForObject("""
                 SELECT a.id FROM exam_assignments a

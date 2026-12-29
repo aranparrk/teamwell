@@ -206,7 +206,7 @@ export default function CorpExamAssignmentsPage() {
 
   const columns = [
     { key: "employeeNo", header: "사번" },
-    { key: "name", header: "이름" },
+    { key: "employeeName", header: "이름" },
     { key: "department", header: "부서" },
     { key: "jobTitle", header: "직급" },
     {
@@ -230,7 +230,7 @@ export default function CorpExamAssignmentsPage() {
       render: (item) => (
         <DueDateEditor>
           <Input
-            aria-label={`${item.name} 마감일`}
+            aria-label={`${item.employeeName} 마감일`}
             type="date"
             defaultValue={item.dueOn ?? ""}
             disabled={working}

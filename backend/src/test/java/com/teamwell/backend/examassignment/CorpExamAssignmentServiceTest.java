@@ -88,7 +88,7 @@ class CorpExamAssignmentServiceTest {
         CorpExamAssignmentTargetResponse response = service.assignRegular(PRINCIPAL,
                 new CorpExamAssignmentCreateRequest((int) year, dueOn, List.of(1L, 2L)));
 
-        assertThat(response).isEqualTo(new CorpExamAssignmentTargetResponse(1, 1, year));
+        assertThat(response).isEqualTo(new CorpExamAssignmentTargetResponse(2, 1, 1, year));
         verify(assignmentRepository).save(org.mockito.ArgumentMatchers.argThat(
                 assignment -> assignment.getEmployee() == employeeTwo
                         && assignment.getExamYear() == year

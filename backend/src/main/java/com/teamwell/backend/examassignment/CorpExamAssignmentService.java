@@ -67,7 +67,7 @@ public class CorpExamAssignmentService {
                 created++;
             }
         }
-        return new CorpExamAssignmentTargetResponse(created, ids.size() - created, year);
+        return new CorpExamAssignmentTargetResponse(ids.size(), created, ids.size() - created, year);
     }
 
     @Transactional(readOnly = true)
