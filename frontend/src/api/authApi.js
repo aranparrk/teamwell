@@ -74,6 +74,29 @@ export async function changePassword({
   });
 }
 
+/**
+ * 내 약관 동의 현황(API-AUTH-021, GET /api/v1/accounts/me/term-consents). 약관 본문은 getTerms()로 받는다.
+ * @returns {Promise<{ allRequiredAgreed: boolean, items: Array<{ termCode: string, termVersion: string, title: string, required: boolean, agreed: boolean, agreedAt: string | null }> }>}
+ * @throws 401 AUTH_REQUIRED(로그아웃한 세션), 403 FORBIDDEN(비활성·소속 없음)
+ */
+export async function getTermConsents() {
+  const response = await client.get("/accounts/me/term-consents");
+  return response.data.data;
+}
+
+/**
+ * 약관 재동의(API-AUTH-022, POST /api/v1/accounts/me/term-consents). 동의 시각은 서버가 기록한다.
+ * @param {Array<{ termCode: string, termVersion: string }>} consents 동의한 약관만 보낸다
+ * @returns {Promise<Array<{ termCode: string, termVersion: string, agreedAt: string }>>}
+ * @throws 409 CONSENT_VERSION_MISMATCH(그 사이 약관이 또 바뀜), 400 VALIDATION_FAILED
+ */
+export async function agreeToTerms(consents) {
+  const response = await client.post("/accounts/me/term-consents", {
+    consents,
+  });
+  return response.data.data.items;
+}
+
 // 아래는 가입 전에 부르는 API다. 로그인 전이라 401이 토큰 만료가 아니므로 갱신을 시도하지 않는다.
 
 /**

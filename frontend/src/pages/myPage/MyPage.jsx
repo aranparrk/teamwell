@@ -11,6 +11,7 @@ import { usePageBreadcrumbs } from "../../routes/usePageBreadcrumbs";
 import GoogleLinkForm from "./GoogleLinkForm";
 import PasswordChangeForm from "./PasswordChangeForm";
 import ProfileInfo from "./ProfileInfo";
+import TermConsentList from "./TermConsentList";
 
 // 경로와 제목은 다른 화면처럼 왼쪽에 두고 카드만 가운데에 둔다.
 const Sections = styled.div`
@@ -88,6 +89,10 @@ export default function MyPage() {
                 <PasswordChangeForm />
               </Card>
             )}
+            <Card title="약관 동의 내역">
+              {/* 재동의 창에서 동의하면 key가 바뀌어 내역을 다시 불러온다. */}
+              <TermConsentList key={location.key} />
+            </Card>
           </>
         )}
       </Sections>
