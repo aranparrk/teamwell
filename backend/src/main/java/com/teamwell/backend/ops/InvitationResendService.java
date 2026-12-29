@@ -72,7 +72,7 @@ public class InvitationResendService {
                 transaction.execute(status -> prepare(companyId, operator)));
 
         try {
-            mailSender.send(prepared.email(), OpsInvitationMailTemplate.SUBJECT, prepared.content());
+            mailSender.send(prepared.email(), prepared.subject(), prepared.content());
         } catch (MessageSendException ex) {
             // 실패 기록을 먼저 커밋한 뒤 예외를 던져야 기록이 롤백되지 않는다.
             transaction.executeWithoutResult(status ->
@@ -87,7 +87,7 @@ public class InvitationResendService {
                 find(prepared.invitationId()).markSent(sentAt));
 
         return new InvitationSendResponse(companyId,
-                CompanyInvitation.DeliveryStatus.SENT.name(), sentAt.toInstant(ZoneOffset.UTC));
+                find(prepared.invitationId()).invitationStatusAt(sentAt), sentAt.toInstant(ZoneOffset.UTC));
     }
 
     private Prepared prepare(Long companyId, AuthenticatedAccount operator) {
@@ -139,7 +139,8 @@ public class InvitationResendService {
                 invitationBaseUrl + "?token=" + rawToken,
                 OpsInvitationMailTemplate.formatExpiresAt(expiresAt));
 
-        return new Prepared(invitation.getId(), invitation.getEmail(), content);
+        return new Prepared(invitation.getId(), invitation.getEmail(),
+                OpsInvitationMailTemplate.subject(company.getName()), content);
     }
 
     private CompanyInvitation find(Long invitationId) {
@@ -150,6 +151,6 @@ public class InvitationResendService {
         return LocalDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.SECONDS);
     }
 
-    private record Prepared(Long invitationId, String email, String content) {
+    private record Prepared(Long invitationId, String email, String subject, String content) {
     }
 }

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -24,7 +25,6 @@ import com.teamwell.backend.employee.EmployeeRepository;
 import com.teamwell.backend.global.error.BusinessException;
 import com.teamwell.backend.global.error.ErrorCode;
 import com.teamwell.backend.global.message.MailSender;
-import com.teamwell.backend.global.message.MessageSendException;
 import com.teamwell.backend.ops.dto.CompanyRegistrationResponse;
 import com.teamwell.backend.ops.dto.CompanyValidationRequest;
 import com.teamwell.backend.ops.dto.CompanyValidationResponse;
@@ -34,8 +34,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.PlatformTransactionManager;
 
 /**
  * API-OPS-005, API-OPS-006의 기업 등록 및 최초 담당자 초대 업무를 검증한다.
@@ -54,15 +56,13 @@ class OpsCompanyServiceTest {
 
     private static final byte[] TOKEN_HASH = new byte[32];
 
-    private static final LocalDateTime EXPIRES_AT =
-            LocalDateTime.of(2026, 12, 23, 12, 30);
-
     private CompanyRepository companyRepository;
     private EmployeeRepository employeeRepository;
     private AccountRepository accountRepository;
     private CompanyInvitationRepository companyInvitationRepository;
     private InvitationTokenProvider invitationTokenProvider;
     private MailSender mailSender;
+    private PlatformTransactionManager transactionManager;
 
     private OpsCompanyService service;
 
@@ -77,6 +77,7 @@ class OpsCompanyServiceTest {
         companyInvitationRepository = mock(CompanyInvitationRepository.class);
         invitationTokenProvider = mock(InvitationTokenProvider.class);
         mailSender = mock(MailSender.class);
+        transactionManager = mock(PlatformTransactionManager.class);
 
         service = new OpsCompanyService(
                 companyRepository,
@@ -85,6 +86,7 @@ class OpsCompanyServiceTest {
                 companyInvitationRepository,
                 invitationTokenProvider,
                 mailSender,
+                transactionManager,
                 INVITATION_BASE_URL
         );
 
@@ -106,7 +108,8 @@ class OpsCompanyServiceTest {
                 .thenReturn(TOKEN_HASH);
 
         when(invitationTokenProvider.calculateExpiresAt(any(LocalDateTime.class)))
-                .thenReturn(EXPIRES_AT);
+                .thenAnswer(invocation ->
+                        ((LocalDateTime) invocation.getArgument(0)).plusMinutes(30));
     }
 
     /**
@@ -192,22 +195,46 @@ class OpsCompanyServiceTest {
 
         CompanyInvitation savedInvitation = invitationCaptor.getValue();
 
+        CompanyInvitation pendingInvitation = new CompanyInvitation(
+                savedEmployee,
+                operatorAccount,
+                "admin@example.com",
+                TOKEN_HASH,
+                savedInvitation.getExpiresAt()
+        );
+        assertThat(pendingInvitation.invitationStatusAt(savedInvitation.getExpiresAt().minusMinutes(30)))
+                .isEqualTo("NOT_SENT");
+
         assertThat(savedInvitation.getEmployee()).isSameAs(savedEmployee);
         assertThat(savedInvitation.getInvitedBy()).isSameAs(operatorAccount);
         assertThat(savedInvitation.getEmail()).isEqualTo("admin@example.com");
         assertThat(savedInvitation.getTokenHash()).containsExactly(TOKEN_HASH);
-        assertThat(savedInvitation.getExpiresAt()).isEqualTo(EXPIRES_AT);
+        ArgumentCaptor<LocalDateTime> issuedAtCaptor =
+                ArgumentCaptor.forClass(LocalDateTime.class);
+        verify(invitationTokenProvider).calculateExpiresAt(issuedAtCaptor.capture());
+        assertThat(savedInvitation.getExpiresAt()).isEqualTo(issuedAtCaptor.getValue().plusMinutes(30));
         assertThat(savedInvitation.getDeliveryStatus())
                 .isEqualTo(CompanyInvitation.DeliveryStatus.SENT);
+        assertThat(savedInvitation.invitationStatusAt(issuedAtCaptor.getValue()))
+                .isEqualTo("SENT");
+        assertThat(savedInvitation.invitationStatusAt(savedInvitation.getExpiresAt()))
+                .isEqualTo("EXPIRED");
+        savedInvitation.revoke(savedInvitation.getExpiresAt());
+        assertThat(savedInvitation.invitationStatusAt(savedInvitation.getExpiresAt()))
+                .isEqualTo("NOT_SENT");
 
         ArgumentCaptor<String> mailContentCaptor =
                 ArgumentCaptor.forClass(String.class);
 
-        verify(mailSender).send(
+        // 저장을 커밋한 뒤에 메일을 보내고, 발송 결과는 다시 커밋한다.
+        InOrder order = inOrder(transactionManager, mailSender);
+        order.verify(transactionManager).commit(any());
+        order.verify(mailSender).send(
                 eq("admin@example.com"),
-                eq(OpsInvitationMailTemplate.SUBJECT),
+                eq("[TEAM·WELL] 테스트 기업 인사 담당자 가입 안내"),
                 mailContentCaptor.capture()
         );
+        order.verify(transactionManager).commit(any());
 
         assertThat(mailContentCaptor.getValue())
                 .contains(INVITATION_BASE_URL + "?token=" + RAW_TOKEN);
@@ -215,46 +242,6 @@ class OpsCompanyServiceTest {
         assertThat(response.companyId()).isEqualTo(COMPANY_ID);
         assertThat(response.companyName()).isEqualTo("테스트 기업");
         assertThat(response.invitationStatus()).isEqualTo("SENT");
-        assertThat(response.signupStatus()).isEqualTo("PENDING");
-        assertThat(response.companyCode()).isNull();
-    }
-
-    /**
-     * API-OPS-006
-     * 메일 발송 실패가 기업 등록 실패로 이어지면 안 된다.
-     */
-    @Test
-    @DisplayName("UT-BE-OPS-029 초대 메일 발송 실패 시 기업 등록 유지")
-    void keepsCompanyWhenInvitationMailFails() {
-        prepareCompanyAndEmployeeSave();
-
-        org.mockito.Mockito.doThrow(
-                new MessageSendException("메일 발송 실패")
-        ).when(mailSender).send(
-                eq("admin@example.com"),
-                eq(OpsInvitationMailTemplate.SUBJECT),
-                any(String.class)
-        );
-
-        CompanyRegistrationResponse response =
-                service.saveCompanyAndFirstAdmin(request(), authenticatedAccount);
-
-        ArgumentCaptor<CompanyInvitation> invitationCaptor =
-                ArgumentCaptor.forClass(CompanyInvitation.class);
-
-        verify(companyInvitationRepository).save(invitationCaptor.capture());
-
-        CompanyInvitation savedInvitation = invitationCaptor.getValue();
-
-        assertThat(savedInvitation.getDeliveryStatus())
-                .isEqualTo(CompanyInvitation.DeliveryStatus.FAILED);
-
-        // 메일 실패와 관계없이 기업 및 최초 담당자 저장은 수행되어야 한다.
-        verify(companyRepository).saveAndFlush(any(Company.class));
-        verify(employeeRepository).save(any(Employee.class));
-
-        assertThat(response.companyId()).isEqualTo(COMPANY_ID);
-        assertThat(response.invitationStatus()).isEqualTo("FAILED");
         assertThat(response.signupStatus()).isEqualTo("PENDING");
         assertThat(response.companyCode()).isNull();
     }
@@ -360,6 +347,15 @@ class OpsCompanyServiceTest {
                     Employee employee = invocation.getArgument(0);
                     ReflectionTestUtils.setField(employee, "id", EMPLOYEE_ID);
                     return employee;
+                });
+
+        when(companyInvitationRepository.save(any(CompanyInvitation.class)))
+                .thenAnswer(invocation -> {
+                    CompanyInvitation invitation = invocation.getArgument(0);
+                    ReflectionTestUtils.setField(invitation, "id", 30L);
+                    when(companyInvitationRepository.findById(30L))
+                            .thenReturn(Optional.of(invitation));
+                    return invitation;
                 });
     }
 

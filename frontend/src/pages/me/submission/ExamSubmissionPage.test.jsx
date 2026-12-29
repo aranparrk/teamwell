@@ -27,6 +27,9 @@ const ASSIGNMENT = {
   attendanceStatus: "PENDING_CONFIRMATION",
 };
 const PDF = new File(["%PDF-1.7"], "가짜.pdf", { type: "application/pdf" });
+const PHOTOS = ["가짜1.jpg", "가짜2.jpg", "가짜3.jpg"].map(
+  (name) => new File(["x"], name, { type: "image/jpeg" }),
+);
 
 function renderPage() {
   render(
@@ -37,6 +40,10 @@ function renderPage() {
           element={<ExamSubmissionPage />}
         />
         <Route path="/me" element={<p>나의 건강 홈 화면</p>} />
+        <Route
+          path="/me/exams/:assignmentId/submissions"
+          element={<p>제출 현황 화면</p>}
+        />
       </Routes>
     </MemoryRouter>,
   );
@@ -52,9 +59,20 @@ async function agreeAndSubmit() {
   await userEvent.click(screen.getByRole("button", { name: "동의하고 제출" }));
 }
 
+async function choosePhotoMethod() {
+  vi.mocked(getExamAssignment).mockResolvedValue({
+    ...ASSIGNMENT,
+    photoSubmissionEnabled: true,
+  });
+  renderPage();
+  await userEvent.click(await screen.findByRole("radio", { name: "사진" }));
+}
+
 describe("ExamSubmissionPage", () => {
-  // jsdom은 <dialog>의 열기·닫기 함수를 지원하지 않아 테스트에서만 채운다.
+  // jsdom은 <dialog>의 열기·닫기 함수와 미리보기 주소를 지원하지 않아 테스트에서만 채운다.
   beforeAll(() => {
+    URL.createObjectURL = vi.fn(() => "blob:fake");
+    URL.revokeObjectURL = vi.fn();
     HTMLDialogElement.prototype.showModal = function showModal() {
       this.open = true;
     };
@@ -140,5 +158,68 @@ describe("ExamSubmissionPage", () => {
       await screen.findByRole("button", { name: "다시 시도" }),
     );
     expect(await screen.findByText("결과지 올리기")).toBeInTheDocument();
+  });
+  it("UT-FE-EMP-059 사진 제출이 꺼져 있으면 사진 선택이 보이지 않는다", async () => {
+    renderPage();
+
+    expect(await screen.findByLabelText(/검진 결과지/)).toHaveAttribute(
+      "accept",
+      "application/pdf",
+    );
+    expect(screen.queryByRole("radio")).not.toBeInTheDocument();
+  });
+
+  it("UT-FE-EMP-060 순서를 바꾸고 한 장을 빼면 보이는 순서대로 보낸다", async () => {
+    vi.mocked(submitExamResult).mockReturnValue(new Promise(() => {}));
+    await choosePhotoMethod();
+    const input = screen.getByLabelText(/검진 결과지/);
+    await userEvent.upload(input, PHOTOS.slice(0, 2));
+    await userEvent.upload(input, PHOTOS[2]);
+
+    await userEvent.click(screen.getByRole("button", { name: "3쪽 위로" }));
+    await userEvent.click(screen.getByRole("button", { name: "1쪽 빼기" }));
+    expect(URL.revokeObjectURL).toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "제출하기" }));
+    await agreeAndSubmit();
+
+    expect(submitExamResult).toHaveBeenCalledWith(12, {
+      photos: [PHOTOS[2], PHOTOS[1]],
+      examinedOn: "2026-12-15",
+      consentPolicyVersion: CONSENT_POLICY.version,
+    });
+    expect(screen.getByRole("status")).toHaveTextContent("합치고 있어요");
+  });
+
+  it("UT-FE-EMP-061 잘못된 사진이면 동의 팝업을 열지 않고 안내한다", async () => {
+    await choosePhotoMethod();
+    await userEvent.upload(
+      screen.getByLabelText(/검진 결과지/),
+      new File([], "빈사진.jpg", { type: "image/jpeg" }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "제출하기" }));
+
+    expect(screen.getByRole("alert")).toHaveTextContent("빈 사진");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("UT-FE-EMP-062 PDF로 바꿔 제출하면 PDF만 보낸다", async () => {
+    vi.mocked(submitExamResult).mockResolvedValue({ submissionId: 31 });
+    await choosePhotoMethod();
+    await userEvent.upload(screen.getByLabelText(/검진 결과지/), PHOTOS[0]);
+
+    await userEvent.click(screen.getByRole("radio", { name: "PDF 파일" }));
+    await openConsent();
+    await agreeAndSubmit();
+
+    expect(submitExamResult).toHaveBeenCalledWith(12, {
+      file: PDF,
+      examinedOn: "2026-12-15",
+      consentPolicyVersion: CONSENT_POLICY.version,
+    });
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: "제출 현황 보기" }),
+    );
+    expect(screen.getByText("제출 현황 화면")).toBeInTheDocument();
   });
 });

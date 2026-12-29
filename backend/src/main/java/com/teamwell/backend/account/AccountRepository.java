@@ -15,6 +15,11 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
     /** 이메일은 소문자로 저장되므로 호출 전에 같은 방식으로 정규화해서 넘긴다. */
     Optional<Account> findByEmail(String email);
 
+    /** 계정 번호로 한 행을 찾고 트랜잭션이 끝날 때까지 잠근다. 같은 계정의 비밀번호 변경·Google 연결을 하나씩 처리하려고 쓴다. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT a FROM Account a WHERE a.id = :id")
+    Optional<Account> findByIdForUpdate(Long id);
+
     /** 계정 한 행을 찾고 트랜잭션이 끝날 때까지 잠근다. 같은 계정의 비밀번호 재설정을 하나씩 처리하려고 쓴다. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT a FROM Account a WHERE a.email = :email")

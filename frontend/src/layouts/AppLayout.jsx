@@ -40,6 +40,7 @@ export default function AppLayout({
   avatarSrc,
   onNotifications,
   hasUnreadNotifications,
+  onProfile,
   onLogout,
   menuItems,
   activePath,
@@ -56,6 +57,7 @@ export default function AppLayout({
         avatarSrc={avatarSrc}
         onNotifications={onNotifications}
         hasUnreadNotifications={hasUnreadNotifications}
+        onProfile={onProfile}
         onLogout={onLogout}
       />
 

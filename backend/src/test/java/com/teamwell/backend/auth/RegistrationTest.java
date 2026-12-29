@@ -85,7 +85,7 @@ class RegistrationTest extends SmsVerificationTestBase {
     @Test
     @DisplayName("UT-BE-AUTH-065 가입 증표가 가짜이거나 이미 가입에 썼으면 401이다")
     void invalidOrUsedTokenIsRejected() {
-        assertError(register(new RegistrationRequest("fake-token", EMAIL, PASSWORD, PASSWORD, allConsents)),
+        assertError(register(new RegistrationRequest("fake-token", EMAIL, PASSWORD, PASSWORD, allConsents, null)),
                 HttpStatus.UNAUTHORIZED, "AUTH_REQUIRED");
         assertThat(accountCount()).isZero();
 
@@ -196,7 +196,7 @@ class RegistrationTest extends SmsVerificationTestBase {
 
     private RegistrationRequest request(String email, String password, String confirmation,
             List<RegistrationRequest.TermConsent> consents) {
-        return new RegistrationRequest(signupToken, email, password, confirmation, consents);
+        return new RegistrationRequest(signupToken, email, password, confirmation, consents, null);
     }
 
     private MvcTestResult register(RegistrationRequest request) {

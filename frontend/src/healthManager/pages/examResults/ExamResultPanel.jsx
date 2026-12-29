@@ -17,6 +17,10 @@ import {
   Stack,
 } from "../../components/ui";
 import { EXAM_TYPES, formatDate } from "../../rules";
+import {
+  EXTRACTION_ERROR_MESSAGES,
+  EXTRACTION_FAILED_MESSAGE,
+} from "./examResultLabels";
 import ReviewSection from "./ReviewSection";
 
 const EXTRACTION_MESSAGES = {
@@ -82,10 +86,10 @@ function PdfButtons({ detail }) {
     <Stack $gap="sm">
       <Row>
         <Button variant="secondary" disabled={busy} onClick={() => run(false)}>
-          결과지 PDF 보기
+          결과지 보기
         </Button>
         <Button variant="secondary" disabled={busy} onClick={() => run(true)}>
-          PDF 내려받기
+          결과지 내려받기
         </Button>
       </Row>
       {error && <Alert tone="error">{error}</Alert>}
@@ -95,12 +99,27 @@ function PdfButtons({ detail }) {
 
 function PanelBody({ detail, notice, onReviewed }) {
   const { employee, extractionStatus } = detail;
-  const extractionMessage = EXTRACTION_MESSAGES[extractionStatus];
+  const failed = extractionStatus === "FAILED";
+  const pendingReview =
+    detail.latest && detail.reviewStatus === "PENDING_REVIEW";
+  // 확인 대기면 이유별 안내를 보여 줘요. 이름 확인 코드는 읽기에 성공한 결과지에도 있어요.
+  const codeMessage =
+    pendingReview && detail.extractionErrorCode
+      ? (EXTRACTION_ERROR_MESSAGES[detail.extractionErrorCode] ??
+        EXTRACTION_FAILED_MESSAGE)
+      : null;
+  const extractionMessage =
+    codeMessage ?? EXTRACTION_MESSAGES[extractionStatus];
+  // 읽기에 실패한 결과지는 위 안내와 같은 뜻이라 다시 띄우지 않아요.
+  const valuesMissing =
+    detail.needsCheck &&
+    !failed &&
+    (detail.examinedOn == null || detail.judgments.length === 0);
 
   return (
     <Stack $gap="section">
       {notice && <Alert tone="success">{notice}</Alert>}
-      <Alert>이 창이나 결과지 PDF를 열면 열람 기록이 남습니다.</Alert>
+      <Alert>이 창이나 결과지를 열면 열람 기록이 남습니다.</Alert>
 
       <Card>
         <Row $justify="space-between">
@@ -117,11 +136,11 @@ function PanelBody({ detail, notice, onReviewed }) {
       </Card>
 
       {extractionMessage && (
-        <Alert tone={extractionStatus === "FAILED" ? "error" : "info"}>
+        <Alert tone={failed ? "error" : codeMessage ? "warning" : "info"}>
           {extractionMessage}
         </Alert>
       )}
-      {detail.needsCheck && (
+      {valuesMissing && (
         <Alert tone="warning">
           검진일이나 판정을 기계가 읽지 못했어요. 원본 PDF와 비교해 주세요.
         </Alert>

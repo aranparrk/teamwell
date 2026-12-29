@@ -9,8 +9,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.Instant;
+import java.util.List;
 
 import com.teamwell.backend.account.AccountRole;
+import com.teamwell.backend.auth.AuthenticatedAccount;
 import com.teamwell.backend.global.error.BusinessException;
 import com.teamwell.backend.global.error.ErrorCode;
 import com.teamwell.backend.ops.dto.InvitationSendResponse;
@@ -23,6 +25,9 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 /** API-OPS-004의 권한 검사와 응답 형식을 검증한다. */
 @SpringBootTest
@@ -36,6 +41,9 @@ class OpsInvitationControllerTest {
 
     @MockitoBean
     private InvitationResendService service;
+
+    @MockitoBean
+    private OpsCompanyService opsCompanyService;
 
     @Test
     @WithAuthenticatedAccount(role = AccountRole.OPERATOR)
@@ -66,10 +74,33 @@ class OpsInvitationControllerTest {
     @WithAuthenticatedAccount(role = AccountRole.EMPLOYEE)
     @DisplayName("UT-BE-OPS-015 운영자가 아닌 사용자 요청")
     void rejectsNonOperator() throws Exception {
-        mvc.perform(post(URL))
-                .andExpect(status().isForbidden());
+        for (AccountRole role : List.of(
+                AccountRole.COMPANY_ADMIN,
+                AccountRole.HEALTH_MANAGER,
+                AccountRole.EMPLOYEE
+        )) {
+            SecurityContextHolder.getContext().setAuthentication(
+                    UsernamePasswordAuthenticationToken.authenticated(
+                            new AuthenticatedAccount(1L, 1L, role),
+                            null,
+                            List.of(new SimpleGrantedAuthority("ROLE_" + role.name()))
+                    )
+            );
+
+            mvc.perform(post(URL))
+                    .andExpect(status().isForbidden());
+            mvc.perform(post("/api/v1/ops/companies/validation")
+                            .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                            .content(validCompanyRequest()))
+                    .andExpect(status().isForbidden());
+            mvc.perform(post("/api/v1/ops/companies")
+                            .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                            .content(validCompanyRequest()))
+                    .andExpect(status().isForbidden());
+        }
 
         verifyNoInteractions(service);
+        verifyNoInteractions(opsCompanyService);
     }
 
     @Test
@@ -77,7 +108,28 @@ class OpsInvitationControllerTest {
     void rejectsAnonymous() throws Exception {
         mvc.perform(post(URL))
                 .andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/v1/ops/companies/validation")
+                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .content(validCompanyRequest()))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/v1/ops/companies")
+                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .content(validCompanyRequest()))
+                .andExpect(status().isUnauthorized());
 
         verifyNoInteractions(service);
+        verifyNoInteractions(opsCompanyService);
+    }
+
+    private String validCompanyRequest() {
+        return """
+                {
+                  "companyName": "테스트 기업",
+                  "businessNumber": "123-45-67890",
+                  "firstAdminName": "테스트 담당자",
+                  "firstAdminEmail": "admin@example.com",
+                  "firstAdminEmployeeNo": "TEST001"
+                }
+                """;
     }
 }

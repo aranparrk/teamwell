@@ -87,13 +87,13 @@ export function formatDate(value) {
 export function compareWithReference({ numericValue, referenceRange }) {
   if (numericValue == null || !referenceRange) return "UNKNOWN";
 
-  const range = referenceRange.match(/^([\d.]+)~([\d.]+)$/);
+  const range = referenceRange.match(/^([\d.]+)\s*~\s*([\d.]+)$/);
   if (range) {
     if (numericValue < Number(range[1])) return "LOW";
     return numericValue > Number(range[2]) ? "HIGH" : "IN_RANGE";
   }
 
-  const limit = referenceRange.match(/^([\d.]+) (미만|이하|이상)$/);
+  const limit = referenceRange.match(/^([\d.]+)\s*(미만|이하|이상)$/);
   if (!limit) return "UNKNOWN";
 
   const limitValue = Number(limit[1]);
