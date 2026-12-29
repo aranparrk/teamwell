@@ -26,7 +26,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-@Tag(name = "기업 검진 대상 API", description = "기업 정기검진 대상 지정, 목록 조회, 마감일 변경")
+@Tag(name = "기업 검진 대상 API", description = "기업 정기검진 대상 지정, 목록 조회, 마감일 및 수검 상태 변경")
 @Validated
 @RestController
 @RequestMapping("/api/v1/exam-assignments")
@@ -74,9 +74,26 @@ public class CorpExamAssignmentController {
         return DataResponse.of(service.changeDueDate(principal, assignmentId, request.dueOn()));
     }
 
+    @Operation(summary = "정기검진 수검 상태 확정", description = "임직원이 신고한 검진일을 확인하고 수검 상태를 확정합니다.")
+    @ApiResponse(responseCode = "404", description = "해당 기업에 속하지 않는 검진 대상")
+    @ApiResponse(responseCode = "409", description = "추가검진 대상 (INVALID_STATE)")
+    @PatchMapping("/{assignmentId}/attendance")
+    public DataResponse<CorpExamAssignmentListItemResponse> confirmAttendance(
+            @AuthenticationPrincipal AuthenticatedAccount principal,
+            @PathVariable Long assignmentId,
+            @Valid @RequestBody AttendanceConfirmationRequest request) {
+        return DataResponse.of(service.confirmAttendance(principal, assignmentId, request.attendanceStatus()));
+    }
+
     public record DueDateRequest(
             @io.swagger.v3.oas.annotations.media.Schema(description = "변경할 마감일", example = "2027-12-31")
             @NotNull(message = "마감일을 입력해 주세요.")
             LocalDate dueOn) {
+    }
+
+    public record AttendanceConfirmationRequest(
+            @io.swagger.v3.oas.annotations.media.Schema(description = "확정할 수검 상태", example = "COMPLETED")
+            @NotNull(message = "수검 상태를 선택해 주세요.")
+            AttendanceStatus attendanceStatus) {
     }
 }
