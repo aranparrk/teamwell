@@ -2,7 +2,10 @@ package com.teamwell.backend.company;
 
 import java.util.Optional;
 
+import jakarta.persistence.LockModeType;
+
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -12,6 +15,14 @@ public interface CompanyRepository extends JpaRepository<Company, Long> {
     Optional<Company> findByCompanyCode(String companyCode);
 
     boolean existsByBusinessRegistrationNo(String businessRegistrationNo);
+
+    /** 그 기업을 뺀 다른 기업이 같은 사업자등록번호를 쓰는지 확인한다. */
+    boolean existsByBusinessRegistrationNoAndIdNot(String businessRegistrationNo, Long id);
+
+    /** 기업 한 행을 찾고 트랜잭션이 끝날 때까지 잠근다. 기업코드 발급과 정보 수정이 서로 덮어쓰지 않게 한다. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT c FROM Company c WHERE c.id = :id")
+    Optional<Company> findByIdForUpdate(@Param("id") Long id);
 
     /**
      * 기업코드가 비어 있을 때만 저장한다.
