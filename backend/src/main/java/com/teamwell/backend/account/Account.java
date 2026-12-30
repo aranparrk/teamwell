@@ -108,6 +108,12 @@ public class Account {
         this.role = role;
     }
 
+    /** 퇴사한 임직원의 개인 계정은 유지하고 기업 소속과 역할만 해제한다. */
+    public void endEmployment() {
+        this.employee = null;
+        this.role = AccountRole.EMPLOYEE;
+    }
+
     /** 문자로 비밀번호를 재설정할 수 있는 계정인지 확인한다. 운영자·Google 전용·비활성·무소속 계정은 대상이 아니다(AUTH 명세 API-AUTH-017). */
     public boolean canResetPassword() {
         return passwordHash != null
