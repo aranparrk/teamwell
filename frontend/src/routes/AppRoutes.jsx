@@ -10,6 +10,7 @@ import LoginPage from "../pages/auth/LoginPage";
 import CorpExamAssignmentsPage from "../pages/corp/CorpExamAssignmentsPage";
 import CompanyCodePage from "../pages/corp/CompanyCodePage";
 import EmployeeManagementPage from "../pages/corp/EmployeeManagementPage";
+import CorpDashboardPage from "../pages/corp/CorpDashboardPage";
 import RoleManagementPage from "../pages/corp/RoleManagementPage";
 import PasswordResetPage from "../pages/auth/passwordReset/PasswordResetPage";
 import SignupPage from "../pages/auth/signup/SignupPage";
@@ -104,6 +105,7 @@ export default function AppRoutes() {
 
       <Route element={<RequireAuth allowedRoles={[ROLES.COMPANY_ADMIN]} />}>
         <Route path="/corp" element={<AppShell area="corp" />}>
+          <Route index element={<CorpDashboardPage />} />
           <Route path="employees" element={<EmployeeManagementPage />} />
           <Route
             path="employees/:employeeId"

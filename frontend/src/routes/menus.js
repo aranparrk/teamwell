@@ -35,6 +35,7 @@ export const MENUS = {
       title: "기업 관리 대시보드",
       path: "/corp",
       icon: LayoutDashboard,
+      implemented: true,
     },
     { label: "임직원 관리", path: "/corp/employees", icon: Users },
     {
