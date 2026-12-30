@@ -7,6 +7,11 @@ import { getFollowUpDrafts } from "../api/followUpDraftApi";
 import { getFollowUpCases, getFollowUpCandidates } from "../api/followUpApi";
 import { getHealthDashboard } from "../api/healthDashboardApi";
 import { getCorpDashboard } from "../api/corpDashboardApi";
+import { getCorpExamAssignments } from "../api/examAssignmentApi";
+import {
+  getCorpExamReminderHistory,
+  sendCorpExamReminders,
+} from "../api/corpExamReminderApi";
 import { AuthContext } from "../auth/AuthContext";
 import ThemeProvider from "../theme/ThemeProvider";
 import AppRoutes from "./AppRoutes";
@@ -20,6 +25,13 @@ vi.mock("../api/examSubmissionApi", () => ({
 }));
 vi.mock("../api/healthDashboardApi", () => ({ getHealthDashboard: vi.fn() }));
 vi.mock("../api/corpDashboardApi", () => ({ getCorpDashboard: vi.fn() }));
+vi.mock("../api/examAssignmentApi", () => ({
+  getCorpExamAssignments: vi.fn(),
+}));
+vi.mock("../api/corpExamReminderApi", () => ({
+  getCorpExamReminderHistory: vi.fn(),
+  sendCorpExamReminders: vi.fn(),
+}));
 vi.mock("../api/followUpDraftApi", () => ({
   getFollowUpDrafts: vi.fn(),
   getFollowUpDraft: vi.fn(),
@@ -87,6 +99,25 @@ describe("보건 담당자 라우트", () => {
       excludedCount: 0,
       dueSoon: [],
       recentNotifications: [],
+    });
+    getCorpExamAssignments.mockResolvedValue({
+      items: [],
+      page: 0,
+      size: 20,
+      totalCount: 0,
+      totalPages: 0,
+    });
+    getCorpExamReminderHistory.mockResolvedValue({
+      items: [],
+      page: 0,
+      size: 10,
+      totalCount: 0,
+      totalPages: 0,
+    });
+    sendCorpExamReminders.mockResolvedValue({
+      requestedCount: 0,
+      sentCount: 0,
+      failedCount: 0,
     });
     getFollowUpCases.mockResolvedValue({
       counts: { pending: 0, inProgress: 0, completed: 0 },
@@ -156,5 +187,15 @@ describe("보건 담당자 라우트", () => {
 
     expect(await screen.findByText("올해 검진 대상자")).toBeInTheDocument();
     expect(getCorpDashboard).toHaveBeenCalledOnce();
+  });
+
+  it("UT-FE-CORP-030 /corp/notifications에서 검진 독려 이력을 연다", async () => {
+    renderAt("/corp/notifications", "COMPANY_ADMIN");
+
+    expect(
+      await screen.findByText("검진 독려 발송 이력이 없어요."),
+    ).toBeInTheDocument();
+    expect(getCorpExamAssignments).toHaveBeenCalledOnce();
+    expect(getCorpExamReminderHistory).toHaveBeenCalledOnce();
   });
 });
