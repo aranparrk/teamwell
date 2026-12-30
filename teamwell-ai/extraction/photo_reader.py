@@ -201,7 +201,7 @@ def _to_boxes(texts: list[str], polys: list) -> list[_Box]:
 
 
 def _to_lines(boxes: list[_Box]) -> list[list[_Box]]:
-    """세로 가운데가 상자 높이 중앙값의 절반 안에 있는 상자를 같은 줄로 묶는다."""
+    """세로 가운데가 상자 높이 중앙값의 절반 안에 있는 상자를 같은 줄로 묶는다. 줄 안은 왼쪽부터다."""
     if not boxes:
         return []
     tolerance = median(box.height for box in boxes) / 2
@@ -211,7 +211,7 @@ def _to_lines(boxes: list[_Box]) -> list[list[_Box]]:
             lines[-1].append(box)
         else:
             lines.append([box])
-    return lines
+    return [sorted(line, key=lambda b: b.x0) for line in lines]
 
 
 def _to_words(lines: list[list[_Box]], scale: float) -> list[Word]:

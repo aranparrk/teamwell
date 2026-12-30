@@ -170,6 +170,22 @@ def test_keeps_height_unit(
     assert "FBS" not in items
 
 
+@pytest.mark.parametrize("printed", ["m", "Cm"])
+def test_keeps_height_unit_above_its_number(
+    monkeypatch: pytest.MonkeyPatch,
+    record_property: Callable[[str, object], None],
+    printed: str,
+) -> None:
+    """단위가 숫자보다 조금 위에 찍혀도 왼쪽부터 보고 cm로 맞춘다."""
+    record_property("test_id", "UT-AI-HEALTH-013")
+    boxes = [("키", 100, 200, 50), ("170", 600, 200, 80), (printed, 900, 198, 40)]
+    _use(monkeypatch, FakeEngine(boxes))
+
+    items = [(i["itemCode"], i["numericValue"], i["unit"]) for i in _extract()["items"]]
+
+    assert items == [("HEIGHT", "170", "cm")]
+
+
 @pytest.mark.parametrize(
     ("tilt", "heights"), [(3.0, (40,)), (-3.0, (40,)), (0.0, (30, 60, 44))]
 )
