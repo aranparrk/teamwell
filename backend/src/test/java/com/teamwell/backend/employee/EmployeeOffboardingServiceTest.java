@@ -9,6 +9,9 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 
@@ -32,6 +35,7 @@ class EmployeeOffboardingServiceTest {
     private static final Long ACTOR_ID = 100L;
     private static final Long EMPLOYEE_ID = 200L;
     private static final Long COMPANY_ID = 300L;
+    private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Seoul");
 
     private AccountRepository accountRepository;
     private EmployeeRepository employeeRepository;
@@ -77,35 +81,44 @@ class EmployeeOffboardingServiceTest {
         when(accountRepository.findByEmployeeIdForUpdate(EMPLOYEE_ID)).thenReturn(Optional.of(target));
         when(affiliationHistoryRepository.saveAndFlush(org.mockito.ArgumentMatchers.any()))
                 .thenAnswer(invocation -> invocation.getArgument(0));
-        when(followUpCaseRepository.findInProgressByEmployeeIdForUpdate(EMPLOYEE_ID)).thenReturn(List.of());
+        when(followUpCaseRepository.findPendingOrInProgressByEmployeeIdForUpdate(EMPLOYEE_ID))
+                .thenReturn(List.of());
     }
 
     @Test
-    @DisplayName("UT-BE-CORP-080 퇴사 처리는 소속 이력, 계정 연결, 세션, 진행 중 사후관리를 정리한다")
+    @DisplayName("UT-BE-CORP-080 퇴사 처리는 소속 이력, 계정 연결, 세션, 모든 미종결 사후관리를 정리한다")
     void resignCompletesAllOffboardingSteps() {
+        FollowUpCase pendingCase = mock(FollowUpCase.class);
         FollowUpCase activeCase = mock(FollowUpCase.class);
-        when(followUpCaseRepository.findInProgressByEmployeeIdForUpdate(EMPLOYEE_ID)).thenReturn(List.of(activeCase));
+        when(followUpCaseRepository.findPendingOrInProgressByEmployeeIdForUpdate(EMPLOYEE_ID))
+                .thenReturn(List.of(pendingCase, activeCase));
 
         EmployeeOffboardingResponse response = service.resign(principal, EMPLOYEE_ID,
-                new EmployeeOffboardingRequest(LocalDate.now()));
+                new EmployeeOffboardingRequest(LocalDate.now(BUSINESS_ZONE)));
 
         assertThat(response.employeeId()).isEqualTo(EMPLOYEE_ID);
+        assertThat(response.offboardingDate()).isEqualTo(LocalDate.now(BUSINESS_ZONE));
+        assertThat(response.accountId()).isEqualTo(400L);
+        assertThat(response.accountRole()).isEqualTo(AccountRole.EMPLOYEE);
+        assertThat(response.closedFollowUpCaseCount()).isEqualTo(2);
         assertThat(response.endedAt()).isNotNull();
+        LocalDateTime endedAt = LocalDateTime.ofInstant(response.endedAt(), ZoneOffset.UTC);
         var order = inOrder(employee, employeeRepository, affiliationHistoryRepository, target,
-                authSessionRepository, activeCase);
-        order.verify(employee).resign(response.endedAt());
+                authSessionRepository, pendingCase, activeCase);
+        order.verify(employee).resign(endedAt);
         order.verify(employeeRepository).flush();
         order.verify(affiliationHistoryRepository).saveAndFlush(org.mockito.ArgumentMatchers.any());
         order.verify(target).endEmployment();
-        order.verify(authSessionRepository).revokeAllByAccountId(400L, response.endedAt());
-        order.verify(activeCase).closeForResignation(response.endedAt());
+        order.verify(authSessionRepository).revokeAllByAccountId(400L, endedAt);
+        order.verify(pendingCase).closeForResignation(endedAt);
+        order.verify(activeCase).closeForResignation(endedAt);
     }
 
     @Test
     @DisplayName("UT-BE-CORP-081 미래 퇴사일은 400으로 거절하고 저장하지 않는다")
     void rejectsFutureOffboardingDate() {
         assertThatThrownBy(() -> service.resign(principal, EMPLOYEE_ID,
-                new EmployeeOffboardingRequest(LocalDate.now().plusDays(1))))
+                new EmployeeOffboardingRequest(LocalDate.now(BUSINESS_ZONE).plusDays(1))))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.VALIDATION_FAILED);
 
@@ -119,7 +132,7 @@ class EmployeeOffboardingServiceTest {
         when(accountRepository.findByEmployeeIdForUpdate(EMPLOYEE_ID)).thenReturn(Optional.of(actor));
 
         assertThatThrownBy(() -> service.resign(principal, EMPLOYEE_ID,
-                new EmployeeOffboardingRequest(LocalDate.now())))
+                new EmployeeOffboardingRequest(LocalDate.now(BUSINESS_ZONE))))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.INVALID_STATE);
 

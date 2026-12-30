@@ -116,10 +116,10 @@ public class FollowUpCase {
         this.completedAt = LocalDateTime.now(ZoneOffset.UTC);
     }
 
-    /** 퇴사한 직원의 진행 중 사후관리를 퇴사 사유로 종료한다. */
+    /** 퇴사한 직원의 안내 전 또는 진행 중 사후관리를 퇴사 사유로 종료한다. */
     public void closeForResignation(LocalDateTime now) {
-        if (status != FollowUpStatus.IN_PROGRESS) {
-            throw new IllegalStateException("진행 중인 사후관리만 퇴사 사유로 종료할 수 있습니다.");
+        if (status != FollowUpStatus.PENDING && status != FollowUpStatus.IN_PROGRESS) {
+            throw new IllegalStateException("안내 전 또는 진행 중인 사후관리만 퇴사 사유로 종료할 수 있습니다.");
         }
         this.status = FollowUpStatus.COMPLETED;
         this.closureReason = ClosureReason.RESIGNED;

@@ -50,11 +50,12 @@ public interface FollowUpCaseRepository extends JpaRepository<FollowUpCase, Long
             """)
     Optional<FollowUpCase> findInCompanyForUpdate(@Param("caseId") Long caseId, @Param("companyId") Long companyId);
 
-    /** 퇴사할 직원의 진행 중 사후관리 건을 잠그고 가져온다. */
+    /** 퇴사할 직원의 안내 전·진행 중 사후관리 건을 잠그고 가져온다. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT c FROM FollowUpCase c WHERE c.employee.id = :employeeId "
-            + "AND c.status = com.teamwell.backend.followup.FollowUpStatus.IN_PROGRESS ORDER BY c.id")
-    List<FollowUpCase> findInProgressByEmployeeIdForUpdate(@Param("employeeId") Long employeeId);
+            + "AND c.status IN (com.teamwell.backend.followup.FollowUpStatus.PENDING, "
+            + "com.teamwell.backend.followup.FollowUpStatus.IN_PROGRESS) ORDER BY c.id")
+    List<FollowUpCase> findPendingOrInProgressByEmployeeIdForUpdate(@Param("employeeId") Long employeeId);
 
     /** 같은 기업의 재직 직원 사후관리 건 한 개. 없거나 다른 기업이거나 퇴사자면 비어 있다. */
     @Query("""

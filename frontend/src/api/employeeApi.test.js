@@ -81,17 +81,31 @@ describe("임직원 API 함수", () => {
       calls.push(config);
       return {
         status: 200,
-        data: { data: { employeeId: 12, endedAt: "2026-12-29T03:00:00" } },
+        data: { data: {
+          employeeId: 12,
+          offboardingDate: "2026-12-29",
+          accountId: 34,
+          accountRole: "EMPLOYEE",
+          closedFollowUpCaseCount: 2,
+          endedAt: "2026-12-29T03:00:00Z",
+        } },
         headers: {},
         config,
         statusText: "",
       };
     };
 
-    await resignEmployee(12, "2026-12-29");
+    await expect(resignEmployee(12, "2026-12-29")).resolves.toEqual({
+      employeeId: 12,
+      offboardingDate: "2026-12-29",
+      accountId: 34,
+      accountRole: "EMPLOYEE",
+      closedFollowUpCaseCount: 2,
+      endedAt: "2026-12-29T03:00:00Z",
+    });
 
-    expect(calls[0].method).toBe("patch");
-    expect(calls[0].url).toBe("/employees/12/resignation");
+    expect(calls[0].method).toBe("post");
+    expect(calls[0].url).toBe("/employees/12/offboarding");
     expect(JSON.parse(calls[0].data)).toEqual({ offboardingDate: "2026-12-29" });
   });
 });

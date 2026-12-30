@@ -36,7 +36,7 @@ export async function patchEmployee(employeeId, employee) {
 
 /** 임직원 퇴사 처리(API-CORP-006). */
 export async function resignEmployee(employeeId, offboardingDate) {
-  const response = await client.patch(`/employees/${employeeId}/resignation`, {
+  const response = await client.post(`/employees/${employeeId}/offboarding`, {
     offboardingDate,
   });
   return response.data.data;

@@ -90,7 +90,7 @@ public class EmployeeController {
     @Operation(summary = "임직원 퇴사 처리", description = "임직원의 기업 소속을 종료하고 계정 로그인과 진행 중 사후관리를 함께 정리합니다.")
     @ApiResponse(responseCode = "404", description = "해당 기업의 재직 임직원이 아님 (RESOURCE_NOT_FOUND)")
     @ApiResponse(responseCode = "409", description = "마지막 기업 인사 담당자는 퇴사 처리할 수 없음 (INVALID_STATE)")
-    @PatchMapping("/{employeeId}/resignation")
+    @PostMapping("/{employeeId}/offboarding")
     public DataResponse<EmployeeOffboardingResponse> resign(
             @PathVariable Long employeeId,
             @Valid @RequestBody EmployeeOffboardingRequest request,

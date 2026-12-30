@@ -28,13 +28,27 @@ class FollowUpCaseOffboardingTest {
     }
 
     @Test
-    @DisplayName("UT-BE-CORP-086 안내 전 사후관리는 퇴사 사유로 종료할 수 없다")
-    void rejectsPendingFollowUp() {
+    @DisplayName("UT-BE-CORP-086 안내 전 사후관리는 퇴사 사유와 완료 시각을 기록하고 종료한다")
+    void closesPendingFollowUpForResignation() {
         FollowUpCase followUpCase = new FollowUpCase();
         ReflectionTestUtils.setField(followUpCase, "status", FollowUpStatus.PENDING);
+        LocalDateTime endedAt = LocalDateTime.of(2026, 12, 30, 3, 0);
+
+        followUpCase.closeForResignation(endedAt);
+
+        assertThat(followUpCase.getStatus()).isEqualTo(FollowUpStatus.COMPLETED);
+        assertThat(followUpCase.getClosureReason()).isEqualTo(ClosureReason.RESIGNED);
+        assertThat(followUpCase.getCompletedAt()).isEqualTo(endedAt);
+    }
+
+    @Test
+    @DisplayName("UT-BE-CORP-087 완료된 사후관리는 퇴사로 다시 종료할 수 없다")
+    void rejectsAlreadyCompletedFollowUp() {
+        FollowUpCase followUpCase = new FollowUpCase();
+        ReflectionTestUtils.setField(followUpCase, "status", FollowUpStatus.COMPLETED);
 
         assertThatThrownBy(() -> followUpCase.closeForResignation(LocalDateTime.now()))
                 .isInstanceOf(IllegalStateException.class);
-        assertThat(followUpCase.getStatus()).isEqualTo(FollowUpStatus.PENDING);
+        assertThat(followUpCase.getStatus()).isEqualTo(FollowUpStatus.COMPLETED);
     }
 }

@@ -16,7 +16,6 @@ import com.teamwell.backend.account.AccountRepository;
 import com.teamwell.backend.account.AccountRole;
 import com.teamwell.backend.account.AuthSessionRepository;
 import com.teamwell.backend.auth.AuthenticatedAccount;
-import com.teamwell.backend.employee.EmployeeOffboardingRequest;
 import com.teamwell.backend.followup.FollowUpCase;
 import com.teamwell.backend.followup.FollowUpCaseRepository;
 import com.teamwell.backend.global.error.BusinessException;
@@ -45,7 +44,7 @@ public class EmployeeOffboardingService {
         this.followUpCaseRepository = followUpCaseRepository;
     }
 
-    /** 기업 소속과 진행 중 사후관리를 한 트랜잭션에서 종료한다. */
+    /** 기업 소속과 안내 전·진행 중 사후관리를 한 트랜잭션에서 종료한다. */
     @Transactional
     public EmployeeOffboardingResponse resign(AuthenticatedAccount principal, Long employeeId,
             EmployeeOffboardingRequest request) {
@@ -90,11 +89,18 @@ public class EmployeeOffboardingService {
             authSessionRepository.revokeAllByAccountId(departingAccount.getId(), endedAt);
         }
 
-        List<FollowUpCase> activeCases = followUpCaseRepository.findInProgressByEmployeeIdForUpdate(employeeId);
+        List<FollowUpCase> activeCases = followUpCaseRepository
+                .findPendingOrInProgressByEmployeeIdForUpdate(employeeId);
         activeCases.forEach(caseItem -> caseItem.closeForResignation(endedAt));
 
         log.info("Employee offboarding processed actorAccountId={} employeeId={} offboardingDate={} endedAt={}",
                 principal.accountId(), employeeId, request.offboardingDate(), endedAt);
-        return new EmployeeOffboardingResponse(employeeId, endedAt);
+        return new EmployeeOffboardingResponse(
+                employeeId,
+                request.offboardingDate(),
+                departingAccount == null ? null : departingAccount.getId(),
+                departingAccount == null ? null : departingAccount.getRole(),
+                activeCases.size(),
+                endedAt.toInstant(ZoneOffset.UTC));
     }
 }
