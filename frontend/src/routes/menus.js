@@ -27,14 +27,7 @@ export const MENUS = {
       path: "/ops",
       icon: LayoutDashboard,
     },
-    {
-      label: "기업 관리",
-      icon: Building2,
-      children: [
-        { label: "기업 목록", path: "/ops/companies" },
-        { label: "기업 등록", path: "/ops/companies/new" },
-      ],
-    },
+    { label: "기업 관리", path: "/ops/companies", icon: Building2 },
   ],
   corp: [
     {

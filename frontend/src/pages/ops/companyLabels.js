@@ -26,6 +26,15 @@ export function getSignupBadge({ signupStatus, invitationStatus }) {
     : INVITATION_BADGES[invitationStatus];
 }
 
+/** 초대 필요·가입 대기·가입 완료 세 가지로 묶어 보여 준다(OPS-01 최근 등록 기업). */
+export function getSignupSummaryBadge(company) {
+  const badge = getSignupBadge(company);
+  return company.signupStatus === "COMPLETED" ||
+    company.invitationStatus === "SENT"
+    ? badge
+    : { label: "초대 필요", tone: "warning" };
+}
+
 /** 서버가 준 UTC 시각을 브라우저 시간대의 날짜(2026.12.17)로 보여 준다. */
 export function formatRegisteredDate(value) {
   const date = new Date(value);
