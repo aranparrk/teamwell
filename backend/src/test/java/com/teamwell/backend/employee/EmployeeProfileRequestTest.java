@@ -28,7 +28,7 @@ class EmployeeProfileRequestTest {
             assertThat(violations)
                     .extracting(violation -> violation.getPropertyPath().toString())
                     .contains("employeeNo", "name", "phoneNumber", "workEmail", "birthDate", "gender",
-                            "joinedOn");
+                            "department", "jobTitle", "joinedOn");
 
             EmployeeProfileRequest validRequest = new EmployeeProfileRequest(
                     "E0001",
@@ -41,11 +41,6 @@ class EmployeeProfileRequestTest {
                     "대리",
                     LocalDate.of(2020, 3, 2));
             assertThat(validator.validate(validRequest)).isEmpty();
-
-            EmployeeProfileRequest withoutOptionalFields = new EmployeeProfileRequest(
-                    "E0002", "김길동", "010-9876-5432", "employee2@teamwell.test",
-                    LocalDate.of(1991, 2, 15), Gender.MALE, null, null, LocalDate.of(2021, 4, 1));
-            assertThat(validator.validate(withoutOptionalFields)).isEmpty();
 
         }
     }

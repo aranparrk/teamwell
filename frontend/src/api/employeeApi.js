@@ -30,7 +30,7 @@ export async function createEmployee(employee) {
 
 /** 임직원 일괄 등록 양식 다운로드(API-CORP-007). */
 export async function downloadEmployeeExcelTemplate() {
-  const response = await client.get("/employees/excel/template", {
+  const response = await client.get("/employees/template", {
     responseType: "blob",
   });
   return response.data;
@@ -40,7 +40,7 @@ export async function downloadEmployeeExcelTemplate() {
 export async function validateEmployeeExcel(file) {
   const formData = new FormData();
   formData.append("file", file);
-  const response = await client.post("/employees/excel/validate", formData);
+  const response = await client.post("/employees/bulk/validation", formData);
   return response.data.data;
 }
 
@@ -48,7 +48,7 @@ export async function validateEmployeeExcel(file) {
 export async function registerEmployeesFromExcel(file) {
   const formData = new FormData();
   formData.append("file", file);
-  const response = await client.post("/employees/excel", formData);
+  const response = await client.post("/employees/bulk", formData);
   return response.data.data;
 }
 

@@ -124,23 +124,23 @@ export default function EmployeeExcelUploadPage() {
       {error && <Alert tone="danger">{error}</Alert>}
       {registration && (
         <>
-          <Alert tone="success">
-            임직원 {registration.registeredCount}명을 등록했습니다. 오류 행{" "}
-            {registration.errorCount}건은 등록하지 않았습니다.
-          </Alert>
-          {registration.errorRows?.length > 0 && (
+          {registration.successCount > 0 ? (
+            <Alert tone="success">
+              임직원 {registration.successCount}명을 등록했습니다. 오류 행{" "}
+              {registration.failureCount}건은 등록하지 않았습니다.
+            </Alert>
+          ) : (
+            <Alert tone="warning">
+              등록된 임직원이 없습니다. 오류 행 {registration.failureCount}건을
+              확인해 주세요.
+            </Alert>
+          )}
+          {registration.errors?.length > 0 && (
             <Card title="등록 중 확인된 오류">
               <RowList aria-label="등록 오류 행 목록">
-                {registration.errorRows.map((row) => (
-                  <li key={row.rowNumber}>
-                    {row.rowNumber}행
-                    {row.employeeNo ? ` (${row.employeeNo})` : ""}:{" "}
-                    {row.errors
-                      .map(
-                        (fieldError) =>
-                          `${fieldError.field} - ${fieldError.reason}`,
-                      )
-                      .join("; ")}
+                {registration.errors.map((row, index) => (
+                  <li key={`${row.rowNumber}-${row.field}-${index}`}>
+                    {row.rowNumber}행: {row.field} - {row.message}
                   </li>
                 ))}
               </RowList>
@@ -189,7 +189,7 @@ export default function EmployeeExcelUploadPage() {
           <Summary>
             <div>
               <dt>전체 행</dt>
-              <dd>{validation.totalRows}</dd>
+              <dd>{validation.totalCount}</dd>
             </div>
             <div>
               <dt>정상 행</dt>
@@ -197,33 +197,14 @@ export default function EmployeeExcelUploadPage() {
             </div>
             <div>
               <dt>오류 행</dt>
-              <dd>{validation.errorCount}</dd>
+              <dd>{validation.invalidCount}</dd>
             </div>
           </Summary>
-          {validation.validRows.length > 0 && (
-            <>
-              <h3>등록할 정상 행</h3>
-              <RowList aria-label="정상 행 목록">
-                {validation.validRows.map((row) => (
-                  <li key={row.rowNumber}>
-                    {row.rowNumber}행: {row.name} ({row.employeeNo})
-                  </li>
-                ))}
-              </RowList>
-            </>
-          )}
-          {validation.errorRows.length > 0 ? (
+          {validation.errors.length > 0 ? (
             <RowList aria-label="오류 행 목록">
-              {validation.errorRows.map((row) => (
-                <li key={row.rowNumber}>
-                  {row.rowNumber}행
-                  {row.employeeNo ? ` (${row.employeeNo})` : ""}:{" "}
-                  {row.errors
-                    .map(
-                      (fieldError) =>
-                        `${fieldError.field} - ${fieldError.reason}`,
-                    )
-                    .join("; ")}
+              {validation.errors.map((row, index) => (
+                <li key={`${row.rowNumber}-${row.field}-${index}`}>
+                  {row.rowNumber}행: {row.field} - {row.message}
                 </li>
               ))}
             </RowList>

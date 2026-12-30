@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.teamwell.backend.followup.FollowUpTestBase;
 import java.io.ByteArrayOutputStream;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import org.apache.poi.ss.usermodel.Row;
@@ -35,9 +36,9 @@ class EmployeeExcelUploadTest extends FollowUpTestBase {
     }
 
     @Test
-    @DisplayName("UT-BE-CORP-103 임직원 등록용 엑셀 양식을 내려받는다")
+    @DisplayName("UT-BE-CORP-103 임직원 등록 엑셀 양식을 내려받는다")
     void downloadsTemplate() throws Exception {
-        MvcTestResult result = mvc.get().uri("/api/v1/employees/excel/template")
+        MvcTestResult result = mvc.get().uri("/api/v1/employees/template")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + login(HR_EMAIL))
                 .exchange();
 
@@ -48,6 +49,8 @@ class EmployeeExcelUploadTest extends FollowUpTestBase {
             Row header = workbook.getSheetAt(0).getRow(0);
             assertThat(header.getCell(0).getStringCellValue()).isEqualTo("이름");
             assertThat(header.getCell(1).getStringCellValue()).isEqualTo("사번");
+            assertThat(header.getCell(5).getStringCellValue()).isEqualTo("부서");
+            assertThat(header.getCell(6).getStringCellValue()).isEqualTo("직급");
             assertThat(header.getCell(8).getStringCellValue()).isEqualTo("전화번호");
         }
     }
@@ -63,49 +66,49 @@ class EmployeeExcelUploadTest extends FollowUpTestBase {
         String existingEmployeeNumber = jdbc.queryForObject("SELECT employee_no FROM employees WHERE id = ?",
                 String.class, employee1Id);
         LocalDate midYearJoinedOn = LocalDate.of(year, 6, 1);
-        if (midYearJoinedOn.isAfter(LocalDate.now(java.time.ZoneId.of("Asia/Seoul")))) {
+        if (midYearJoinedOn.isAfter(LocalDate.now(ZoneId.of("Asia/Seoul")))) {
             midYearJoinedOn = midYearJoinedOn.minusYears(1);
         }
         byte[] workbook = workbook(List.of(
-                new String[] {"정상 직원", validEmployeeNo, "1990-01-15", "남", "valid-excel@teamwell.test", "", "",
-                        midYearJoinedOn.toString(), "010-1234-5678"},
-                new String[] {"정상 직원 2", secondValidEmployeeNo, "1991-02-15", "여",
-                        "valid-female@teamwell.test", "", "", midYearJoinedOn.toString(), "010-2345-6789"},
-                new String[] {"이메일 오류", uniqueEmployeeNo("EMAIL"), "1991-02-15", "여", "bad-email", "", "",
-                        "2026-06-01", "010-2345-6789"},
-                new String[] {"기존 사번", existingEmployeeNumber, "1992-03-15", "여", "existing@teamwell.test", "", "",
-                        "2026-06-01", "010-3456-7890"},
-                new String[] {"중복 사번 1", duplicateEmployeeNo, "1993-04-15", "남", "dup1@teamwell.test", "", "",
-                        "2026-06-01", "010-4567-8901"},
-                new String[] {"중복 사번 2", duplicateEmployeeNo, "1994-05-15", "여", "dup2@teamwell.test", "", "",
-                        "2026-06-01", "010-5678-9012"}));
+                row("정상 직원", validEmployeeNo, "1990-01-15", "남", "valid-excel@teamwell.test",
+                        "인사팀", "대리", midYearJoinedOn.toString(), "010-1234-5678"),
+                row("정상 직원 2", secondValidEmployeeNo, "1991-02-15", "여", "valid-female@teamwell.test",
+                        "개발팀", "과장", midYearJoinedOn.toString(), "010-2345-6789"),
+                row("이메일 오류", uniqueEmployeeNo("EMAIL"), "1991-02-15", "남", "bad-email",
+                        "인사팀", "대리", "2026-06-01", "010-2345-6789"),
+                row("기존 사번", existingEmployeeNumber, "1992-03-15", "남", "existing@teamwell.test",
+                        "인사팀", "대리", "2026-06-01", "010-3456-7890"),
+                row("중복 사번 1", duplicateEmployeeNo, "1993-04-15", "남", "dup1@teamwell.test",
+                        "인사팀", "대리", "2026-06-01", "010-4567-8901"),
+                row("중복 사번 2", duplicateEmployeeNo, "1994-05-15", "여", "dup2@teamwell.test",
+                        "개발팀", "과장", "2026-06-01", "010-5678-9012")));
         MockMultipartFile file = excelFile(workbook);
         String token = login(HR_EMAIL);
 
-        MvcTestResult validationResult = upload("/api/v1/employees/excel/validate", file, token);
+        MvcTestResult validationResult = upload("/api/v1/employees/bulk/validation", file, token);
         assertThat(validationResult).hasStatus(HttpStatus.OK);
         JsonNode validation = body(validationResult).path("data");
-        assertThat(validation.path("totalRows").intValue()).isEqualTo(6);
+        assertThat(validation.path("totalCount").intValue()).isEqualTo(6);
         assertThat(validation.path("validCount").intValue()).isEqualTo(2);
-        assertThat(validation.path("errorCount").intValue()).isEqualTo(4);
-        assertThat(validation.path("validRows").get(0).path("gender").asString()).isEqualTo("MALE");
-        assertThat(validation.path("validRows").get(1).path("gender").asString()).isEqualTo("FEMALE");
-        assertThat(validation.path("validRows").get(0).path("department").isNull()).isTrue();
-        assertThat(validation.path("errorRows").get(0).path("rowNumber").intValue()).isEqualTo(4);
-        assertThat(validation.path("errorRows").get(0).path("errors").get(0).path("field").asString())
-                .isEqualTo("workEmail");
-        assertThat(validation.path("errorRows").get(0).path("errors").get(0).path("reason").asString())
-                .contains("이메일 형식");
-        assertThat(validation.path("errorRows").toString())
-                .contains("rowNumber", "workEmail", "employeeNo", "중복");
+        assertThat(validation.path("invalidCount").intValue()).isEqualTo(4);
+        assertThat(validation.path("errors").toString()).contains("workEmail", "DUPLICATE_EMPLOYEE_NO");
+        assertThat(validation.path("errors").get(0).has("rowNumber")).isTrue();
+        assertThat(validation.path("errors").get(0).has("field")).isTrue();
+        assertThat(validation.path("errors").get(0).has("code")).isTrue();
+        assertThat(validation.path("errors").get(0).has("message")).isTrue();
 
-        MvcTestResult registrationResult = upload("/api/v1/employees/excel", file, token);
-        assertThat(registrationResult).hasStatus(HttpStatus.CREATED);
+        MvcTestResult registrationResult = upload("/api/v1/employees/bulk", file, token);
+        assertThat(registrationResult).hasStatus(HttpStatus.OK);
         JsonNode registration = body(registrationResult).path("data");
-        assertThat(registration.path("registeredCount").intValue()).isEqualTo(2);
-        assertThat(registration.path("errorCount").intValue()).isEqualTo(4);
+        assertThat(registration.path("totalCount").intValue()).isEqualTo(6);
+        assertThat(registration.path("successCount").intValue()).isEqualTo(2);
+        assertThat(registration.path("failureCount").intValue()).isEqualTo(4);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM employees WHERE employee_no = ?", Integer.class,
                 validEmployeeNo)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT department FROM employees WHERE employee_no = ?", String.class,
+                validEmployeeNo)).isEqualTo("인사팀");
+        assertThat(jdbc.queryForObject("SELECT job_title FROM employees WHERE employee_no = ?", String.class,
+                validEmployeeNo)).isEqualTo("대리");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM exam_assignments a JOIN employees e "
                 + "ON e.id = a.employee_id WHERE e.employee_no = ? AND a.exam_type = 'REGULAR' "
                 + "AND a.round_no = 1 AND a.due_on IS NULL", Integer.class, validEmployeeNo)).isEqualTo(1);
@@ -115,17 +118,76 @@ class EmployeeExcelUploadTest extends FollowUpTestBase {
     }
 
     @Test
+    @DisplayName("UT-BE-CORP-056 모든 행이 오류면 200과 successCount 0을 반환한다")
+    void returnsOkWhenEveryRegistrationRowIsInvalid() throws Exception {
+        byte[] workbook = workbook(List.<String[]>of(
+                row("오류 직원", uniqueEmployeeNo("ALL-INVALID"), "1990-01-15", "남", "bad-email",
+                        "인사팀", "대리", "2020-01-01", "010-1234-5678")));
+
+        MvcTestResult result = upload("/api/v1/employees/bulk", excelFile(workbook), login(HR_EMAIL));
+
+        assertThat(result).hasStatus(HttpStatus.OK);
+        JsonNode response = body(result).path("data");
+        assertThat(response.path("totalCount").intValue()).isEqualTo(1);
+        assertThat(response.path("successCount").intValue()).isZero();
+        assertThat(response.path("failureCount").intValue()).isEqualTo(1);
+        assertThat(response.path("errors").get(0).path("field").asString()).isEqualTo("workEmail");
+    }
+
+    @Test
+    @DisplayName("UT-BE-CORP-106 부서나 직급이 비어 있는 행은 오류로 분류한다")
+    void rejectsRowsWithoutDepartmentOrJobTitle() throws Exception {
+        byte[] workbook = workbook(List.of(
+                row("부서 누락", uniqueEmployeeNo("NO-DEPARTMENT"), "1990-01-15", "남", "dept@teamwell.test",
+                        "", "대리", "2020-01-01", "010-1234-5678"),
+                row("직급 누락", uniqueEmployeeNo("NO-JOB-TITLE"), "1990-01-15", "여", "title@teamwell.test",
+                        "인사팀", "", "2020-01-01", "010-2345-6789")));
+
+        MvcTestResult result = upload("/api/v1/employees/bulk/validation", excelFile(workbook), login(HR_EMAIL));
+
+        assertThat(result).hasStatus(HttpStatus.OK);
+        JsonNode response = body(result).path("data");
+        assertThat(response.path("validCount").intValue()).isZero();
+        assertThat(response.path("invalidCount").intValue()).isEqualTo(2);
+        JsonNode errors = response.path("errors");
+        assertThat(errors.size()).isEqualTo(2);
+        assertThat(errors.get(0).path("rowNumber").intValue()).isEqualTo(2);
+        assertThat(errors.get(0).path("field").asString()).isEqualTo("department");
+        assertThat(errors.get(0).path("code").asString()).isEqualTo("VALIDATION_FAILED");
+        assertThat(errors.get(1).path("rowNumber").intValue()).isEqualTo(3);
+        assertThat(errors.get(1).path("field").asString()).isEqualTo("jobTitle");
+    }
+
+    @Test
+    @DisplayName("UT-BE-CORP-107 점으로 구분한 날짜와 슬래시 날짜의 존재하지 않는 날짜를 오류로 분류한다")
+    void rejectsImpossibleDatesInSupportedFormats() throws Exception {
+        byte[] workbook = workbook(List.of(
+                row("점 날짜 오류", uniqueEmployeeNo("DOT-DATE"), "1990.02.31", "남", "dot@teamwell.test",
+                        "인사팀", "대리", "2020-01-01", "010-1234-5678"),
+                row("슬래시 날짜 오류", uniqueEmployeeNo("SLASH-DATE"), "1990/02/31", "여",
+                        "slash@teamwell.test", "개발팀", "과장", "2020-01-01", "010-2345-6789")));
+
+        MvcTestResult result = upload("/api/v1/employees/bulk/validation", excelFile(workbook), login(HR_EMAIL));
+
+        assertThat(result).hasStatus(HttpStatus.OK);
+        JsonNode response = body(result).path("data");
+        assertThat(response.path("validCount").intValue()).isZero();
+        assertThat(response.path("invalidCount").intValue()).isEqualTo(2);
+        assertThat(response.path("errors").toString()).contains("birthDate", "VALIDATION_FAILED");
+    }
+
+    @Test
     @DisplayName("UT-BE-CORP-105 기업 인사 담당자가 아니면 엑셀 명단을 검증하거나 등록할 수 없다")
     void restrictsExcelEndpointsToCompanyAdmins() throws Exception {
         MockMultipartFile file = excelFile(workbook(List.of()));
         String employeeToken = login(EMPLOYEE1_EMAIL);
 
-        assertThat(mvc.get().uri("/api/v1/employees/excel/template")
+        assertThat(mvc.get().uri("/api/v1/employees/template")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + employeeToken)
                 .exchange()).hasStatus(HttpStatus.FORBIDDEN);
-        assertThat(upload("/api/v1/employees/excel/validate", file, employeeToken))
+        assertThat(upload("/api/v1/employees/bulk/validation", file, employeeToken))
                 .hasStatus(HttpStatus.FORBIDDEN);
-        assertThat(upload("/api/v1/employees/excel", file, employeeToken))
+        assertThat(upload("/api/v1/employees/bulk", file, employeeToken))
                 .hasStatus(HttpStatus.FORBIDDEN);
     }
 
@@ -158,6 +220,12 @@ class EmployeeExcelUploadTest extends FollowUpTestBase {
             workbook.write(output);
             return output.toByteArray();
         }
+    }
+
+    private String[] row(String name, String employeeNo, String birthDate, String gender, String workEmail,
+            String department, String jobTitle, String joinedOn, String phoneNumber) {
+        return new String[] {name, employeeNo, birthDate, gender, workEmail, department, jobTitle, joinedOn,
+                phoneNumber};
     }
 
     private String uniqueEmployeeNo(String label) {

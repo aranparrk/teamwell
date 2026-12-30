@@ -100,7 +100,21 @@ describe("임직원 API 함수", () => {
         status: 200,
         data: config.url.endsWith("template")
           ? template
-          : { data: { validCount: 1, errorCount: 0 } },
+          : {
+              data: config.url.endsWith("/bulk/validation")
+                ? {
+                    totalCount: 1,
+                    validCount: 1,
+                    invalidCount: 0,
+                    errors: [],
+                  }
+                : {
+                    totalCount: 1,
+                    successCount: 1,
+                    failureCount: 0,
+                    errors: [],
+                  },
+            },
         headers: {},
         config,
         statusText: "",
@@ -110,18 +124,22 @@ describe("임직원 API 함수", () => {
 
     await expect(downloadEmployeeExcelTemplate()).resolves.toBe(template);
     await expect(validateEmployeeExcel(file)).resolves.toEqual({
+      totalCount: 1,
       validCount: 1,
-      errorCount: 0,
+      invalidCount: 0,
+      errors: [],
     });
     await expect(registerEmployeesFromExcel(file)).resolves.toEqual({
-      validCount: 1,
-      errorCount: 0,
+      totalCount: 1,
+      successCount: 1,
+      failureCount: 0,
+      errors: [],
     });
 
     expect(calls.map(({ method, url }) => [method, url])).toEqual([
-      ["get", "/employees/excel/template"],
-      ["post", "/employees/excel/validate"],
-      ["post", "/employees/excel"],
+      ["get", "/employees/template"],
+      ["post", "/employees/bulk/validation"],
+      ["post", "/employees/bulk"],
     ]);
     expect(calls[1].data.get("file")).toBe(file);
     expect(calls[2].data.get("file")).toBe(file);

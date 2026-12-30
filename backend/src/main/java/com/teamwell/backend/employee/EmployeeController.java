@@ -106,7 +106,7 @@ public class EmployeeController {
 
     @Operation(summary = "임직원 엑셀 양식 다운로드", description = "임직원 일괄 등록에 사용할 .xlsx 양식을 내려받습니다.")
     @ApiResponse(responseCode = "200", description = "엑셀 양식 다운로드")
-    @GetMapping("/excel/template")
+    @GetMapping("/template")
     public ResponseEntity<byte[]> downloadExcelTemplate(
             @AuthenticationPrincipal AuthenticatedAccount principal) {
         byte[] workbook = employeeExcelService.createTemplate(principal);
@@ -121,20 +121,19 @@ public class EmployeeController {
     }
 
     @Operation(summary = "임직원 엑셀 등록 전 검증", description = "엑셀 행별 필수값, 형식, 기업 내 사번 중복을 확인합니다.")
-    @PostMapping(value = "/excel/validate", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PostMapping(value = "/bulk/validation", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public DataResponse<EmployeeExcelValidationResponse> validateExcel(
             @RequestPart("file") MultipartFile file,
             @AuthenticationPrincipal AuthenticatedAccount principal) {
         return DataResponse.of(employeeExcelService.validate(principal, file));
     }
 
-    @Operation(summary = "임직원 엑셀 일괄 등록", description = "검증 후 정상 행만 등록합니다. 하나 이상 등록되면 201을 반환합니다.")
-    @ApiResponse(responseCode = "201", description = "정상 행 등록 완료")
-    @PostMapping(value = "/excel", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<DataResponse<EmployeeExcelRegistrationResponse>> registerExcel(
+    @Operation(summary = "임직원 엑셀 일괄 등록", description = "검증 후 정상 행만 등록하고 행별 처리 결과를 반환합니다.")
+    @ApiResponse(responseCode = "200", description = "일괄 등록 결과")
+    @PostMapping(value = "/bulk", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public DataResponse<EmployeeExcelRegistrationResponse> registerExcel(
             @RequestPart("file") MultipartFile file,
             @AuthenticationPrincipal AuthenticatedAccount principal) {
-        EmployeeExcelRegistrationResponse response = employeeExcelService.register(principal, file);
-        return ResponseEntity.status(HttpStatus.CREATED).body(DataResponse.of(response));
+        return DataResponse.of(employeeExcelService.register(principal, file));
     }
 }

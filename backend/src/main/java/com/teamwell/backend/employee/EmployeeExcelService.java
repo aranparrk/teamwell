@@ -11,6 +11,7 @@ import java.io.InputStream;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.time.format.ResolverStyle;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -35,9 +36,14 @@ public class EmployeeExcelService {
 
     private static final long MAX_FILE_SIZE = 10L * 1024 * 1024;
     private static final List<String> REQUIRED_HEADERS = List.of(
-            "이름", "사번", "생년월일", "성별", "사내메일", "입사년월일", "전화번호");
+            "이름", "사번", "생년월일", "성별", "사내메일", "부서", "직급", "입사년월일", "전화번호");
     private static final List<String> ALL_HEADERS = List.of(
             "이름", "사번", "생년월일", "성별", "사내메일", "부서", "직급", "입사년월일", "전화번호");
+    private static final List<DateTimeFormatter> DATE_FORMATS = List.of(
+            DateTimeFormatter.ISO_LOCAL_DATE.withResolverStyle(ResolverStyle.STRICT),
+            DateTimeFormatter.ofPattern("uuuu.MM.dd").withResolverStyle(ResolverStyle.STRICT),
+            DateTimeFormatter.ofPattern("uuuu/MM/dd").withResolverStyle(ResolverStyle.STRICT),
+            DateTimeFormatter.ofPattern("uuuuMMdd").withResolverStyle(ResolverStyle.STRICT));
 
     private final EmployeeService employeeService;
     private final Validator validator;
@@ -68,6 +74,12 @@ public class EmployeeExcelService {
     }
 
     public EmployeeExcelValidationResponse validate(AuthenticatedAccount principal, MultipartFile file) {
+        ValidatedRows validation = validateRows(principal, file);
+        return new EmployeeExcelValidationResponse(validation.totalCount(), validation.validRows().size(),
+                validation.invalidCount(), validation.errors());
+    }
+
+    private ValidatedRows validateRows(AuthenticatedAccount principal, MultipartFile file) {
         employeeService.requireCompanyAdmin(principal);
         List<ParsedRow> rows = parse(file);
         List<String> employeeNos = rows.stream().map(row -> row.profile().employeeNo())
@@ -77,54 +89,54 @@ public class EmployeeExcelService {
         Map<String, Long> countsByEmployeeNo = employeeNos.stream().map(this::normalizeEmployeeNo)
                 .collect(Collectors.groupingBy(value -> value, Collectors.counting()));
 
-        List<EmployeeExcelValidationResponse.ValidRow> validRows = new ArrayList<>();
-        List<EmployeeExcelRowError> errorRows = new ArrayList<>();
+        List<ParsedRow> validRows = new ArrayList<>();
+        List<EmployeeExcelRowError> errors = new ArrayList<>();
+        Set<Integer> invalidRows = new java.util.HashSet<>();
         for (ParsedRow row : rows) {
-            List<EmployeeExcelRowError.FieldError> errors = new ArrayList<>(row.errors());
+            List<EmployeeExcelRowError> rowErrors = new ArrayList<>(row.errors());
             String employeeNo = row.profile().employeeNo();
             String normalizedEmployeeNo = employeeNo == null ? null : normalizeEmployeeNo(employeeNo);
             if (normalizedEmployeeNo != null
                     && countsByEmployeeNo.getOrDefault(normalizedEmployeeNo, 0L) > 1) {
-                errors.add(new EmployeeExcelRowError.FieldError("employeeNo", "엑셀 파일 안에서 사번이 중복돼요."));
+                rowErrors.add(new EmployeeExcelRowError(row.rowNumber(), "employeeNo", "DUPLICATE_EMPLOYEE_NO",
+                        "엑셀 파일 안에서 사번이 중복돼요."));
             }
             if (normalizedEmployeeNo != null && existingEmployeeNos.contains(normalizedEmployeeNo)) {
-                errors.add(new EmployeeExcelRowError.FieldError("employeeNo", "이미 등록된 사번이에요."));
+                rowErrors.add(new EmployeeExcelRowError(row.rowNumber(), "employeeNo", "DUPLICATE_EMPLOYEE_NO",
+                        "이미 등록된 사번이에요."));
             }
-            if (errors.isEmpty()) {
-                validRows.add(toValidRow(row));
+            if (rowErrors.isEmpty()) {
+                validRows.add(row);
             } else {
-                errorRows.add(new EmployeeExcelRowError(row.rowNumber(), employeeNo, List.copyOf(errors)));
+                invalidRows.add(row.rowNumber());
+                errors.addAll(rowErrors);
             }
         }
-        return new EmployeeExcelValidationResponse(rows.size(), validRows.size(), errorRows.size(),
-                List.copyOf(validRows), List.copyOf(errorRows));
+        return new ValidatedRows(rows.size(), List.copyOf(validRows), invalidRows.size(), List.copyOf(errors));
     }
 
     /** 각 정상 행을 별도 트랜잭션으로 저장해 일부 행 실패가 정상 행 저장을 되돌리지 않게 한다. */
     public EmployeeExcelRegistrationResponse register(AuthenticatedAccount principal, MultipartFile file) {
-        EmployeeExcelValidationResponse validation = validate(principal, file);
-        if (validation.validRows().isEmpty()) {
-            throw new BusinessException(ErrorCode.VALIDATION_FAILED, "등록할 수 있는 정상 행이 없어요.");
-        }
-
-        List<EmployeeExcelRowError> errors = new ArrayList<>(validation.errorRows());
-        int registeredCount = 0;
-        for (EmployeeExcelValidationResponse.ValidRow row : validation.validRows()) {
+        ValidatedRows validation = validateRows(principal, file);
+        List<EmployeeExcelRowError> errors = new ArrayList<>(validation.errors());
+        Set<Integer> failedRows = new java.util.HashSet<>();
+        errors.forEach(error -> failedRows.add(error.rowNumber()));
+        int successCount = 0;
+        for (ParsedRow row : validation.validRows()) {
             try {
-                employeeService.register(principal, row.toRequest());
-                registeredCount++;
+                employeeService.register(principal, row.profile());
+                successCount++;
             } catch (BusinessException exception) {
                 if (exception.getErrorCode() != ErrorCode.DUPLICATE_RESOURCE) {
                     throw exception;
                 }
-                errors.add(new EmployeeExcelRowError(row.rowNumber(), row.employeeNo(), List.of(
-                        new EmployeeExcelRowError.FieldError("employeeNo", "등록 직전에 같은 사번이 추가됐어요."))));
+                failedRows.add(row.rowNumber());
+                errors.add(new EmployeeExcelRowError(row.rowNumber(), "employeeNo", "DUPLICATE_EMPLOYEE_NO",
+                        "등록 직전에 같은 사번이 추가됐어요."));
             }
         }
-        if (registeredCount == 0) {
-            throw new BusinessException(ErrorCode.VALIDATION_FAILED, "등록된 행이 없어요. 중복 사번을 확인해 주세요.");
-        }
-        return new EmployeeExcelRegistrationResponse(registeredCount, errors.size(), List.copyOf(errors));
+        return new EmployeeExcelRegistrationResponse(validation.totalCount(), successCount,
+                failedRows.size(), List.copyOf(errors));
     }
 
     private List<ParsedRow> parse(MultipartFile file) {
@@ -184,16 +196,17 @@ public class EmployeeExcelService {
 
     private ParsedRow parseRow(Row row, Map<String, Integer> columns, DataFormatter formatter,
             org.apache.poi.ss.usermodel.FormulaEvaluator evaluator) {
-        List<EmployeeExcelRowError.FieldError> errors = new ArrayList<>();
+        List<EmployeeExcelRowError> errors = new ArrayList<>();
         String employeeNo = value(row, columns, "사번", formatter, evaluator);
         String name = value(row, columns, "이름", formatter, evaluator);
         String phoneNumber = value(row, columns, "전화번호", formatter, evaluator);
         String workEmail = value(row, columns, "사내메일", formatter, evaluator);
-        String department = optionalValue(row, columns, "부서", formatter, evaluator);
-        String jobTitle = optionalValue(row, columns, "직급", formatter, evaluator);
+        String department = value(row, columns, "부서", formatter, evaluator);
+        String jobTitle = value(row, columns, "직급", formatter, evaluator);
         Gender gender = parseGender(value(row, columns, "성별", formatter, evaluator));
         if (gender == null && !value(row, columns, "성별", formatter, evaluator).isBlank()) {
-            errors.add(new EmployeeExcelRowError.FieldError("gender", "성별은 남/여 또는 MALE/FEMALE로 입력해 주세요."));
+            errors.add(new EmployeeExcelRowError(row.getRowNum() + 1, "gender", "VALIDATION_FAILED",
+                    "성별은 남/여 또는 MALE/FEMALE로 입력해 주세요."));
         }
         LocalDate birthDate = dateValue(row, columns, "생년월일", "birthDate", formatter, evaluator, errors);
         LocalDate joinedOn = dateValue(row, columns, "입사년월일", "joinedOn", formatter, evaluator, errors);
@@ -201,11 +214,11 @@ public class EmployeeExcelService {
         EmployeeProfileRequest request = new EmployeeProfileRequest(employeeNo, name, phoneNumber, workEmail,
                 birthDate, gender, department, jobTitle, joinedOn);
         Set<String> fieldsWithSpecificErrors = errors.stream()
-                .map(EmployeeExcelRowError.FieldError::field).collect(Collectors.toSet());
+                .map(EmployeeExcelRowError::field).collect(Collectors.toSet());
         for (ConstraintViolation<EmployeeProfileRequest> violation : validator.validate(request)) {
             if (!fieldsWithSpecificErrors.contains(violation.getPropertyPath().toString())) {
-                errors.add(new EmployeeExcelRowError.FieldError(violation.getPropertyPath().toString(),
-                        violation.getMessage()));
+                errors.add(new EmployeeExcelRowError(row.getRowNum() + 1,
+                        violation.getPropertyPath().toString(), "VALIDATION_FAILED", violation.getMessage()));
             }
         }
         return new ParsedRow(row.getRowNum() + 1, request, List.copyOf(errors));
@@ -213,7 +226,7 @@ public class EmployeeExcelService {
 
     private LocalDate dateValue(Row row, Map<String, Integer> columns, String header, String field,
             DataFormatter formatter, org.apache.poi.ss.usermodel.FormulaEvaluator evaluator,
-            List<EmployeeExcelRowError.FieldError> errors) {
+            List<EmployeeExcelRowError> errors) {
         Integer column = columns.get(header);
         Cell cell = column == null ? null : row.getCell(column, Row.MissingCellPolicy.RETURN_BLANK_AS_NULL);
         if (cell == null) {
@@ -226,16 +239,15 @@ public class EmployeeExcelService {
         if (value.isEmpty()) {
             return null;
         }
-        for (DateTimeFormatter format : List.of(DateTimeFormatter.ISO_LOCAL_DATE,
-                DateTimeFormatter.ofPattern("yyyy.MM.dd"), DateTimeFormatter.ofPattern("yyyy/MM/dd"),
-                DateTimeFormatter.BASIC_ISO_DATE)) {
+        for (DateTimeFormatter format : DATE_FORMATS) {
             try {
                 return LocalDate.parse(value, format);
             } catch (DateTimeParseException ignored) {
                 // 다음 지원 형식으로 시도한다.
             }
         }
-        errors.add(new EmployeeExcelRowError.FieldError(field, "날짜 형식이 올바르지 않아요. (예: 1990-01-15)"));
+        errors.add(new EmployeeExcelRowError(row.getRowNum() + 1, field, "VALIDATION_FAILED",
+                "날짜 형식이 올바르지 않거나 존재하지 않는 날짜예요. (예: 1990-01-15)"));
         return null;
     }
 
@@ -256,12 +268,6 @@ public class EmployeeExcelService {
         return cell == null ? "" : formatter.formatCellValue(cell, evaluator).trim();
     }
 
-    private String optionalValue(Row row, Map<String, Integer> columns, String header, DataFormatter formatter,
-            org.apache.poi.ss.usermodel.FormulaEvaluator evaluator) {
-        String value = value(row, columns, header, formatter, evaluator);
-        return value.isEmpty() ? null : value;
-    }
-
     private Gender parseGender(String value) {
         return switch (value.trim().toUpperCase(Locale.ROOT)) {
             case "MALE", "남", "남자" -> Gender.MALE;
@@ -274,14 +280,11 @@ public class EmployeeExcelService {
         return employeeNo.trim().toUpperCase(Locale.ROOT);
     }
 
-    private EmployeeExcelValidationResponse.ValidRow toValidRow(ParsedRow row) {
-        EmployeeProfileRequest request = row.profile();
-        return new EmployeeExcelValidationResponse.ValidRow(row.rowNumber(), request.employeeNo(), request.name(),
-                request.phoneNumber(), request.workEmail(), request.birthDate(), request.gender(), request.department(),
-                request.jobTitle(), request.joinedOn());
+    private record ParsedRow(int rowNumber, EmployeeProfileRequest profile,
+            List<EmployeeExcelRowError> errors) {
     }
 
-    private record ParsedRow(int rowNumber, EmployeeProfileRequest profile,
-            List<EmployeeExcelRowError.FieldError> errors) {
+    private record ValidatedRows(int totalCount, List<ParsedRow> validRows, int invalidCount,
+            List<EmployeeExcelRowError> errors) {
     }
 }
