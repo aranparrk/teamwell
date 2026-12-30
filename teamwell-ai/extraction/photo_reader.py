@@ -13,14 +13,23 @@ from statistics import median
 import pypdfium2 as pdfium
 
 from extraction import ocr_engine
-from extraction.parser import UNITS, Findings, Word
+from extraction.items import ITEMS
+from extraction.parser import UNITS, Findings, Word, _after_label, _is_item_tail
+from extraction.parser import _to_lines as _to_text_lines
 from extraction.pdf_reader import PdfReadError
 
 log = logging.getLogger(__name__)
 
-# 이 점수보다 낮게 읽은 글자는 버린다. 단위는 정해진 글자와 같아야만 받으므로 더 낮은 점수도 받는다.
+# 이 점수보다 낮게 읽은 글자는 쓰지 않는다. 단위는 정해진 글자와 같아야만 받으므로 더 낮은 점수도 받는다.
 MIN_SCORE = 0.8
+MIN_UNIT_SCORE = 0.5
 NUMBER_PATTERN = re.compile(r"\d+(\.\d+)?")
+# 점수가 낮은 값이 있던 자리. 그냥 버리면 옆의 지난 결과나 참고치를 이번 값으로 읽는다.
+UNCLEAR = "\ufffd"
+# 값일 수 있는 글자: 숫자(kg/m2 같은 단위 속 숫자는 뺌), 요단백 결과, "-"처럼 글자가 없는 것(못 읽은 빈 칸 포함)
+VALUE_PATTERN = re.compile(r"(?<![A-Za-z/.\d])\d|음성|양성|^[^A-Za-z가-힣]*$")
+# "키/몸무게"처럼 두 항목을 묶어 적은 칸을 나누는 글자
+PAIR_SEPARATOR = re.compile(r"[/,·ㆍ]")
 # 그림의 긴 변 길이(픽셀)
 RENDER_LONG_SIDE = 2500
 # 요청을 받고 이 시간이 지나면 다음 쪽을 시작하지 않는다. Spring이 먼저 포기하면 읽은 것이 모두 버려진다.
@@ -84,13 +93,38 @@ def read_photo(pdf: bytes, received_at: float) -> tuple[list[list[Word]], list[i
         raise PdfReadError("OCR_FAILED") from None
 
 
-def clean(found: Findings) -> Findings:
-    """사진에서 믿기 어려운 값을 비운다.
+def clean(found: Findings, pages: list[list[Word]]) -> Findings:
+    """사진에서 믿기 어려운 값을 비운다. pages는 read_photo가 준 단어 목록이다.
 
     네모 표시는 믿을 수 없고, 긴 글은 한두 글자만 틀려도 뜻이 바뀌어 판정과 종합 소견은 비운다.
     """
-    items = [item for item in found.items if _is_plausible(item.item_code, item.numeric_value)]
+    unclear = _unclear_items(pages)
+    items = [
+        item
+        for item in found.items
+        if item.item_code not in unclear and _is_plausible(item.item_code, item.numeric_value)
+    ]
     return replace(found, judgments=[], overall_finding=None, items=items)
+
+
+def _unclear_items(pages: list[list[Word]]) -> set[str]:
+    """이름 오른쪽에 흐린 값이 있는 항목. 다른 줄에서 읽은 값도 지난 결과일 수 있어 항목째 뺀다."""
+    codes = set()
+    for line in (line for words in pages for line in _to_text_lines(words)):
+        if UNCLEAR not in line:
+            continue
+        texts = [part for text in line for part in PAIR_SEPARATOR.split(text) if part]
+        for spec in ITEMS:
+            aliases = spec.aliases
+            if spec.code in ("SYSTOLIC_BP", "DIASTOLIC_BP"):
+                aliases += ("혈압",)
+            for alias in aliases:
+                if any(
+                    UNCLEAR in rest and _is_item_tail(texts, alias, rest[0])
+                    for _, rest in _after_label(texts, alias)
+                ):
+                    codes.add(spec.code)
+    return codes
 
 
 def _is_plausible(code: str, value: str | None) -> bool:
@@ -132,12 +166,14 @@ def _render(page: pdfium.PdfPage, scale: float):
 
 
 def _reliable(result: dict) -> tuple[list[str], list]:
-    """믿을 만한 점수의 글자와 단위만 남긴다."""
-    kept = [
-        (text, poly)
-        for text, score, poly in zip(result["rec_texts"], result["rec_scores"], result["rec_polys"])
-        if score >= MIN_SCORE or text.strip("()").lower() in UNITS
-    ]
+    """믿을 만한 점수의 글자와 단위만 남긴다. 점수가 낮은 값은 자리만 UNCLEAR로 남긴다."""
+    kept = []
+    for text, score, poly in zip(result["rec_texts"], result["rec_scores"], result["rec_polys"]):
+        is_unit = text.strip("()").lower() in UNITS
+        if score >= (MIN_UNIT_SCORE if is_unit else MIN_SCORE):
+            kept.append((text, poly))
+        elif VALUE_PATTERN.search(text):
+            kept.append((UNCLEAR, poly))
     return [text for text, _ in kept], [poly for _, poly in kept]
 
 

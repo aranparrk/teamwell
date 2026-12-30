@@ -46,8 +46,8 @@ def get_engine():
             # 기본값은 큰 사진에서 메모리를 매우 많이 쓴다.
             text_det_limit_type="max",
             text_det_limit_side_len=1600,
-            # 단위 글자(cm 등)만 이 점수부터 받는다. 그 밖의 글자는 photo_reader가 0.8로 다시 거른다.
-            text_rec_score_thresh=0.5,
+            # 여기서 버리면 흐린 값이 있던 자리를 알 수 없다. 점수는 photo_reader가 거른다.
+            text_rec_score_thresh=0.0,
             device="cpu",
             engine="onnxruntime",
         )

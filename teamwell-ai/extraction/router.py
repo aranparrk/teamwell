@@ -73,7 +73,7 @@ def _extract(pdf: bytes, received_at: float) -> ExtractionResponse:
         return ExtractionResponse(status="FAILED", error_code=error.code)
     found = parse(pages, datetime.now(SEOUL).date())
     if rotations is not None:
-        found = clean(found)
+        found = clean(found, pages)
     if not (found.name or found.examined_on or found.judgments or found.items):
         # 값을 못 읽어도 담당자가 바로 선 원본을 볼 수 있게 방향은 보낸다.
         return ExtractionResponse(

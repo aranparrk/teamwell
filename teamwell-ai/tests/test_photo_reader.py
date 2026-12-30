@@ -204,6 +204,38 @@ def test_drops_implausible_values(
     assert _values(_extract()) == {"HEIGHT": "170", "FBS": "110", "AST": "25"}
 
 
+@pytest.mark.parametrize(
+    ("rows", "unclear"),
+    [
+        ([("공복혈당", "110", "95")], ["110"]),
+        ([("공복혈당", "126", "100", "미만")], ["126", "미만"]),
+        ([("공복혈당", "-", "95")], ["-"]),
+        ([("공복혈당", "", "95")], [""]),
+        ([("공복혈당", "110"), ("공복혈당", "95")], ["110"]),
+        ([("혈압", "128/84", "118/76")], ["128/84"]),
+        ([("혈압", "128/84"), ("혈압", "118/76")], ["128/84"]),
+        ([("키/몸무게", "170/65"), ("키/몸무게", "171/66")], ["170/65"]),
+        ([("요단백", "양성", "음성")], ["양성"]),
+    ],
+)
+def test_drops_item_with_unclear_value(
+    monkeypatch: pytest.MonkeyPatch,
+    record_property: Callable[[str, object], None],
+    rows: list[tuple[str, ...]],
+    unclear: list[str],
+) -> None:
+    """흐린 값이 있는 항목은 옆 칸이나 다른 줄의 값(지난 결과, 참고치)으로 채우지 않고 뺀다."""
+    record_property("test_id", "UT-AI-HEALTH-015")
+    boxes = [
+        (text, 100 + column * 400, 200 + index * 80, 200)
+        for index, row in enumerate([*rows, ("AST", "25")])
+        for column, text in enumerate(row)
+    ]
+    _use(monkeypatch, FakeEngine(boxes, scores=dict.fromkeys(unclear, 0.75)))
+
+    assert _values(_extract()) == {"AST": "25"}
+
+
 @pytest.mark.parametrize(("angle", "expected"), [(0, 0), (90, 270), (180, 180), (270, 90)])
 def test_converts_angle_to_clockwise_rotation(
     monkeypatch: pytest.MonkeyPatch,
