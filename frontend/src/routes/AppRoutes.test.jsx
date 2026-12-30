@@ -77,12 +77,15 @@ describe("보건 담당자 라우트", () => {
       recentGuidances: [],
     });
     getCorpDashboard.mockResolvedValue({
-      assignmentCount: 0,
+      examYear: 2026,
+      totalEmployeeCount: 0,
+      examTargetCount: 0,
       completedCount: 0,
       notExaminedCount: 0,
       pendingConfirmationCount: 0,
       completionRate: null,
-      dueSoonNotExamined: [],
+      excludedCount: 0,
+      dueSoon: [],
       recentNotifications: [],
     });
     getFollowUpCases.mockResolvedValue({
@@ -148,7 +151,7 @@ describe("보건 담당자 라우트", () => {
     });
   });
 
-  it("/corp에서 인사 담당자 대시보드를 연다", async () => {
+  it("UT-FE-CORP-026 /corp에서 인사 담당자 대시보드를 연다", async () => {
     renderAt("/corp", "COMPANY_ADMIN");
 
     expect(await screen.findByText("올해 검진 대상자")).toBeInTheDocument();

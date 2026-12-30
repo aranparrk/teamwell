@@ -11,31 +11,41 @@ beforeEach(() => {
 });
 
 const dashboard = (overrides = {}) => ({
-  assignmentCount: 120,
+  examYear: 2026,
+  totalEmployeeCount: 124,
+  examTargetCount: 120,
   completedCount: 78,
   notExaminedCount: 30,
   pendingConfirmationCount: 12,
-  completionRate: 0.65,
-  dueSoonNotExamined: [
+  excludedCount: 4,
+  completionRate: 65.0,
+  dueSoon: [
     {
       assignmentId: 501,
+      employeeId: 101,
       employeeNo: "E0001",
       employeeName: "테스트직원일",
+      department: "기획팀",
       dueOn: "2026-12-31",
+      daysLeft: 1,
     },
   ],
   recentNotifications: [
     {
       notificationId: 1101,
       title: "정기검진 안내",
+      employeeName: "테스트직원일",
       deliveryStatus: "SENT",
-      attemptedAt: "2026-12-30T03:00:00Z",
+      sentAt: "2026-12-30T03:00:00Z",
+      readAt: null,
     },
     {
       notificationId: 1102,
       title: "미수검 안내",
+      employeeName: "테스트직원이",
       deliveryStatus: "FAILED",
-      attemptedAt: "2026-12-29T03:00:00Z",
+      sentAt: "2026-12-29T03:00:00Z",
+      readAt: "2026-12-29T03:10:00Z",
     },
   ],
   ...overrides,
@@ -50,7 +60,7 @@ function renderPage() {
 }
 
 describe("기업 인사 담당자 대시보드", () => {
-  it("수검 현황, 확인 대기 인원, 완료율, 마감 임박 직원과 최근 발송 결과를 보여준다", async () => {
+  it("UT-FE-CORP-023 수검 현황, 완료율, 마감 임박 직원과 최근 발송 결과를 보여준다", async () => {
     vi.mocked(getCorpDashboard).mockResolvedValue(dashboard());
 
     renderPage();
@@ -67,13 +77,21 @@ describe("기업 인사 담당자 대시보드", () => {
     ).toHaveTextContent("30명");
     expect(screen.getByText("수검 확인 대기 12명")).toBeInTheDocument();
     expect(
-      screen.getByRole("img", { name: "검진 완료율 65%" }),
-    ).toHaveTextContent("65%");
+      screen.getByRole("img", { name: "검진 완료율 65.0%" }),
+    ).toHaveTextContent("65.0%");
 
     const dueSoon = screen.getByRole("region", {
       name: "검진 마감 임박 미수검자",
     });
     expect(within(dueSoon).getByText("테스트직원일")).toBeInTheDocument();
+    expect(within(dueSoon).getByText("기획팀")).toBeInTheDocument();
+    expect(within(dueSoon).getByText("1일")).toBeInTheDocument();
+    const recentNotifications = screen.getByRole("region", {
+      name: "최근 알림 발송 현황",
+    });
+    expect(
+      within(recentNotifications).getByText("테스트직원일"),
+    ).toBeInTheDocument();
     expect(screen.getByText("발송 완료")).toBeInTheDocument();
     expect(screen.getByText("발송 실패")).toBeInTheDocument();
     expect(screen.getAllByRole("link", { name: "전체보기" })).toHaveLength(2);
@@ -82,15 +100,15 @@ describe("기업 인사 담당자 대시보드", () => {
     ).toHaveAttribute("href", "/corp/notifications");
   });
 
-  it("대상자가 없으면 완료율을 -로 표시하고 마감 임박 미수검자 없음을 안내한다", async () => {
+  it("UT-FE-CORP-024 대상자가 없으면 완료율을 -로 표시하고 마감 임박 미수검자 없음을 안내한다", async () => {
     vi.mocked(getCorpDashboard).mockResolvedValue(
       dashboard({
-        assignmentCount: 0,
+        examTargetCount: 0,
         completedCount: 0,
         notExaminedCount: 0,
         pendingConfirmationCount: 0,
         completionRate: null,
-        dueSoonNotExamined: [],
+        dueSoon: [],
         recentNotifications: [],
       }),
     );

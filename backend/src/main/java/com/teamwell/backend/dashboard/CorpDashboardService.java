@@ -27,7 +27,7 @@ public class CorpDashboardService {
     }
 
     @Transactional(readOnly = true)
-    public CorpDashboardResponse get(AuthenticatedAccount principal) {
+    public CorpDashboardResponse get(AuthenticatedAccount principal, Integer requestedExamYear) {
         if (principal.role() != AccountRole.COMPANY_ADMIN) {
             throw new BusinessException(ErrorCode.FORBIDDEN);
         }
@@ -40,18 +40,22 @@ public class CorpDashboardService {
 
         long companyId = account.getEmployee().getCompany().getId();
         LocalDate today = LocalDate.now(SEOUL);
-        short examYear = (short) today.getYear();
-        CorpDashboardRepository.Counts counts = dashboardRepository.counts(companyId, examYear);
-        Double completionRate = counts.assignmentCount() == 0 ? null
-                : Math.round((double) counts.completedCount() / counts.assignmentCount() * 10000) / 10000.0;
+        int examYear = requestedExamYear == null ? today.getYear() : requestedExamYear;
+        short queryExamYear = (short) examYear;
+        CorpDashboardRepository.Counts counts = dashboardRepository.counts(companyId, queryExamYear);
+        Double completionRate = counts.examTargetCount() == 0 ? null
+                : Math.round((double) counts.completedCount() / counts.examTargetCount() * 1000) / 10.0;
 
         return new CorpDashboardResponse(
-                counts.assignmentCount(),
+                examYear,
+                counts.totalEmployeeCount(),
+                counts.examTargetCount(),
                 counts.completedCount(),
                 counts.notExaminedCount(),
                 counts.pendingConfirmationCount(),
                 completionRate,
-                dashboardRepository.findDueSoonNotExamined(companyId, examYear, today, today.plusDays(30)),
-                dashboardRepository.findRecentNotifications(companyId, examYear));
+                counts.excludedCount(),
+                dashboardRepository.findDueSoonNotExamined(companyId, queryExamYear, today, today.plusDays(30)),
+                dashboardRepository.findRecentNotifications(companyId, queryExamYear));
     }
 }

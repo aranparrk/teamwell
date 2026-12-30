@@ -87,7 +87,7 @@ const dateTimeFormat = new Intl.DateTimeFormat("ko-KR", {
 });
 
 function CompletionCard({ rate }) {
-  const percentage = rate == null ? null : Math.round(rate * 100);
+  const percentage = rate == null ? null : rate.toFixed(1);
   const angle = percentage == null ? 0 : percentage * 3.6;
 
   return (
@@ -107,23 +107,30 @@ function DashboardContent({ data }) {
   const dueSoonColumns = [
     { key: "employeeNo", header: "사번" },
     { key: "employeeName", header: "이름" },
+    { key: "department", header: "부서" },
     {
       key: "dueOn",
       header: "검진 마감일",
       render: (item) => dateFormat.format(new Date(`${item.dueOn}T00:00:00`)),
     },
+    {
+      key: "daysLeft",
+      header: "남은 기간",
+      render: (item) => `${item.daysLeft}일`,
+    },
   ];
   const notificationColumns = [
     { key: "title", header: "알림" },
+    { key: "employeeName", header: "받는 사람" },
     {
       key: "deliveryStatus",
       header: "발송 결과",
       render: (item) => DeliveryLabel[item.deliveryStatus],
     },
     {
-      key: "attemptedAt",
+      key: "sentAt",
       header: "시각",
-      render: (item) => dateTimeFormat.format(new Date(item.attemptedAt)),
+      render: (item) => dateTimeFormat.format(new Date(item.sentAt)),
     },
   ];
 
@@ -132,8 +139,9 @@ function DashboardContent({ data }) {
       <Grid>
         <StatCard
           label="올해 검진 대상자"
-          value={data.assignmentCount}
+          value={data.examTargetCount}
           unit="명"
+          description={`재직 임직원 ${data.totalEmployeeCount}명 · 제외 ${data.excludedCount}명`}
         />
         <StatCard label="수검 완료" value={data.completedCount} unit="명" />
         <StatCard
@@ -152,11 +160,11 @@ function DashboardContent({ data }) {
           actions={<ViewAll to="/corp/notifications">전체보기</ViewAll>}
         >
           <Summary>
-            {data.dueSoonNotExamined.length ? (
+            {data.dueSoon.length ? (
               <DataTable
                 label="검진 마감 임박 미수검자"
                 columns={dueSoonColumns}
-                rows={data.dueSoonNotExamined}
+                rows={data.dueSoon}
                 getRowKey={(item) => item.assignmentId}
                 emptyMessage="마감이 임박한 미수검자가 없어요."
               />
