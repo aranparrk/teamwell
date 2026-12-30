@@ -25,7 +25,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-@Tag(name = "임직원 API", description = "임직원 등록, 임직원 목록 조회, 임직원 상세 조회, 임직원 정보 수정")
+@Tag(name = "임직원 API", description = "임직원 등록, 임직원 목록 조회, 임직원 상세 조회, 임직원 정보 수정, 임직원 퇴사 처리")
 @Validated
 @RestController
 @RequestMapping("/api/v1/employees")
@@ -33,6 +33,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class EmployeeController {
 
     private final EmployeeService employeeService;
+    private final EmployeeOffboardingService employeeOffboardingService;
 
     @Operation(summary = "임직원 등록", description = "로그인한 기업에 임직원을 등록하고 올해 정기검진 대상을 생성합니다.")
     @ApiResponse(responseCode = "201", description = "임직원과 정기검진 대상 등록 완료")
@@ -84,5 +85,16 @@ public class EmployeeController {
             @Valid @RequestBody EmployeeProfilePatchRequest request,
             @AuthenticationPrincipal AuthenticatedAccount principal) {
         return DataResponse.of(employeeService.update(principal, employeeId, request));
+    }
+
+    @Operation(summary = "임직원 퇴사 처리", description = "임직원의 기업 소속을 종료하고 계정 로그인과 진행 중 사후관리를 함께 정리합니다.")
+    @ApiResponse(responseCode = "404", description = "해당 기업의 재직 임직원이 아님 (RESOURCE_NOT_FOUND)")
+    @ApiResponse(responseCode = "409", description = "마지막 기업 인사 담당자는 퇴사 처리할 수 없음 (INVALID_STATE)")
+    @PatchMapping("/{employeeId}/resignation")
+    public DataResponse<EmployeeOffboardingResponse> resign(
+            @PathVariable Long employeeId,
+            @Valid @RequestBody EmployeeOffboardingRequest request,
+            @AuthenticationPrincipal AuthenticatedAccount principal) {
+        return DataResponse.of(employeeOffboardingService.resign(principal, employeeId, request));
     }
 }

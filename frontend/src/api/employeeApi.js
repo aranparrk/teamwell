@@ -33,3 +33,11 @@ export async function patchEmployee(employeeId, employee) {
   const response = await client.patch(`/employees/${employeeId}`, employee);
   return response.data.data;
 }
+
+/** 임직원 퇴사 처리(API-CORP-006). */
+export async function resignEmployee(employeeId, offboardingDate) {
+  const response = await client.patch(`/employees/${employeeId}/resignation`, {
+    offboardingDate,
+  });
+  return response.data.data;
+}

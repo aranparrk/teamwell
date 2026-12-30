@@ -6,6 +6,7 @@ import {
   getEmployee,
   getEmployees,
   patchEmployee,
+  resignEmployee,
 } from "../../api/employeeApi";
 import { getErrorMessage, getFieldErrors } from "../../api/errorMessage";
 import Card from "../../components/display/Card";
@@ -504,10 +505,36 @@ function EmployeeDetail({ employeeId }) {
   const [errorMessage, setErrorMessage] = useState("");
   const [editing, setEditing] = useState(false);
   const [reloadCount, setReloadCount] = useState(0);
+  const [offboardingDate, setOffboardingDate] = useState(() =>
+    new Date().toLocaleDateString("sv-SE"),
+  );
+  const [today] = useState(() => new Date().toLocaleDateString("sv-SE"));
+  const [offboardingError, setOffboardingError] = useState("");
+  const [offboardingLoading, setOffboardingLoading] = useState(false);
 
   function reloadEmployee() {
     setLoadState("loading");
     setReloadCount((count) => count + 1);
+  }
+
+  async function handleOffboarding() {
+    setOffboardingError("");
+    if (!offboardingDate) {
+      setOffboardingError("퇴사일을 입력해 주세요.");
+      return;
+    }
+    if (!window.confirm(`${employee.name}님의 ${offboardingDate} 퇴사를 처리할까요? 처리하면 현재 소속이 해제되고 로그인 세션이 종료됩니다.`)) {
+      return;
+    }
+    setOffboardingLoading(true);
+    try {
+      await resignEmployee(employeeId, offboardingDate);
+      reloadEmployee();
+    } catch (error) {
+      setOffboardingError(getErrorMessage(error));
+    } finally {
+      setOffboardingLoading(false);
+    }
   }
 
   useEffect(() => {
@@ -544,6 +571,11 @@ function EmployeeDetail({ employeeId }) {
             {employee && !editing && (
               <Button onClick={() => setEditing(true)}>정보 수정</Button>
             )}
+            {employee?.employmentStatus === "ACTIVE" && !editing && (
+              <Button variant="danger" onClick={handleOffboarding} loading={offboardingLoading}>
+                퇴사 처리
+              </Button>
+            )}
           </ActionGroup>
         }
       />
@@ -572,6 +604,17 @@ function EmployeeDetail({ employeeId }) {
           />
         ) : (
           <Card title="임직원 정보">
+            {employee.employmentStatus === "ACTIVE" && (
+              <FormField label="퇴사일" htmlFor="offboarding-date" required error={offboardingError}>
+                <Input
+                  id="offboarding-date"
+                  type="date"
+                  max={today}
+                  value={offboardingDate}
+                  onChange={(event) => setOffboardingDate(event.target.value)}
+                />
+              </FormField>
+            )}
             <DetailGrid>
               <DetailItem>
                 <dt>이름</dt>
