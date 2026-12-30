@@ -101,9 +101,9 @@ class ExtractionRotationTest {
         jdbc.update("DELETE FROM exam_assignments WHERE exam_year = ?", TEST_EXAM_YEAR);
     }
 
-    @ParameterizedTest(name = "UT-BE-HEALTH-210 [{index}] {0}")
+    @ParameterizedTest(name = "UT-BE-HEALTH-217 [{index}] {0}")
     @EnumSource(value = ExtractionStatus.class, names = {"SUCCEEDED", "FAILED"})
-    @DisplayName("UT-BE-HEALTH-210 우리가 만든 사진 PDF는 쪽 회전이 네 방향 모두 맞게 바뀌고 옛 파일이 지워진다")
+    @DisplayName("UT-BE-HEALTH-217 우리가 만든 사진 PDF는 쪽 회전이 네 방향 모두 맞게 바뀌고 옛 파일이 지워진다")
     void rotatesPhotoPdf(ExtractionStatus status) throws IOException {
         byte[] original = photoPdf(4);
         String oldKey = store(original);
@@ -126,10 +126,10 @@ class ExtractionRotationTest {
         assertThat(rotations(again)).containsExactly(0, 180, 0, 180);
     }
 
-    @ParameterizedTest(name = "UT-BE-HEALTH-211 [{index}] {0}")
+    @ParameterizedTest(name = "UT-BE-HEALTH-218 [{index}] {0}")
     @CsvSource({"직원이 낸 PDF, false, 90", "쪽 수가 다른 각도, true, 90 90", "90도 단위가 아닌 각도, true, 45",
             "돌릴 쪽 없음, true, 0"})
-    @DisplayName("UT-BE-HEALTH-211 직원이 낸 PDF는 각도가 와도 파일이 바뀌지 않는다")
+    @DisplayName("UT-BE-HEALTH-218 직원이 낸 PDF는 각도가 와도 파일이 바뀌지 않는다")
     void keepsOtherPdf(String label, boolean ours, String angles) throws IOException {
         byte[] original = ours ? photoPdf(1) : employeePdf();
         String key = store(original);
@@ -142,7 +142,7 @@ class ExtractionRotationTest {
     }
 
     @Test
-    @DisplayName("UT-BE-HEALTH-212 바로 세우기에 실패해도 원래 파일이 남고 읽기 결과는 저장된다")
+    @DisplayName("UT-BE-HEALTH-219 바로 세우기에 실패해도 원래 파일이 남고 읽기 결과는 저장된다")
     void keepsOriginalWhenRotationFails() throws IOException {
         byte[] original = photoPdf(1);
         String key = store(original);
@@ -172,7 +172,7 @@ class ExtractionRotationTest {
     }
 
     @Test
-    @DisplayName("UT-BE-HEALTH-213 DB 저장이 취소되거나 이미 처리된 결과지면 원래 파일은 남고 새 파일은 지워진다")
+    @DisplayName("UT-BE-HEALTH-220 DB 저장이 취소되거나 이미 처리된 결과지면 원래 파일은 남고 새 파일은 지워진다")
     void deletesNewFileWhenNotSaved() throws IOException {
         byte[] original = photoPdf(1);
         String key = store(original);

@@ -114,7 +114,7 @@ def test_runs_ocr_only_for_photos_when_enabled(
     record_property: Callable[[str, object], None],
 ) -> None:
     """꺼져 있으면 OCR_DISABLED이고, 글자가 있는 PDF는 켜져 있어도 OCR을 부르지 않는다."""
-    record_property("test_id", "UT-AI-HEALTH-012")
+    record_property("test_id", "UT-AI-HEALTH-013")
     engine = _use(monkeypatch, FakeEngine(SHEET))
 
     text_pdf = _extract("sample_ok.pdf")
@@ -131,7 +131,7 @@ def test_reads_photo_without_judgments_and_finding(
     record_property: Callable[[str, object], None],
 ) -> None:
     """이름·검진일·수치를 읽고, parser가 찾은 판정과 종합 소견은 비운다."""
-    record_property("test_id", "UT-AI-HEALTH-013")
+    record_property("test_id", "UT-AI-HEALTH-014")
     _use(monkeypatch, FakeEngine(SHEET))
     pdf = (FIXTURES / "sample_image_only.pdf").read_bytes()
     pages, _ = photo_reader.read_photo(pdf, time.monotonic())
@@ -155,7 +155,7 @@ def test_keeps_height_unit(
     score: float,
 ) -> None:
     """cm를 낮은 점수로 읽거나 m로 잘못 읽어도 키의 단위를 남기고, 점수가 낮은 값은 받지 않는다."""
-    record_property("test_id", "UT-AI-HEALTH-013")
+    record_property("test_id", "UT-AI-HEALTH-036")
     boxes = [
         ("키", 100, 200, 50), ("170", 600, 200, 80), (printed, 900, 200, 60),
         ("몸무게", 100, 280, 150), ("65", 600, 280, 60), ("kg", 900, 280, 60),
@@ -177,7 +177,7 @@ def test_keeps_height_unit_above_its_number(
     printed: str,
 ) -> None:
     """단위가 숫자보다 조금 위에 찍혀도 왼쪽부터 보고 cm로 맞춘다."""
-    record_property("test_id", "UT-AI-HEALTH-013")
+    record_property("test_id", "UT-AI-HEALTH-036")
     boxes = [("키", 100, 200, 50), ("170", 600, 200, 80), (printed, 900, 198, 40)]
     _use(monkeypatch, FakeEngine(boxes))
 
@@ -196,7 +196,7 @@ def test_keeps_values_on_the_same_line(
     heights: tuple[int, ...],
 ) -> None:
     """3도 기울었거나 상자 높이가 제각각이어도 같은 줄의 숫자를 고른다."""
-    record_property("test_id", "UT-AI-HEALTH-014")
+    record_property("test_id", "UT-AI-HEALTH-037")
     _use(monkeypatch, FakeEngine(SHEET, tilt=tilt, heights=heights))
 
     assert _values(_extract()) == {"FBS": "110", "TOTAL_CHOLESTEROL": "185"}
@@ -207,7 +207,7 @@ def test_drops_implausible_values(
     record_property: Callable[[str, object], None],
 ) -> None:
     """범위를 벗어나거나 있어야 할 소수점이 없는 수치를 뺀다."""
-    record_property("test_id", "UT-AI-HEALTH-015")
+    record_property("test_id", "UT-AI-HEALTH-038")
     rows = [("키", "170"), ("몸무게", "655"), ("체질량지수", "22"), ("혈색소", "135"),
             ("혈청 크레아티닌", "9"), ("공복혈당", "110"), ("신사구체여과율", "0"), ("AST", "25")]
     boxes = [
@@ -241,7 +241,7 @@ def test_drops_item_with_unclear_value(
     unclear: list[str],
 ) -> None:
     """흐린 값이 있는 항목은 옆 칸이나 다른 줄의 값(지난 결과, 참고치)으로 채우지 않고 뺀다."""
-    record_property("test_id", "UT-AI-HEALTH-015")
+    record_property("test_id", "UT-AI-HEALTH-038")
     boxes = [
         (text, 100 + column * 400, 200 + index * 80, 200)
         for index, row in enumerate([*rows, ("AST", "25")])
@@ -260,7 +260,7 @@ def test_converts_angle_to_clockwise_rotation(
     expected: int,
 ) -> None:
     """angle을 시계 방향 값으로 바꾸고, 가로로 선 한글 줄이 8개보다 적으면 0이다."""
-    record_property("test_id", "UT-AI-HEALTH-016")
+    record_property("test_id", "UT-AI-HEALTH-012")
     lines = [("가짜 결과지", 100, 200 + index * 80, 300) for index in range(8)]
 
     _use(monkeypatch, FakeEngine(lines, angle=angle))
@@ -282,7 +282,7 @@ def test_reports_failure_without_logging_contents(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     """읽는 중 오류가 나면 OCR_FAILED이고, 로그에 읽은 글자가 없다."""
-    record_property("test_id", "UT-AI-HEALTH-017")
+    record_property("test_id", "UT-AI-HEALTH-039")
     caplog.set_level(logging.DEBUG)
 
     def fail():
@@ -303,7 +303,7 @@ def test_stops_after_time_limit(
     record_property: Callable[[str, object], None],
 ) -> None:
     """240초가 지나면 다음 쪽을 시작하지 않고 그때까지 읽은 값을 준다. 한 쪽도 못 읽으면 실패다."""
-    record_property("test_id", "UT-AI-HEALTH-018")
+    record_property("test_id", "UT-AI-HEALTH-040")
     clock = [0.0]
     monkeypatch.setattr(photo_reader, "time", SimpleNamespace(monotonic=lambda: clock[0]))
 
