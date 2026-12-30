@@ -1,5 +1,6 @@
 package com.teamwell.backend.examsubmission;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -11,6 +12,7 @@ import com.teamwell.backend.account.Account;
 import com.teamwell.backend.account.AccountRepository;
 import com.teamwell.backend.auth.AuthenticatedAccount;
 import com.teamwell.backend.employee.Employee;
+import com.teamwell.backend.followup.UtcTimes;
 import com.teamwell.backend.global.error.BusinessException;
 import com.teamwell.backend.global.error.ErrorCode;
 import org.springframework.data.domain.Page;
@@ -20,7 +22,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 임직원 본인의 검진 결과 조회(API-EMP-008, 009). 가장 나중 검수 처리가 승인인 결과지만 보여 준다.
+ * 임직원 본인의 검진 결과 조회(API-EMP-008~010). 가장 나중 검수 처리가 승인인 결과지만 보여 준다.
  * 누구의 결과를 볼지는 요청 값이 아니라 로그인한 계정으로 정한다(BE-23).
  */
 @Service
@@ -48,6 +50,10 @@ public class MyExamResultService {
     public record ListCondition(Integer examYear, String keyword, int page, int size, String sort) {
     }
 
+    /** 이전 직장 목록 조건. keyword(회사명 검색어)가 null이면 "조건 없음"이다. */
+    public record PreviousListCondition(String keyword, int page, int size, String sort) {
+    }
+
     /**
      * 현재 소속에서 승인된 내 검진 결과 목록(API-EMP-008). 없으면 빈 목록을 준다. 목록은 열람 기록을 남기지 않는다.
      *
@@ -62,15 +68,47 @@ public class MyExamResultService {
 
         Page<ExamSubmission> found = submissionRepository.findApprovedByEmployee(employeeId, examYear, keyword,
                 PageRequest.of(condition.page(), condition.size(), toSort(condition.sort())));
-        Map<Long, List<JudgmentCode>> judgmentsById = judgmentRepository
-                .findByExamSubmissionIdInOrderByIdAsc(found.getContent().stream().map(ExamSubmission::getId).toList())
-                .stream()
-                .collect(Collectors.groupingBy(judgment -> judgment.getExamSubmission().getId(),
-                        Collectors.mapping(ExamSubmissionJudgment::getJudgmentCode, Collectors.toList())));
+        Map<Long, List<JudgmentCode>> judgmentsById = findJudgments(found.getContent());
         return new MyExamResultPageResponse(
                 found.getContent().stream()
                         .map(s -> MyExamResultListItemResponse.from(s,
                                 judgmentsById.getOrDefault(s.getId(), List.of())))
+                        .toList(),
+                condition.page(), condition.size(), found.getTotalElements(), found.getTotalPages());
+    }
+
+    /**
+     * 이전 소속에서 승인된 내 검진 결과 목록(API-EMP-010). 이전 소속이 없으면 빈 목록을 준다.
+     * 현재 소속 목록과 달리 보여 줄 결과마다 열람 기록을 먼저 저장하고, 저장에 실패하면 목록도 돌려주지 않는다.
+     *
+     * @throws BusinessException AUTH_REQUIRED, FORBIDDEN(현재 소속 없음)
+     */
+    @Transactional
+    public MyPreviousExamResultPageResponse listPrevious(AuthenticatedAccount principal,
+            PreviousListCondition condition, String sourceIp) {
+        Account account = currentEmployeeAccount(principal);
+        Map<Long, Instant> endedAtByEmployeeId = submissionRepository.findPreviousAffiliations(account.getId())
+                .stream()
+                .collect(Collectors.toMap(ExamSubmissionRepository.PreviousAffiliationRow::getEmployeeId,
+                        row -> UtcTimes.toInstant(row.getEndedAt())));
+        String keyword = condition.keyword() == null ? "" : condition.keyword().strip();
+
+        Page<ExamSubmission> found = submissionRepository.findApprovedByEmployees(endedAtByEmployeeId.keySet(),
+                keyword, PageRequest.of(condition.page(), condition.size(), toSort(condition.sort())));
+        for (ExamSubmission submission : found.getContent()) {
+            recordView(account, submission, sourceIp);
+        }
+        Map<Long, List<JudgmentCode>> judgmentsById = findJudgments(found.getContent());
+        return new MyPreviousExamResultPageResponse(
+                found.getContent().stream()
+                        .map(s -> {
+                            ExamAssignment assignment = s.getExamAssignment();
+                            Employee subject = assignment.getEmployee();
+                            return new MyPreviousExamResultListItemResponse(s.getId(),
+                                    subject.getCompany().getName(), endedAtByEmployeeId.get(subject.getId()),
+                                    assignment.getExamYear().intValue(), s.getExaminedOn(),
+                                    judgmentsById.getOrDefault(s.getId(), List.of()));
+                        })
                         .toList(),
                 condition.page(), condition.size(), found.getTotalElements(), found.getTotalPages());
     }
@@ -91,10 +129,7 @@ public class MyExamResultService {
         ExamSubmission submission = submissionRepository.findApprovedByIdAndEmployees(submissionId, myEmployeeIds)
                 .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
         ExamAssignment assignment = submission.getExamAssignment();
-        // 이전 직장 결과는 지금 회사가 아니라 검진받을 때의 회사로 기록한다(EMP 명세 4장).
-        Employee subject = assignment.getEmployee();
-        accessLogService.record(subject.getCompany().getId(), account.getId(), subject.getId(), submission.getId(),
-                sourceIp, AccessType.VIEW_RESULT);
+        recordView(account, submission, sourceIp);
 
         List<JudgmentCode> judgments = judgmentRepository
                 .findByExamSubmissionIdInOrderByIdAsc(List.of(submissionId)).stream()
@@ -108,6 +143,22 @@ public class MyExamResultService {
         return new MyExamResultDetailResponse(submission.getId(), assignment.getExamYear().intValue(),
                 assignment.getExamType(), submission.getExaminedOn(), submission.getOverallFinding(), judgments,
                 items);
+    }
+
+    // 이전 직장 결과는 지금 회사가 아니라 검진받을 때의 회사로 기록한다(EMP 명세 4장).
+    private void recordView(Account account, ExamSubmission submission, String sourceIp) {
+        Employee subject = submission.getExamAssignment().getEmployee();
+        accessLogService.record(subject.getCompany().getId(), account.getId(), subject.getId(), submission.getId(),
+                sourceIp, AccessType.VIEW_RESULT);
+    }
+
+    // 결과지 여러 장의 판정을 한 번에 가져와 제출 ID별로 묶는다. 판정이 없는 결과지는 들어 있지 않다.
+    private Map<Long, List<JudgmentCode>> findJudgments(List<ExamSubmission> submissions) {
+        return judgmentRepository
+                .findByExamSubmissionIdInOrderByIdAsc(submissions.stream().map(ExamSubmission::getId).toList())
+                .stream()
+                .collect(Collectors.groupingBy(judgment -> judgment.getExamSubmission().getId(),
+                        Collectors.mapping(ExamSubmissionJudgment::getJudgmentCode, Collectors.toList())));
     }
 
     // 역할은 보지 않는다. 인사·보건 담당자도 소속 임직원으로서 본인 결과를 본다.

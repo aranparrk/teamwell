@@ -23,3 +23,16 @@ export async function getMyExamResult(submissionId) {
   );
   return response.data.data;
 }
+
+/**
+ * 이전 직장에서 승인된 내 검진 결과 목록(API-EMP-010). 부를 때마다 서버가 보여 준 결과의 열람 기록을 남긴다.
+ * @param {{ keyword?: string, page?: number, size?: number, sort?: string }} [params] keyword는 회사명, page는 0부터
+ * @returns {Promise<{ items: { submissionId: number, companyName: string, employmentEndedAt: string, examYear: number, examinedOn: string | null, judgments: string[] }[], page: number, size: number, totalCount: number, totalPages: number }>}
+ * @throws 403 FORBIDDEN(현재 소속 없음)
+ */
+export async function getMyPreviousExamResults(params) {
+  const response = await client.get("/employees/me/previous-exam-results", {
+    params,
+  });
+  return response.data.data;
+}
