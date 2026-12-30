@@ -61,10 +61,11 @@ describe("CORP-05 임직원 권한 관리", () => {
       role: "HEALTH_MANAGER",
     });
     transferCompanyAdmin.mockResolvedValue({
+      successorAccountId: EMPLOYEE.accountId,
+      successorRole: "COMPANY_ADMIN",
       previousAdminAccountId: 1,
-      newAdminAccountId: EMPLOYEE.accountId,
-      previousRole: "EMPLOYEE",
-      newRole: "COMPANY_ADMIN",
+      previousAdminRole: "EMPLOYEE",
+      transferredAt: "2026-12-30T03:00:00Z",
     });
   });
 

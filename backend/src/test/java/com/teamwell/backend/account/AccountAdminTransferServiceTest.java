@@ -8,6 +8,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -83,8 +84,12 @@ class AccountAdminTransferServiceTest {
     void transfersRoleAndRevokesBothSessions() {
         AccountAdminTransferResponse response = service.transferCompanyAdmin(principal, SUCCESSOR_ID);
 
-        assertThat(response).isEqualTo(new AccountAdminTransferResponse(
-                ADMIN_ID, SUCCESSOR_ID, AccountRole.EMPLOYEE, AccountRole.COMPANY_ADMIN));
+        assertThat(response.successorAccountId()).isEqualTo(SUCCESSOR_ID);
+        assertThat(response.successorRole()).isEqualTo(AccountRole.COMPANY_ADMIN);
+        assertThat(response.previousAdminAccountId()).isEqualTo(ADMIN_ID);
+        assertThat(response.previousAdminRole()).isEqualTo(AccountRole.EMPLOYEE);
+        assertThat(response.transferredAt())
+                .isBetween(Instant.now().minusSeconds(5), Instant.now().plusSeconds(5));
         verify(successor).changeRole(AccountRole.COMPANY_ADMIN);
         verify(admin).changeRole(AccountRole.EMPLOYEE);
         verify(authSessionRepository).revokeAllByAccountId(org.mockito.ArgumentMatchers.eq(SUCCESSOR_ID),
@@ -98,7 +103,17 @@ class AccountAdminTransferServiceTest {
     void rejectsHealthManagerSuccessor() {
         successorRole.set(AccountRole.HEALTH_MANAGER);
 
-        assertInvalidSuccessor();
+        assertThatThrownBy(() -> service.transferCompanyAdmin(principal, SUCCESSOR_ID))
+                .isInstanceOf(BusinessException.class)
+                .satisfies(exception -> {
+                    BusinessException businessException = (BusinessException) exception;
+                    assertThat(businessException.getErrorCode()).isEqualTo(ErrorCode.INVALID_STATE);
+                    assertThat(businessException.getMessage()).isEqualTo("보건 담당자는 후임자로 지정할 수 없어요");
+                });
+        verify(successor, never()).changeRole(org.mockito.ArgumentMatchers.any());
+        verify(admin, never()).changeRole(org.mockito.ArgumentMatchers.any());
+        verify(authSessionRepository, never()).revokeAllByAccountId(org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.any());
     }
 
     @Test
@@ -140,6 +155,19 @@ class AccountAdminTransferServiceTest {
                 .extracting("errorCode").isEqualTo(ErrorCode.INVALID_STATE);
         verify(successor, never()).changeRole(org.mockito.ArgumentMatchers.any());
         verify(admin, never()).changeRole(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    @DisplayName("UT-BE-CORP-095 본인 계정 ID를 후임자로 보내면 400 VALIDATION_FAILED로 거절한다")
+    void rejectsSelfAsSuccessor() {
+        assertThatThrownBy(() -> service.transferCompanyAdmin(principal, ADMIN_ID))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.VALIDATION_FAILED);
+        verify(accountRepository, never()).lockActiveCompanyAdmins(org.mockito.ArgumentMatchers.any());
+        verify(successor, never()).changeRole(org.mockito.ArgumentMatchers.any());
+        verify(admin, never()).changeRole(org.mockito.ArgumentMatchers.any());
+        verify(authSessionRepository, never()).revokeAllByAccountId(org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.any());
     }
 
     private void assertInvalidSuccessor() {

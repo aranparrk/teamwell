@@ -17,10 +17,11 @@ describe("계정 권한 API 함수", () => {
         status: 200,
         data: {
           data: {
+            successorAccountId: 12,
+            successorRole: "COMPANY_ADMIN",
             previousAdminAccountId: 11,
-            newAdminAccountId: 12,
-            previousRole: "EMPLOYEE",
-            newRole: "COMPANY_ADMIN",
+            previousAdminRole: "EMPLOYEE",
+            transferredAt: "2026-12-30T03:00:00Z",
           },
         },
         headers: {},
@@ -30,10 +31,11 @@ describe("계정 권한 API 함수", () => {
     };
 
     await expect(transferCompanyAdmin(12)).resolves.toEqual({
+      successorAccountId: 12,
+      successorRole: "COMPANY_ADMIN",
       previousAdminAccountId: 11,
-      newAdminAccountId: 12,
-      previousRole: "EMPLOYEE",
-      newRole: "COMPANY_ADMIN",
+      previousAdminRole: "EMPLOYEE",
+      transferredAt: "2026-12-30T03:00:00Z",
     });
 
     expect(calls[0].method).toBe("post");

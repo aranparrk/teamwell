@@ -38,8 +38,9 @@ public class AccountRoleController {
     }
 
     @Operation(summary = "인사 담당자 권한 이관", description = "마지막 인사 담당자 권한을 같은 기업의 활성 임직원에게 넘기고 양쪽 로그인을 만료합니다.")
+    @ApiResponse(responseCode = "400", description = "본인 계정 ID를 후임자로 지정했습니다 (VALIDATION_FAILED).")
     @ApiResponse(responseCode = "404", description = "같은 기업의 계정이 아닙니다.")
-    @ApiResponse(responseCode = "409", description = "마지막 인사 담당자가 아니거나 후임자가 활성 임직원이 아닙니다.")
+    @ApiResponse(responseCode = "409", description = "마지막 인사 담당자가 아니거나 후임자가 활성 일반 임직원이 아닙니다.")
     @PostMapping("/{accountId}/admin-transfer")
     public DataResponse<AccountAdminTransferResponse> transferCompanyAdmin(
             @AuthenticationPrincipal AuthenticatedAccount principal,
