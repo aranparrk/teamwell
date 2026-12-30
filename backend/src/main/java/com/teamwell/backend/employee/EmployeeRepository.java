@@ -42,6 +42,11 @@ public interface EmployeeRepository extends JpaRepository<Employee, Long> {
     /** 기업 안에서 한 임직원의 상세 정보나 수정 대상을 찾는다. */
     Optional<Employee> findByIdAndCompanyId(Long id, Long companyId);
 
+    /** 퇴사 처리 중 같은 임직원에 대한 소속 변경을 막는다. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT e FROM Employee e WHERE e.id = :id AND e.company.id = :companyId")
+    Optional<Employee> findByIdAndCompanyIdForUpdate(@Param("id") Long id, @Param("companyId") Long companyId);
+
     /** 기업 안에서 현재 소속(퇴사 전)인 사번 한 명을 찾는다. */
     Optional<Employee> findByCompanyIdAndEmployeeNoAndEndedAtIsNull(Long companyId, String employeeNo);
 

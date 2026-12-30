@@ -46,6 +46,12 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
     @EntityGraph(attributePaths = "employee")
     List<Account> findAllByEmployeeIdIn(Collection<Long> employeeIds);
 
+    /** 퇴사할 임직원 계정을 잠근다. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @EntityGraph(attributePaths = "employee")
+    @Query("SELECT a FROM Account a WHERE a.employee.id = :employeeId")
+    Optional<Account> findByEmployeeIdForUpdate(@org.springframework.data.repository.query.Param("employeeId") Long employeeId);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT a FROM Account a JOIN FETCH a.employee e WHERE a.role = com.teamwell.backend.account.AccountRole.COMPANY_ADMIN AND e.company.id = :companyId AND e.endedAt IS NULL ORDER BY a.id")
     List<Account> lockCompanyAdmins(@org.springframework.data.repository.query.Param("companyId") Long companyId);

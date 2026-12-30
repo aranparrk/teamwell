@@ -84,6 +84,14 @@ public class Employee {
         return endedAt == null;
     }
 
+    /** 기업 소속을 요청 즉시 종료한다. */
+    public void resign(LocalDateTime endedAt) {
+        if (!isActive()) {
+            throw new IllegalStateException("이미 퇴사 처리된 임직원입니다.");
+        }
+        this.endedAt = endedAt;
+    }
+
     /** 가입에 필요한 명부 정보가 모두 채워져 있는지 확인한다. */
     public boolean isProfileComplete() {
         return findMissingProfileFields().isEmpty();

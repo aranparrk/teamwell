@@ -7,6 +7,7 @@ import {
   getEmployee,
   getEmployees,
   patchEmployee,
+  resignEmployee,
 } from "../../api/employeeApi";
 import { AuthContext } from "../../auth/AuthContext";
 import ThemeProvider from "../../theme/ThemeProvider";
@@ -17,6 +18,7 @@ vi.mock("../../api/employeeApi", () => ({
   getEmployee: vi.fn(),
   getEmployees: vi.fn(),
   patchEmployee: vi.fn(),
+  resignEmployee: vi.fn(),
 }));
 
 const EMPLOYEE = {
@@ -72,6 +74,7 @@ describe("CORP-01 임직원 화면", () => {
     getEmployee.mockResolvedValue(EMPLOYEE);
     createEmployee.mockResolvedValue({ ...EMPLOYEE, employeeId: 13 });
     patchEmployee.mockResolvedValue({ ...EMPLOYEE, name: "김길동" });
+    resignEmployee.mockResolvedValue({ employeeId: 12, endedAt: "2026-12-29T00:00:00" });
   });
 
   it("UT-FE-CORP-004 목록과 가입 상태를 표시한다", async () => {
@@ -147,5 +150,36 @@ describe("CORP-01 임직원 화면", () => {
         phoneNumber: "010-8765-4321",
       }),
     );
+  });
+
+  it("UT-FE-CORP-018 퇴사일을 확인받고 퇴사 처리를 요청한다", async () => {
+    const user = userEvent.setup();
+    const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(true);
+    renderAt("/corp/employees/12");
+
+    await screen.findByRole("heading", { name: "홍길동" });
+    await user.clear(screen.getByLabelText(/퇴사일/));
+    await user.type(screen.getByLabelText(/퇴사일/), "2026-12-28");
+    await user.click(screen.getByRole("button", { name: "퇴사 처리" }));
+
+    expect(confirmSpy).toHaveBeenCalledWith(
+      expect.stringContaining("홍길동님의 2026-12-28 퇴사를 처리할까요?"),
+    );
+    await waitFor(() => expect(resignEmployee).toHaveBeenCalledWith("12", "2026-12-28"));
+    await waitFor(() => expect(getEmployee).toHaveBeenCalledTimes(2));
+    confirmSpy.mockRestore();
+  });
+
+  it("UT-FE-CORP-019 퇴사 처리 확인을 취소하면 API를 호출하지 않는다", async () => {
+    const user = userEvent.setup();
+    const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(false);
+    renderAt("/corp/employees/12");
+
+    await screen.findByRole("heading", { name: "홍길동" });
+    await user.click(screen.getByRole("button", { name: "퇴사 처리" }));
+
+    expect(confirmSpy).toHaveBeenCalledOnce();
+    expect(resignEmployee).not.toHaveBeenCalled();
+    confirmSpy.mockRestore();
   });
 });
