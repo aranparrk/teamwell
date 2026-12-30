@@ -2,6 +2,9 @@ package com.teamwell.backend.employee;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.reset;
 
 import java.time.LocalDate;
 import java.util.UUID;
@@ -14,6 +17,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 import com.teamwell.backend.account.AccountRole;
 import com.teamwell.backend.auth.AuthService;
@@ -36,7 +41,10 @@ class EmployeeOffboardingIntegrationTest {
     private AuthService authService;
 
     @Autowired
-    private org.springframework.security.crypto.password.PasswordEncoder passwordEncoder;
+    private PasswordEncoder passwordEncoder;
+
+    @MockitoSpyBean
+    private EmployeeAffiliationHistoryRepository affiliationHistoryRepository;
 
     private Long companyId;
     private Long actorEmployeeId;
@@ -85,13 +93,14 @@ class EmployeeOffboardingIntegrationTest {
         jdbcTemplate.update("DELETE FROM accounts WHERE id IN (?, ?)", actorAccountId, targetAccountId);
         jdbcTemplate.update("DELETE FROM employees WHERE company_id = ?", companyId);
         jdbcTemplate.update("DELETE FROM companies WHERE id = ?", companyId);
+        reset(affiliationHistoryRepository);
     }
 
     @Test
     @DisplayName("UT-BE-CORP-083 중간 이력 저장이 실패하면 퇴사 처리의 모든 DB 변경을 롤백한다")
     void rollsBackEveryStepWhenAffiliationHistoryCannotBeInserted() {
-        jdbcTemplate.update("INSERT INTO employee_affiliation_history (employee_id, account_id, ended_at) "
-                + "VALUES (?, ?, NOW())", targetEmployeeId, targetAccountId);
+        doThrow(new DataIntegrityViolationException("forced test failure"))
+                .when(affiliationHistoryRepository).saveAndFlush(any(EmployeeAffiliationHistory.class));
 
         assertThatThrownBy(() -> service.resign(principal(), targetEmployeeId,
                 new EmployeeOffboardingRequest(LocalDate.now())))

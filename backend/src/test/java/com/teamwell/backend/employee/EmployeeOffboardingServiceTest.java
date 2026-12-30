@@ -91,8 +91,10 @@ class EmployeeOffboardingServiceTest {
 
         assertThat(response.employeeId()).isEqualTo(EMPLOYEE_ID);
         assertThat(response.endedAt()).isNotNull();
-        var order = inOrder(employee, affiliationHistoryRepository, target, authSessionRepository, activeCase);
+        var order = inOrder(employee, employeeRepository, affiliationHistoryRepository, target,
+                authSessionRepository, activeCase);
         order.verify(employee).resign(response.endedAt());
+        order.verify(employeeRepository).flush();
         order.verify(affiliationHistoryRepository).saveAndFlush(org.mockito.ArgumentMatchers.any());
         order.verify(target).endEmployment();
         order.verify(authSessionRepository).revokeAllByAccountId(400L, response.endedAt());

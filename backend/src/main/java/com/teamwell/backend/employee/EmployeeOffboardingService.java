@@ -81,6 +81,7 @@ public class EmployeeOffboardingService {
 
         LocalDateTime endedAt = LocalDateTime.now(ZoneOffset.UTC);
         employee.resign(endedAt);
+        employeeRepository.flush();
         affiliationHistoryRepository.saveAndFlush(
                 EmployeeAffiliationHistory.record(employeeId, departingAccount, endedAt));
 
