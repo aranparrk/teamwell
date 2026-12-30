@@ -56,7 +56,12 @@ export const MENUS = {
       icon: ClipboardList,
       implemented: true,
     },
-    { label: "알림 관리", path: "/corp/notifications", icon: Bell },
+    {
+      label: "알림 관리",
+      path: "/corp/notifications",
+      icon: Bell,
+      implemented: true,
+    },
   ],
   health: [
     { label: "보건관리 대시보드", path: "/health", icon: LayoutDashboard },

@@ -11,6 +11,7 @@ import CorpExamAssignmentsPage from "../pages/corp/CorpExamAssignmentsPage";
 import CompanyCodePage from "../pages/corp/CompanyCodePage";
 import EmployeeManagementPage from "../pages/corp/EmployeeManagementPage";
 import CorpDashboardPage from "../pages/corp/CorpDashboardPage";
+import CorpExamRemindersPage from "../pages/corp/CorpExamRemindersPage";
 import RoleManagementPage from "../pages/corp/RoleManagementPage";
 import PasswordResetPage from "../pages/auth/passwordReset/PasswordResetPage";
 import SignupPage from "../pages/auth/signup/SignupPage";
@@ -114,6 +115,7 @@ export default function AppRoutes() {
           <Route path="exams" element={<CorpExamAssignmentsPage />} />
           <Route path="company-code" element={<CompanyCodePage />} />
           <Route path="roles" element={<RoleManagementPage />} />
+          <Route path="notifications" element={<CorpExamRemindersPage />} />
           {placeholderRoutes("corp")}
         </Route>
       </Route>
