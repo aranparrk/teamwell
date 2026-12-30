@@ -46,12 +46,10 @@ public record EmployeeProfileRequest(
         Gender gender,
 
         @Schema(description = "부서", example = "인사팀")
-        @NotBlank(message = "부서를 입력해 주세요.")
         @Size(max = 100, message = "부서는 100자 이내로 입력해 주세요.")
         String department,
 
         @Schema(description = "직급", example = "대리")
-        @NotBlank(message = "직급을 입력해 주세요.")
         @Size(max = 100, message = "직급은 100자 이내로 입력해 주세요.")
         String jobTitle,
 

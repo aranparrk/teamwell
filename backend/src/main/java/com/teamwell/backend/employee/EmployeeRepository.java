@@ -50,6 +50,11 @@ public interface EmployeeRepository extends JpaRepository<Employee, Long> {
     /** 기업 안에서 현재 소속(퇴사 전)인 사번 한 명을 찾는다. */
     Optional<Employee> findByCompanyIdAndEmployeeNoAndEndedAtIsNull(Long companyId, String employeeNo);
 
+    @Query("SELECT e.employeeNo FROM Employee e WHERE e.company.id = :companyId "
+            + "AND e.endedAt IS NULL AND e.employeeNo IN :employeeNos")
+    List<String> findActiveEmployeeNosByCompanyId(@Param("companyId") Long companyId,
+            @Param("employeeNos") Collection<String> employeeNos);
+
     /** 대상 지정 요청 간 중복 생성 방지를 위해 기업 재직 직원을 잠급니다. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT e FROM Employee e WHERE e.company.id = :companyId AND e.endedAt IS NULL "

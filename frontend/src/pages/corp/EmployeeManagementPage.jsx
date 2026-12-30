@@ -392,14 +392,22 @@ function EmployeeList() {
         description="기업 소속 임직원 정보를 등록하고 확인합니다."
         breadcrumbs={breadcrumbs}
         actions={
-          <Button
-            onClick={() => {
-              setCreating((current) => !current);
-              setNotice("");
-            }}
-          >
-            {creating ? "등록 닫기" : "임직원 등록"}
-          </Button>
+          <>
+            <Button
+              variant="outline"
+              onClick={() => navigate("/corp/employees/upload")}
+            >
+              엑셀 일괄 등록
+            </Button>
+            <Button
+              onClick={() => {
+                setCreating((current) => !current);
+                setNotice("");
+              }}
+            >
+              {creating ? "등록 닫기" : "임직원 등록"}
+            </Button>
+          </>
         }
       />
 

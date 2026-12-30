@@ -2,10 +2,13 @@ import { afterEach, describe, expect, it } from "vitest";
 import client from "./client";
 import {
   createEmployee,
+  downloadEmployeeExcelTemplate,
   getEmployee,
   getEmployees,
   patchEmployee,
+  registerEmployeesFromExcel,
   resignEmployee,
+  validateEmployeeExcel,
 } from "./employeeApi";
 
 const originalAdapter = client.defaults.adapter;
@@ -21,7 +24,9 @@ describe("임직원 API 함수", () => {
       calls.push(config);
       return {
         status: 200,
-        data: { data: { items: [], page: 0, size: 10, totalCount: 0, totalPages: 0 } },
+        data: {
+          data: { items: [], page: 0, size: 10, totalCount: 0, totalPages: 0 },
+        },
         headers: {},
         config,
         statusText: "",
@@ -29,10 +34,21 @@ describe("임직원 API 함수", () => {
     };
 
     expect(
-      await getEmployees({ keyword: "홍길동", employmentStatus: "ACTIVE", page: 0, size: 10, empty: "" }),
+      await getEmployees({
+        keyword: "홍길동",
+        employmentStatus: "ACTIVE",
+        page: 0,
+        size: 10,
+        empty: "",
+      }),
     ).toEqual({ items: [], page: 0, size: 10, totalCount: 0, totalPages: 0 });
     expect(calls[0].url).toBe("/employees");
-    expect(calls[0].params).toEqual({ keyword: "홍길동", employmentStatus: "ACTIVE", page: 0, size: 10 });
+    expect(calls[0].params).toEqual({
+      keyword: "홍길동",
+      employmentStatus: "ACTIVE",
+      page: 0,
+      size: 10,
+    });
   });
 
   it("UT-FE-CORP-002 상세 조회는 employeeId를 경로에 넣는다", async () => {
@@ -75,20 +91,58 @@ describe("임직원 API 함수", () => {
     ]);
   });
 
+  it("UT-FE-CORP-031 엑셀 양식 다운로드, 검증, 등록 API 주소와 파일을 보낸다", async () => {
+    const calls = [];
+    const template = new Blob(["xlsx"]);
+    client.defaults.adapter = async (config) => {
+      calls.push(config);
+      return {
+        status: 200,
+        data: config.url.endsWith("template")
+          ? template
+          : { data: { validCount: 1, errorCount: 0 } },
+        headers: {},
+        config,
+        statusText: "",
+      };
+    };
+    const file = new File(["xlsx"], "employees.xlsx");
+
+    await expect(downloadEmployeeExcelTemplate()).resolves.toBe(template);
+    await expect(validateEmployeeExcel(file)).resolves.toEqual({
+      validCount: 1,
+      errorCount: 0,
+    });
+    await expect(registerEmployeesFromExcel(file)).resolves.toEqual({
+      validCount: 1,
+      errorCount: 0,
+    });
+
+    expect(calls.map(({ method, url }) => [method, url])).toEqual([
+      ["get", "/employees/excel/template"],
+      ["post", "/employees/excel/validate"],
+      ["post", "/employees/excel"],
+    ]);
+    expect(calls[1].data.get("file")).toBe(file);
+    expect(calls[2].data.get("file")).toBe(file);
+  });
+
   it("UT-FE-CORP-020 퇴사 처리는 퇴사일을 API-CORP-006으로 보낸다", async () => {
     const calls = [];
     client.defaults.adapter = async (config) => {
       calls.push(config);
       return {
         status: 200,
-        data: { data: {
-          employeeId: 12,
-          offboardingDate: "2026-12-29",
-          accountId: 34,
-          accountRole: "EMPLOYEE",
-          closedFollowUpCaseCount: 2,
-          endedAt: "2026-12-29T03:00:00Z",
-        } },
+        data: {
+          data: {
+            employeeId: 12,
+            offboardingDate: "2026-12-29",
+            accountId: 34,
+            accountRole: "EMPLOYEE",
+            closedFollowUpCaseCount: 2,
+            endedAt: "2026-12-29T03:00:00Z",
+          },
+        },
         headers: {},
         config,
         statusText: "",
@@ -106,6 +160,8 @@ describe("임직원 API 함수", () => {
 
     expect(calls[0].method).toBe("post");
     expect(calls[0].url).toBe("/employees/12/offboarding");
-    expect(JSON.parse(calls[0].data)).toEqual({ offboardingDate: "2026-12-29" });
+    expect(JSON.parse(calls[0].data)).toEqual({
+      offboardingDate: "2026-12-29",
+    });
   });
 });
