@@ -2,13 +2,16 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { changeAccountRole } from "../../api/accountApi";
+import { changeAccountRole, transferCompanyAdmin } from "../../api/accountApi";
 import { getEmployees } from "../../api/employeeApi";
 import { AuthContext } from "../../auth/AuthContext";
 import ThemeProvider from "../../theme/ThemeProvider";
 import RoleManagementPage from "./RoleManagementPage";
 
-vi.mock("../../api/accountApi", () => ({ changeAccountRole: vi.fn() }));
+vi.mock("../../api/accountApi", () => ({
+  changeAccountRole: vi.fn(),
+  transferCompanyAdmin: vi.fn(),
+}));
 vi.mock("../../api/employeeApi", () => ({ getEmployees: vi.fn() }));
 
 const EMPLOYEE = {
@@ -21,6 +24,7 @@ const EMPLOYEE = {
   accountId: 12,
   role: "EMPLOYEE",
 };
+const signOut = vi.fn();
 
 function renderPage() {
   return render(
@@ -30,7 +34,7 @@ function renderPage() {
           status: "authenticated",
           account: { accountId: 1, role: "COMPANY_ADMIN" },
           signIn() {},
-          signOut: async () => {},
+          signOut,
         }}
       >
         <MemoryRouter initialEntries={["/corp/roles"]}>
@@ -56,6 +60,13 @@ describe("CORP-05 임직원 권한 관리", () => {
       employeeId: 22,
       role: "HEALTH_MANAGER",
     });
+    transferCompanyAdmin.mockResolvedValue({
+      successorAccountId: EMPLOYEE.accountId,
+      successorRole: "COMPANY_ADMIN",
+      previousAdminAccountId: 1,
+      previousAdminRole: "EMPLOYEE",
+      transferredAt: "2026-12-30T03:00:00Z",
+    });
   });
 
   it("UT-FE-CORP-012 확인 후 직원 권한을 보건 담당자로 변경한다", async () => {
@@ -77,7 +88,7 @@ describe("CORP-05 임직원 권한 관리", () => {
       expect(changeAccountRole).toHaveBeenCalledWith(12, "HEALTH_MANAGER"),
     );
     expect(await screen.findByText(/권한을 변경했습니다/)).toBeInTheDocument();
-    expect(screen.getByText(/다시 로그인해야 합니다/)).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent(/다시 로그인해야 합니다/);
   });
 
   it("UT-FE-CORP-014 페이지 이동으로 100명 이후 임직원도 조회한다", async () => {
@@ -119,5 +130,27 @@ describe("CORP-05 임직원 권한 관리", () => {
       await screen.findByText("마지막 인사 담당자 권한은 변경할 수 없습니다."),
     ).toBeInTheDocument();
     expect(roleSelect).toHaveValue("EMPLOYEE");
+  });
+
+  it("UT-FE-CORP-021 후임자 권한 이관을 확인한 뒤 API를 호출하고 로그아웃한다", async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    const successorSelect = await screen.findByRole("combobox", {
+      name: "후임 인사 담당자",
+    });
+    await user.selectOptions(successorSelect, String(EMPLOYEE.accountId));
+    await user.click(screen.getByRole("button", { name: "권한 이관" }));
+
+    expect(screen.getByRole("dialog")).toHaveTextContent(
+      "홍길동님에게 인사 담당자 권한을 넘기고 본인 권한을 내려놓을까요? 이관 후 두 계정은 모두 다시 로그인해야 합니다.",
+    );
+    expect(transferCompanyAdmin).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "이관 및 로그아웃" }));
+
+    await waitFor(() =>
+      expect(transferCompanyAdmin).toHaveBeenCalledWith(EMPLOYEE.accountId),
+    );
+    expect(signOut).toHaveBeenCalledOnce();
   });
 });
