@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it } from "vitest";
 import client from "./client";
-import { getMyExamResult, getMyExamResults } from "./myExamResultApi";
+import {
+  getMyExamResult,
+  getMyExamResults,
+  getMyPreviousExamResults,
+} from "./myExamResultApi";
 
 const originalAdapter = client.defaults.adapter;
 
@@ -31,5 +35,27 @@ describe("myExamResultApi", () => {
     ]);
     expect(calls[0].params).toEqual({ page: 1 });
     expect(last).toEqual({ ok: 2 });
+  });
+
+  it("UT-FE-EMP-070 이전 직장 검진 결과를 명세의 주소로 부르고 data를 꺼내 준다", async () => {
+    let request;
+    client.defaults.adapter = async (config) => {
+      request = config;
+      return {
+        status: 200,
+        statusText: "",
+        headers: {},
+        config,
+        data: { data: { items: [] } },
+      };
+    };
+
+    const result = await getMyPreviousExamResults({ page: 1, size: 10 });
+
+    expect(`${request.method} ${request.url}`).toBe(
+      "get /employees/me/previous-exam-results",
+    );
+    expect(request.params).toEqual({ page: 1, size: 10 });
+    expect(result).toEqual({ items: [] });
   });
 });
