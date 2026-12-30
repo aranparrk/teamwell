@@ -1,14 +1,16 @@
 import { useEffect, useState } from "react";
 import styled from "styled-components";
-import { changeAccountRole } from "../../api/accountApi";
+import { changeAccountRole, transferCompanyAdmin } from "../../api/accountApi";
 import { getEmployees } from "../../api/employeeApi";
 import { getErrorMessage } from "../../api/errorMessage";
+import { useAuth } from "../../auth/AuthContext";
 import Card from "../../components/display/Card";
 import DataTable from "../../components/display/DataTable";
 import Alert from "../../components/feedback/Alert";
 import ConfirmDialog from "../../components/feedback/ConfirmDialog";
 import ErrorState from "../../components/feedback/ErrorState";
 import Skeleton from "../../components/feedback/Skeleton";
+import Button from "../../components/form/Button";
 import Select from "../../components/form/Select";
 import PageHeader from "../../components/layout/PageHeader";
 import Pagination from "../../components/navigation/Pagination";
@@ -31,6 +33,7 @@ const ROLE_CHANGE_TO_LABEL = {
 };
 
 export default function RoleManagementPage() {
+  const { account, signOut } = useAuth();
   const breadcrumbs = usePageBreadcrumbs("권한 관리", [{ label: "기업 관리" }]);
   const [employees, setEmployees] = useState([]);
   const [status, setStatus] = useState("loading");
@@ -40,6 +43,16 @@ export default function RoleManagementPage() {
   const [page, setPage] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
   const [pendingChange, setPendingChange] = useState(null);
+  const [successorAccountId, setSuccessorAccountId] = useState("");
+  const [pendingTransfer, setPendingTransfer] = useState(null);
+  const [transferLoading, setTransferLoading] = useState(false);
+
+  const transferCandidates = employees.filter(
+    (employee) =>
+      employee.accountId &&
+      employee.accountId !== account?.accountId &&
+      employee.role === "EMPLOYEE",
+  );
 
   useEffect(() => {
     let active = true;
@@ -78,6 +91,22 @@ export default function RoleManagementPage() {
       setNotice(getErrorMessage(error));
     } finally {
       setPendingChange(null);
+    }
+  }
+
+  async function transferAdmin() {
+    if (!pendingTransfer) return;
+    setTransferLoading(true);
+    setNotice("");
+    try {
+      await transferCompanyAdmin(pendingTransfer.accountId);
+      setPendingTransfer(null);
+      await signOut();
+    } catch (error) {
+      setNotice(getErrorMessage(error));
+      setPendingTransfer(null);
+    } finally {
+      setTransferLoading(false);
     }
   }
 
@@ -141,11 +170,45 @@ export default function RoleManagementPage() {
             <Pagination
               page={page + 1}
               totalPages={totalPages}
-              onPageChange={(nextPage) => setPage(nextPage - 1)}
+              onPageChange={(nextPage) => {
+                setSuccessorAccountId("");
+                setPage(nextPage - 1);
+              }}
               label="임직원 권한 목록 페이지 이동"
             />
           </>
         )}
+      </Card>
+      <Card title="인사 담당자 권한 이관">
+        <p>
+          마지막 인사 담당자는 같은 기업의 일반 임직원에게 권한을 넘길 수 있습니다.
+          이관하면 현재 계정과 후임자 계정이 모두 다시 로그인해야 합니다.
+        </p>
+        <RoleCell>
+          <Select
+            aria-label="후임 인사 담당자"
+            value={successorAccountId}
+            onChange={(event) => setSuccessorAccountId(event.target.value)}
+            placeholder="현재 목록 페이지에서 후임자를 선택하세요"
+            options={transferCandidates.map((employee) => ({
+              value: String(employee.accountId),
+              label: `${employee.name} · ${employee.employeeNo}`,
+            }))}
+          />
+          <Button
+            variant="danger"
+            disabled={!successorAccountId || transferLoading}
+            loading={transferLoading}
+            onClick={() => {
+              const successor = transferCandidates.find(
+                (employee) => String(employee.accountId) === successorAccountId,
+              );
+              if (successor) setPendingTransfer(successor);
+            }}
+          >
+            권한 이관
+          </Button>
+        </RoleCell>
       </Card>
       <ConfirmDialog
         open={Boolean(pendingChange)}
@@ -165,6 +228,23 @@ export default function RoleManagementPage() {
             {ROLE_CHANGE_TO_LABEL[pendingChange.role] ?? "임직원으로"}{" "}
             변경할까요? 변경하면 {pendingChange.employee.name}님은 다시 로그인해야
             합니다.
+          </p>
+        )}
+      </ConfirmDialog>
+      <ConfirmDialog
+        open={Boolean(pendingTransfer)}
+        title="인사 담당자 권한 이관 확인"
+        onCancel={() => setPendingTransfer(null)}
+        onConfirm={transferAdmin}
+        confirmLabel="이관 및 로그아웃"
+        cancelLabel="취소"
+        variant="danger"
+        loading={transferLoading}
+      >
+        {pendingTransfer && (
+          <p>
+            {pendingTransfer.name}님에게 인사 담당자 권한을 넘기고 본인 권한을
+            내려놓을까요? 이관 후 두 계정은 모두 다시 로그인해야 합니다.
           </p>
         )}
       </ConfirmDialog>
