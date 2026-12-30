@@ -108,7 +108,7 @@ export default function InviteRequiredCard({ companies, onSent }) {
       {totalCount > items.length && (
         <Note>
           전체 {totalCount}개 중 최근 등록한 {items.length}개입니다. 나머지는
-          기업 목록에서 확인할 수 있습니다.
+          기업 관리에서 확인할 수 있습니다.
         </Note>
       )}
     </Card>
