@@ -10,6 +10,7 @@ import { getErrorMessage } from "../../api/errorMessage";
 import Card from "../../components/display/Card";
 import DataTable from "../../components/display/DataTable";
 import Alert from "../../components/feedback/Alert";
+import ConfirmDialog from "../../components/feedback/ConfirmDialog";
 import EmptyState from "../../components/feedback/EmptyState";
 import ErrorState from "../../components/feedback/ErrorState";
 import Skeleton from "../../components/feedback/Skeleton";
@@ -61,8 +62,6 @@ const StatusLabel = {
 
 const NotificationTypeLabel = {
   EXAM_REMINDER: "검진 독려",
-  EXAM_SCHEDULE: "검진 일정",
-  EXAM_REJECTED: "결과지 반려",
 };
 
 const dateTimeFormat = new Intl.DateTimeFormat("ko-KR", {
@@ -85,6 +84,7 @@ export default function CorpExamRemindersPage() {
   const [history, setHistory] = useState(null);
   const [selectedIds, setSelectedIds] = useState([]);
   const [message, setMessage] = useState("");
+  const [confirmAllOpen, setConfirmAllOpen] = useState(false);
   const [filters, setFilters] = useState({
     employeeId: "",
     notificationType: "",
@@ -256,7 +256,7 @@ export default function CorpExamRemindersPage() {
           </Button>
           <Button
             variant="secondary"
-            onClick={() => handleSend(true)}
+            onClick={() => setConfirmAllOpen(true)}
             loading={sending}
             disabled={!candidates?.totalCount}
           >
@@ -311,8 +311,6 @@ export default function CorpExamRemindersPage() {
               options={[
                 { value: "", label: "전체 종류" },
                 { value: "EXAM_REMINDER", label: "검진 독려" },
-                { value: "EXAM_SCHEDULE", label: "검진 일정" },
-                { value: "EXAM_REJECTED", label: "결과지 반려" },
               ]}
             />
           </FilterField>
@@ -373,6 +371,21 @@ export default function CorpExamRemindersPage() {
           </>
         )}
       </Card>
+      <ConfirmDialog
+        open={confirmAllOpen}
+        title="전체 미수검자에게 발송할까요?"
+        onCancel={() => setConfirmAllOpen(false)}
+        onConfirm={async () => {
+          await handleSend(true);
+          setConfirmAllOpen(false);
+        }}
+        confirmLabel="전체 발송"
+        cancelLabel="취소"
+        loading={sending}
+      >
+        올해 정기검진 미수검자 {candidates?.totalCount ?? 0}명에게 검진 독려
+        알림을 발송합니다.
+      </ConfirmDialog>
     </>
   );
 }

@@ -23,6 +23,8 @@ public class CorpExamReminderRepository {
                   LIMIT 1
               )
             WHERE e.company_id = :companyId
+              AND n.notification_type = 'EXAM_REMINDER'
+              AND a.exam_type = 'REGULAR' AND a.round_no = 1
             """;
 
     record HistoryFilter(Long employeeId, NotificationType notificationType, DeliveryStatus deliveryStatus,

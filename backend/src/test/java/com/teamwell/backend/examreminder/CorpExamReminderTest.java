@@ -162,6 +162,31 @@ class CorpExamReminderTest extends FollowUpTestBase {
         assertThat(mvc.get().uri("/api/v1/exam-notifications/history").exchange()).hasStatus(HttpStatus.UNAUTHORIZED);
     }
 
+    @Test
+    @DisplayName("UT-BE-CORP-102 결과지 반려 알림과 추가검진 알림은 이력에 나오지 않는다")
+    void historyExcludesRejectedAndAdditionalExamNotifications() {
+        jdbc.update("INSERT INTO notifications (exam_assignment_id, notification_type, title, body) "
+                + "VALUES (?, 'EXAM_REJECTED', '결과지 반려', '결과지 반려 안내')", employee1Assignment);
+        long rejectedNotificationId = lastInsertId();
+        jdbc.update("INSERT INTO notification_deliveries (notification_id, delivery_status) "
+                + "VALUES (?, 'SENT')", rejectedNotificationId);
+
+        jdbc.update("INSERT INTO exam_assignments (employee_id, exam_year, exam_type, round_no, due_on) "
+                + "VALUES (?, ?, 'ADDITIONAL', 1, ?)", employee1Id, year,
+                java.time.LocalDate.now(java.time.ZoneId.of("Asia/Seoul")).plusDays(14));
+        long additionalAssignmentId = lastInsertId();
+        jdbc.update("INSERT INTO notifications (exam_assignment_id, notification_type, title, body) "
+                + "VALUES (?, 'EXAM_REMINDER', '추가검진 알림', '추가검진 안내')", additionalAssignmentId);
+        long additionalNotificationId = lastInsertId();
+        jdbc.update("INSERT INTO notification_deliveries (notification_id, delivery_status) "
+                + "VALUES (?, 'SENT')", additionalNotificationId);
+
+        JsonNode items = body(get("/api/v1/exam-notifications/history", login(HR_EMAIL)))
+                .path("data").path("items");
+
+        assertThat(items.size()).isZero();
+    }
+
     private JsonNode findByNotificationId(JsonNode items, long notificationId) {
         for (JsonNode item : items) {
             if (item.path("notificationId").longValue() == notificationId) {

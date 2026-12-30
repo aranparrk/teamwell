@@ -23,6 +23,12 @@ vi.mock("../../api/corpExamReminderApi", () => ({
 }));
 
 beforeEach(() => {
+  HTMLDialogElement.prototype.showModal = function showModal() {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close = function close() {
+    this.open = false;
+  };
   vi.mocked(getCorpExamAssignments).mockReset();
   vi.mocked(getCorpExamReminderHistory).mockReset();
   vi.mocked(sendCorpExamReminders).mockReset();
@@ -116,6 +122,9 @@ describe("기업 검진 독려 및 발송 이력", () => {
     fireEvent.click(
       screen.getByRole("button", { name: "전체 미수검자에게 보내기" }),
     );
+    expect(sendCorpExamReminders).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(/1명에게 검진 독려 알림/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "전체 발송" }));
     await waitFor(() =>
       expect(sendCorpExamReminders).toHaveBeenCalledWith({
         notificationType: "EXAM_REMINDER",
