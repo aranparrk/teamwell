@@ -16,18 +16,23 @@ import com.teamwell.backend.examsubmission.ReviewAction;
 import com.teamwell.backend.global.error.BusinessException;
 import com.teamwell.backend.global.error.ErrorCode;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class CorpExamAssignmentService {
 
+    private static final Logger log = LoggerFactory.getLogger(CorpExamAssignmentService.class);
     private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
     private final AccountRepository accountRepository;
     private final EmployeeRepository employeeRepository;
@@ -124,6 +129,35 @@ public class CorpExamAssignmentService {
             status = CorpExamReviewStatus.from(submission, action);
         } else {
             status = CorpExamReviewStatus.NOT_SUBMITTED;
+        }
+        return CorpExamAssignmentListItemResponse.from(assignment, submission != null, status);
+    }
+
+    @Transactional
+    public CorpExamAssignmentListItemResponse confirmAttendance(AuthenticatedAccount principal, Long assignmentId,
+            AttendanceStatus attendanceStatus) {
+        Long companyId = currentCompanyId(principal);
+        if (attendanceStatus == AttendanceStatus.PENDING_CONFIRMATION) {
+            throw new BusinessException(ErrorCode.VALIDATION_FAILED);
+        }
+        ExamAssignment assignment = assignmentRepository.findForAttendanceConfirmation(assignmentId, companyId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
+        if (assignment.getExamType() != ExamType.REGULAR) {
+            throw new BusinessException(ErrorCode.INVALID_STATE);
+        }
+        AttendanceStatus previousStatus = assignment.getAttendanceStatus();
+        if (previousStatus != attendanceStatus) {
+            assignment.confirmAttendance(attendanceStatus, LocalDateTime.now(ZoneOffset.UTC));
+        }
+        log.info("정기검진 수검 상태 확정: accountId={}, assignmentId={}, previousStatus={}, newStatus={}",
+                principal.accountId(), assignmentId, previousStatus, attendanceStatus);
+        ExamSubmission submission = submissionRepository
+                .findFirstByExamAssignmentIdOrderBySubmittedAtDescIdDesc(assignmentId).orElse(null);
+        CorpExamReviewStatus status = CorpExamReviewStatus.NOT_SUBMITTED;
+        if (submission != null) {
+            ReviewAction action = reviewRepository.findFirstByExamSubmissionIdOrderByIdDesc(submission.getId())
+                    .map(review -> review.getAction()).orElse(null);
+            status = CorpExamReviewStatus.from(submission, action);
         }
         return CorpExamAssignmentListItemResponse.from(assignment, submission != null, status);
     }

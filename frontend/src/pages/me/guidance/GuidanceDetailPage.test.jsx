@@ -2,6 +2,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { getMyConsultations } from "../../../api/myConsultationApi";
 import {
   getMyFollowUpGuidance,
   updateChecklistItem,
@@ -12,6 +13,9 @@ import GuidanceDetailPage from "./GuidanceDetailPage";
 vi.mock("../../../api/myFollowUpGuidanceApi", () => ({
   getMyFollowUpGuidance: vi.fn(),
   updateChecklistItem: vi.fn(),
+}));
+vi.mock("../../../api/myConsultationApi", () => ({
+  getMyConsultations: vi.fn(),
 }));
 vi.mock("../../../api/notificationApi", () => ({
   markNotificationRead: vi.fn(),
@@ -54,6 +58,7 @@ function renderPage() {
 describe("GuidanceDetailPage", () => {
   beforeEach(() => {
     vi.mocked(getMyFollowUpGuidance).mockReset().mockResolvedValue(GUIDANCE);
+    vi.mocked(getMyConsultations).mockReset().mockResolvedValue({ items: [] });
     vi.mocked(updateChecklistItem).mockReset();
     vi.mocked(markNotificationRead).mockReset().mockResolvedValue({});
   });

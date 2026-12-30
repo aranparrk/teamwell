@@ -10,6 +10,7 @@ import {
   getTerms,
   startGoogleAuthorization,
 } from "../../api/authApi";
+import { getMyProfile } from "../../api/myProfileApi";
 import { AuthContext } from "../../auth/AuthContext";
 import redirectToGoogle from "../auth/google/redirectToGoogle";
 import AppRoutes from "../../routes/AppRoutes";
@@ -24,6 +25,7 @@ vi.mock("../../api/authApi", () => ({
   getTerms: vi.fn(),
   agreeToTerms: vi.fn(),
 }));
+vi.mock("../../api/myProfileApi", () => ({ getMyProfile: vi.fn() }));
 vi.mock("../auth/google/redirectToGoogle", () => ({ default: vi.fn() }));
 
 const CURRENT_PASSWORD = "fake-current-password-for-test";
@@ -91,6 +93,7 @@ describe("마이페이지", () => {
     vi.clearAllMocks();
     getMe.mockResolvedValue(EMPLOYEE);
     getTermConsents.mockResolvedValue({ allRequiredAgreed: true, items: [] });
+    getMyProfile.mockResolvedValue({ employeeNo: "TEST-0003" });
   });
 
   it("UT-FE-AUTH-027 헤더의 이름을 누르면 마이페이지가 열리고 내 정보와 휴대전화 변경 안내가 보인다", async () => {
@@ -123,6 +126,10 @@ describe("마이페이지", () => {
     ).toBeInTheDocument();
     expect(screen.queryByText("소속 기업")).not.toBeInTheDocument();
     expect(screen.queryByText("휴대전화")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: "명부 정보" }),
+    ).not.toBeInTheDocument();
+    expect(getMyProfile).not.toHaveBeenCalled();
   });
 
   it("UT-FE-AUTH-029 비밀번호가 없는 Google 전용 계정이면 비밀번호 변경을 숨긴다", async () => {
