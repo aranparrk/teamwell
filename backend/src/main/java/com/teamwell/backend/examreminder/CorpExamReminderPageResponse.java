@@ -1,6 +1,7 @@
 package com.teamwell.backend.examreminder;
 
 import com.teamwell.backend.notification.DeliveryStatus;
+import com.teamwell.backend.notification.NotificationType;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import java.util.List;
@@ -39,6 +40,12 @@ public record CorpExamReminderPageResponse(
 
             @Schema(description = "임직원 이름", example = "홍길동")
             String employeeName,
+
+            @Schema(description = "알림 종류", example = "EXAM_REMINDER")
+            NotificationType notificationType,
+
+            @Schema(description = "알림 제목", example = "건강검진을 안내드립니다")
+            String title,
 
             @Schema(description = "발송 상태", example = "SENT")
             DeliveryStatus deliveryStatus,

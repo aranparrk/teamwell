@@ -12,7 +12,7 @@ describe("기업 검진 독려 API 함수", () => {
     client.defaults.adapter = originalAdapter;
   });
 
-  it("UT-FE-CORP-027 선택한 대상을 보내고 발송 이력을 조회한다", async () => {
+  it("UT-FE-CORP-027 알림 요청을 보내고 조건으로 이력을 조회한다", async () => {
     const calls = [];
     const result = { requestedCount: 2, sentCount: 1, failedCount: 1 };
     const history = {
@@ -33,14 +33,35 @@ describe("기업 검진 독려 API 함수", () => {
       };
     };
 
-    await expect(sendCorpExamReminders([101, 102])).resolves.toEqual(result);
+    const request = {
+      notificationType: "EXAM_REMINDER",
+      assignmentIds: [101, 102],
+      message: "안내 문구(가짜)",
+    };
+    await expect(sendCorpExamReminders(request)).resolves.toEqual(result);
     await expect(
-      getCorpExamReminderHistory({ page: 0, size: 10 }),
+      getCorpExamReminderHistory({
+        employeeId: 101,
+        notificationType: "EXAM_REMINDER",
+        deliveryStatus: "FAILED",
+        startDate: "2026-12-01",
+        endDate: "2026-12-30",
+        page: 0,
+        size: 10,
+      }),
     ).resolves.toEqual(history);
 
-    expect(calls[0].url).toBe("/exam-reminders");
-    expect(JSON.parse(calls[0].data)).toEqual({ assignmentIds: [101, 102] });
-    expect(calls[1].url).toBe("/exam-reminders");
-    expect(calls[1].params).toEqual({ page: 0, size: 10 });
+    expect(calls[0].url).toBe("/exam-notifications");
+    expect(JSON.parse(calls[0].data)).toEqual(request);
+    expect(calls[1].url).toBe("/exam-notifications/history");
+    expect(calls[1].params).toEqual({
+      employeeId: 101,
+      notificationType: "EXAM_REMINDER",
+      deliveryStatus: "FAILED",
+      startDate: "2026-12-01",
+      endDate: "2026-12-30",
+      page: 0,
+      size: 10,
+    });
   });
 });

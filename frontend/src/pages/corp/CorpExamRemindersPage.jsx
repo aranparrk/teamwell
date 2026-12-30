@@ -14,6 +14,8 @@ import EmptyState from "../../components/feedback/EmptyState";
 import ErrorState from "../../components/feedback/ErrorState";
 import Skeleton from "../../components/feedback/Skeleton";
 import Button from "../../components/form/Button";
+import Input from "../../components/form/Input";
+import Select from "../../components/form/Select";
 import PageHeader from "../../components/layout/PageHeader";
 import Pagination from "../../components/navigation/Pagination";
 import { usePageBreadcrumbs } from "../../routes/usePageBreadcrumbs";
@@ -32,6 +34,20 @@ const Toolbar = styled.div`
   }
 `;
 
+const Filters = styled.div`
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr));
+  gap: var(--space-md);
+  margin-block-end: var(--space-md);
+`;
+
+const FilterField = styled.label`
+  display: grid;
+  gap: var(--space-xs);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-caption);
+`;
+
 const Checkbox = styled.input`
   width: 1rem;
   height: 1rem;
@@ -41,6 +57,12 @@ const Checkbox = styled.input`
 const StatusLabel = {
   SENT: "발송 완료",
   FAILED: "발송 실패",
+};
+
+const NotificationTypeLabel = {
+  EXAM_REMINDER: "검진 독려",
+  EXAM_SCHEDULE: "검진 일정",
+  EXAM_REJECTED: "결과지 반려",
 };
 
 const dateTimeFormat = new Intl.DateTimeFormat("ko-KR", {
@@ -62,6 +84,14 @@ export default function CorpExamRemindersPage() {
   const [candidates, setCandidates] = useState(null);
   const [history, setHistory] = useState(null);
   const [selectedIds, setSelectedIds] = useState([]);
+  const [message, setMessage] = useState("");
+  const [filters, setFilters] = useState({
+    employeeId: "",
+    notificationType: "",
+    deliveryStatus: "",
+    startDate: "",
+    endDate: "",
+  });
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState(null);
@@ -70,6 +100,10 @@ export default function CorpExamRemindersPage() {
 
   useEffect(() => {
     let active = true;
+    const historyParams = { page: historyPage, size: 10 };
+    Object.entries(filters).forEach(([name, value]) => {
+      if (value !== "") historyParams[name] = value;
+    });
     Promise.all([
       getCorpExamAssignments({
         examYear: CURRENT_YEAR,
@@ -77,7 +111,7 @@ export default function CorpExamRemindersPage() {
         page: candidatePage,
         size: 20,
       }),
-      getCorpExamReminderHistory({ page: historyPage, size: 10 }),
+      getCorpExamReminderHistory(historyParams),
     ])
       .then(([candidateResult, historyResult]) => {
         if (!active) return;
@@ -94,7 +128,7 @@ export default function CorpExamRemindersPage() {
     return () => {
       active = false;
     };
-  }, [candidatePage, historyPage, reload]);
+  }, [candidatePage, filters, historyPage, reload]);
 
   const candidateColumns = [
     {
@@ -125,6 +159,12 @@ export default function CorpExamRemindersPage() {
     { key: "employeeName", header: "받는 사람" },
     { key: "employeeNo", header: "사번" },
     {
+      key: "notificationType",
+      header: "알림 종류",
+      render: (item) => NotificationTypeLabel[item.notificationType],
+    },
+    { key: "title", header: "제목" },
+    {
       key: "deliveryStatus",
       header: "발송 상태",
       render: (item) => StatusLabel[item.deliveryStatus],
@@ -151,12 +191,17 @@ export default function CorpExamRemindersPage() {
     },
   ];
 
-  async function handleSend() {
+  async function handleSend(allNotExamined = false) {
     setSending(true);
     setNotice("");
     setError(null);
     try {
-      const result = await sendCorpExamReminders(selectedIds);
+      const result = await sendCorpExamReminders({
+        notificationType: "EXAM_REMINDER",
+        assignmentIds: allNotExamined ? undefined : selectedIds,
+        allNotExamined,
+        message: message.trim() || undefined,
+      });
       setSelectedIds([]);
       setNotice(
         `발송 완료 ${result.sentCount}건 · 발송 실패 ${result.failedCount}건`,
@@ -167,6 +212,11 @@ export default function CorpExamRemindersPage() {
     } finally {
       setSending(false);
     }
+  }
+
+  function updateFilter(name, value) {
+    setFilters((current) => ({ ...current, [name]: value }));
+    setHistoryPage(0);
   }
 
   return (
@@ -188,12 +238,29 @@ export default function CorpExamRemindersPage() {
 
       <Card title="미수검자 검진 독려">
         <Toolbar>
+          <FilterField>
+            직접 입력할 알림 문구(선택)
+            <Input
+              aria-label="알림 문구"
+              value={message}
+              onChange={(event) => setMessage(event.target.value)}
+              placeholder="비우면 기본 문구를 사용합니다."
+            />
+          </FilterField>
           <Button
-            onClick={handleSend}
+            onClick={() => handleSend()}
             loading={sending}
             disabled={selectedIds.length === 0}
           >
-            선택한 {selectedIds.length}명에게 독려 알림 보내기
+            선택한 {selectedIds.length}명에게 보내기
+          </Button>
+          <Button
+            variant="secondary"
+            onClick={() => handleSend(true)}
+            loading={sending}
+            disabled={!candidates?.totalCount}
+          >
+            전체 미수검자에게 보내기
           </Button>
         </Toolbar>
         {loading && <Skeleton height="12rem" />}
@@ -220,6 +287,71 @@ export default function CorpExamRemindersPage() {
       </Card>
 
       <Card title="검진 독려 발송 이력">
+        <Filters>
+          <FilterField>
+            임직원 ID
+            <Input
+              type="number"
+              min="1"
+              aria-label="이력 임직원 ID"
+              value={filters.employeeId}
+              onChange={(event) =>
+                updateFilter("employeeId", event.target.value)
+              }
+            />
+          </FilterField>
+          <FilterField>
+            알림 종류
+            <Select
+              aria-label="이력 알림 종류"
+              value={filters.notificationType}
+              onChange={(event) =>
+                updateFilter("notificationType", event.target.value)
+              }
+              options={[
+                { value: "", label: "전체 종류" },
+                { value: "EXAM_REMINDER", label: "검진 독려" },
+                { value: "EXAM_SCHEDULE", label: "검진 일정" },
+                { value: "EXAM_REJECTED", label: "결과지 반려" },
+              ]}
+            />
+          </FilterField>
+          <FilterField>
+            발송 상태
+            <Select
+              aria-label="이력 발송 상태"
+              value={filters.deliveryStatus}
+              onChange={(event) =>
+                updateFilter("deliveryStatus", event.target.value)
+              }
+              options={[
+                { value: "", label: "전체 상태" },
+                { value: "SENT", label: "발송 완료" },
+                { value: "FAILED", label: "발송 실패" },
+              ]}
+            />
+          </FilterField>
+          <FilterField>
+            시작일
+            <Input
+              type="date"
+              aria-label="이력 시작일"
+              value={filters.startDate}
+              onChange={(event) =>
+                updateFilter("startDate", event.target.value)
+              }
+            />
+          </FilterField>
+          <FilterField>
+            종료일
+            <Input
+              type="date"
+              aria-label="이력 종료일"
+              value={filters.endDate}
+              onChange={(event) => updateFilter("endDate", event.target.value)}
+            />
+          </FilterField>
+        </Filters>
         {loading && <Skeleton height="12rem" />}
         {!loading && history?.items.length === 0 && (
           <EmptyState title="검진 독려 발송 이력이 없어요." />

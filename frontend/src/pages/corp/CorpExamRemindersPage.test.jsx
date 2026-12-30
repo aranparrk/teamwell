@@ -47,6 +47,8 @@ beforeEach(() => {
         notificationId: 201,
         employeeName: "테스트직원일",
         employeeNo: "E0001",
+        notificationType: "EXAM_REMINDER",
+        title: "검진 안내(가짜)",
         deliveryStatus: "FAILED",
         failureReason: "전달 실패(가짜)",
         readAt: null,
@@ -76,6 +78,8 @@ describe("기업 검진 독려 및 발송 이력", () => {
     expect(await screen.findAllByText("테스트직원일")).toHaveLength(2);
     const history = screen.getByRole("region", { name: "검진 독려 발송 이력" });
     expect(within(history).getByText("발송 실패")).toBeInTheDocument();
+    expect(within(history).getByText("검진 독려")).toBeInTheDocument();
+    expect(within(history).getByText("검진 안내(가짜)")).toBeInTheDocument();
     expect(within(history).getByText("전달 실패(가짜)")).toBeInTheDocument();
     expect(within(history).getByText("미열람")).toBeInTheDocument();
     expect(within(history).getByText("수동")).toBeInTheDocument();
@@ -95,14 +99,30 @@ describe("기업 검진 독려 및 발송 이력", () => {
       }),
     );
     fireEvent.click(
-      screen.getByRole("button", { name: "선택한 1명에게 독려 알림 보내기" }),
+      screen.getByRole("button", { name: "선택한 1명에게 보내기" }),
     );
 
     expect(
       await screen.findByText("발송 완료 1건 · 발송 실패 0건"),
     ).toBeInTheDocument();
     await waitFor(() =>
-      expect(sendCorpExamReminders).toHaveBeenCalledWith([101]),
+      expect(sendCorpExamReminders).toHaveBeenCalledWith({
+        notificationType: "EXAM_REMINDER",
+        assignmentIds: [101],
+        allNotExamined: false,
+        message: undefined,
+      }),
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "전체 미수검자에게 보내기" }),
+    );
+    await waitFor(() =>
+      expect(sendCorpExamReminders).toHaveBeenCalledWith({
+        notificationType: "EXAM_REMINDER",
+        assignmentIds: undefined,
+        allNotExamined: true,
+        message: undefined,
+      }),
     );
   });
 });

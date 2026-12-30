@@ -13,8 +13,10 @@ import com.teamwell.backend.notification.NotificationDelivery;
 import com.teamwell.backend.notification.NotificationDeliveryRepository;
 import com.teamwell.backend.notification.NotificationDispatcher;
 import com.teamwell.backend.notification.NotificationRepository;
+import com.teamwell.backend.notification.NotificationType;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -27,7 +29,6 @@ import org.springframework.transaction.annotation.Transactional;
 public class CorpExamReminderService {
 
     private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
-    private static final int DEFAULT_PAGE_SIZE = 10;
     private static final int MAX_FAILURE_REASON_LENGTH = 500;
 
     private final AccountRepository accountRepository;
@@ -49,10 +50,25 @@ public class CorpExamReminderService {
     @Transactional
     public CorpExamReminderSendResponse send(AuthenticatedAccount principal, CorpExamReminderSendRequest request) {
         Long companyId = currentCompanyId(principal);
+        if (request.notificationType() != NotificationType.EXAM_REMINDER) {
+            throw new BusinessException(ErrorCode.VALIDATION_FAILED, "검진 독려 알림 종류는 EXAM_REMINDER만 지원해요.");
+        }
         short examYear = (short) LocalDate.now(SEOUL).getYear();
-        List<Long> assignmentIds = List.copyOf(new LinkedHashSet<>(request.assignmentIds()));
-        Set<Long> eligibleIds = reminderRepository.findEligibleAssignmentIds(companyId, examYear, assignmentIds)
-                .stream().collect(Collectors.toSet());
+        boolean allNotExamined = Boolean.TRUE.equals(request.allNotExamined());
+        List<Long> assignmentIds;
+        Set<Long> eligibleIds;
+        if (allNotExamined) {
+            assignmentIds = reminderRepository.findAllEligibleAssignmentIds(companyId, examYear);
+            eligibleIds = Set.copyOf(assignmentIds);
+        } else {
+            assignmentIds = request.assignmentIds() == null ? List.of()
+                    : List.copyOf(new LinkedHashSet<>(request.assignmentIds()));
+            if (assignmentIds.isEmpty()) {
+                throw new BusinessException(ErrorCode.VALIDATION_FAILED, "독려할 검진 대상을 선택해 주세요.");
+            }
+            eligibleIds = reminderRepository.findEligibleAssignmentIds(companyId, examYear, assignmentIds)
+                    .stream().collect(Collectors.toSet());
+        }
         int sentCount = 0;
         int failedCount = 0;
 
@@ -62,7 +78,7 @@ public class CorpExamReminderService {
                 continue;
             }
             Notification notification = notificationRepository.save(
-                    Notification.examReminder(assignmentId, principal.accountId()));
+                    Notification.examReminder(assignmentId, principal.accountId(), request.message()));
             DispatchResult result = dispatcher.dispatch(notification);
             deliveryRepository.save(new NotificationDelivery(notification.getId(), result.status(),
                     truncate(result.failureReason())));
@@ -76,11 +92,21 @@ public class CorpExamReminderService {
     }
 
     @Transactional(readOnly = true)
-    public CorpExamReminderPageResponse list(AuthenticatedAccount principal, int page, int size) {
+    public CorpExamReminderPageResponse list(AuthenticatedAccount principal, Long employeeId,
+            NotificationType notificationType, DeliveryStatus deliveryStatus, LocalDate startDate, LocalDate endDate,
+            int page, int size) {
         Long companyId = currentCompanyId(principal);
-        long totalCount = reminderRepository.countHistory(companyId);
+        if (startDate != null && endDate != null && startDate.isAfter(endDate)) {
+            throw new BusinessException(ErrorCode.VALIDATION_FAILED, "시작일은 종료일보다 늦을 수 없어요.");
+        }
+        CorpExamReminderRepository.HistoryFilter filter = new CorpExamReminderRepository.HistoryFilter(employeeId,
+                notificationType, deliveryStatus, startDate == null ? null : startDate.atStartOfDay(SEOUL)
+                        .withZoneSameInstant(ZoneOffset.UTC).toLocalDateTime(),
+                endDate == null ? null : endDate.plusDays(1).atStartOfDay(SEOUL)
+                        .withZoneSameInstant(ZoneOffset.UTC).toLocalDateTime());
+        long totalCount = reminderRepository.countHistory(companyId, filter);
         List<CorpExamReminderPageResponse.Item> items = totalCount == 0 ? List.of()
-                : reminderRepository.findHistory(companyId, page, size);
+                : reminderRepository.findHistory(companyId, filter, page, size);
         int totalPages = (int) ((totalCount + size - 1) / size);
         return new CorpExamReminderPageResponse(items, page, size, totalCount, totalPages);
     }

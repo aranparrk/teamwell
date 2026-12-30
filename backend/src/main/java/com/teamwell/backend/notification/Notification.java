@@ -84,8 +84,9 @@ public class Notification {
     }
 
     /** 건강검진 독려 알림. 검진 상세나 결과는 본문에 넣지 않는다. */
-    public static Notification examReminder(Long examAssignmentId, Long createdByAccountId) {
+    public static Notification examReminder(Long examAssignmentId, Long createdByAccountId, String message) {
         return new Notification(examAssignmentId, createdByAccountId, NotificationType.EXAM_REMINDER,
-                "건강검진을 안내드립니다", "올해 건강검진 대상입니다. 검진 마감일 전까지 검진을 완료해 주세요.");
+                "건강검진을 안내드립니다", message == null || message.isBlank()
+                        ? "올해 건강검진 대상입니다. 검진 마감일 전까지 검진을 완료해 주세요." : message.strip());
     }
 }
