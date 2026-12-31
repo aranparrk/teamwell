@@ -1,4 +1,4 @@
-import { Badge } from "../../components/Badges";
+import { Badge, OwnRecordBadge } from "../../components/Badges";
 import { Body, Muted, Row, SectionTitle, Stack } from "../../components/ui";
 import {
   REVIEW_ACTIONS,
@@ -19,6 +19,7 @@ export default function ReviewSection({ detail, onReviewed }) {
         <SectionTitle>결과지 확인</SectionTitle>
         <Badge tone={tone}>{label}</Badge>
         {!detail.latest && <Badge tone="neutral">다시 제출 전의 결과지</Badge>}
+        {detail.ownRecord && <OwnRecordBadge />}
       </Row>
 
       <ReviewActions detail={detail} onReviewed={onReviewed} />
@@ -43,6 +44,7 @@ export default function ReviewSection({ detail, onReviewed }) {
                 {formatSubmittedAt(review.reviewedAt)} ·{" "}
                 {REVIEW_ACTIONS[review.action]}
                 {review.reviewerName && ` · ${review.reviewerName}`}
+                {review.selfHandled && " · 본인 처리"}
                 {review.reason && ` · ${review.reason}`}
                 {review.examInfoManuallyEntered && " · 검진일·판정 직접 입력"}
               </Muted>

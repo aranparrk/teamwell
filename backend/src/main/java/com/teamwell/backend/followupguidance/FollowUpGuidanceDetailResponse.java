@@ -36,7 +36,16 @@ public record FollowUpGuidanceDetailResponse(
         List<Delivery> deliveries,
 
         @Schema(description = "직원이 처음 연 시각(UTC). 아직 안 열었으면 null", nullable = true)
-        Instant readAt) {
+        Instant readAt,
+
+        @Schema(description = "보건 담당자 본인의 건인지", example = "false")
+        boolean ownRecord,
+
+        @Schema(description = "true면 본인 건인데 다른 보건 담당자가 있어 처리할 수 없다", example = "false")
+        boolean selfHandlingBlocked,
+
+        @Schema(description = "받는 직원이 직접 보낸 안내인지", example = "false")
+        boolean selfHandled) {
 
     /** 발송 시도 한 번. */
     public record Delivery(

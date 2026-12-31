@@ -5,6 +5,7 @@ import java.time.Instant;
 import com.teamwell.backend.auth.AuthenticatedAccount;
 import com.teamwell.backend.examreminder.ExamReminderService;
 import com.teamwell.backend.examsubmission.ExamSubmissionService;
+import com.teamwell.backend.examsubmission.SelfHandlingPolicy;
 import com.teamwell.backend.followup.FollowUpCase;
 import com.teamwell.backend.followup.FollowUpCaseRepository;
 import com.teamwell.backend.followup.FollowUpStatus;
@@ -43,12 +44,14 @@ public class FollowUpGuidanceService {
     private final AdditionalExamCreator additionalExamCreator;
     private final FollowUpGuidanceReader reader;
     private final ExamReminderService examReminderService;
+    private final SelfHandlingPolicy selfHandlingPolicy;
 
     public FollowUpGuidanceService(ExamSubmissionService examSubmissionService,
             FollowUpCaseRepository caseRepository, FollowUpDraftRepository draftRepository,
             NotificationRepository notificationRepository, NotificationDeliveryRepository deliveryRepository,
             NotificationDispatcher dispatcher, AdditionalExamCreator additionalExamCreator,
-            FollowUpGuidanceReader reader, ExamReminderService examReminderService) {
+            FollowUpGuidanceReader reader, ExamReminderService examReminderService,
+            SelfHandlingPolicy selfHandlingPolicy) {
         this.examSubmissionService = examSubmissionService;
         this.caseRepository = caseRepository;
         this.draftRepository = draftRepository;
@@ -58,10 +61,11 @@ public class FollowUpGuidanceService {
         this.additionalExamCreator = additionalExamCreator;
         this.reader = reader;
         this.examReminderService = examReminderService;
+        this.selfHandlingPolicy = selfHandlingPolicy;
     }
 
     /**
-     * 검토 완료된 초안으로 안내를 만들어 보낸다. 검사 순서: 건·초안 확인(404) → 건 상태(409) → 다른 건의 초안(409)
+     * 검토 완료된 초안으로 안내를 만들어 보낸다. 검사 순서: 건·초안 확인(404) → 처리할 수 없는 본인 건(403) → 건 상태(409) → 다른 건의 초안(409)
      * → 첫 발송의 병원 검사 여부(400) → 검토 완료 여부(409).
      * <p>
      * 건 행을 먼저 잠그고 상태를 읽으므로 같은 건에 동시에 두 번 들어와도 추가검진은 한 번만 만들어진다.
@@ -76,6 +80,8 @@ public class FollowUpGuidanceService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
         FollowUpDraft draft = draftRepository.findInCompany(request.draftId(), viewer.companyId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
+
+        selfHandlingPolicy.requireAllowed(viewer, followUpCase.getEmployee().getId());
 
         boolean firstSend = followUpCase.getStatus() == FollowUpStatus.PENDING;
         if (!firstSend && followUpCase.getStatus() != FollowUpStatus.IN_PROGRESS) {
@@ -126,7 +132,7 @@ public class FollowUpGuidanceService {
 
     /**
      * 발송에 실패한 알림을 같은 알림으로 다시 보낸다(API-HEALTH-016). 시도할 때마다 발송 기록이 한 줄 쌓인다.
-     * 검사 순서: 알림 확인(404: 없음·다른 기업·퇴사자·보건 담당자가 만들지 않음) → 건 상태(409) → 이미 성공한 알림(409)
+     * 검사 순서: 알림 확인(404: 없음·다른 기업·퇴사자·보건 담당자가 만들지 않음) → 처리할 수 없는 본인 알림(403) → 건 상태(409) → 이미 성공한 알림(409)
      * → 안내 전 건의 병원 검사 여부(400). 추가검진 재안내는 관리 중이 아니거나 결과지를 냈으면 409다.
      * <p>
      * 사후관리 안내는 발송(015)과 같은 건 행 잠금을 쓰고, 그 밖의 알림은 알림 행을 잠근다.
@@ -138,6 +144,7 @@ public class FollowUpGuidanceService {
         ExamSubmissionService.Viewer viewer = examSubmissionService.viewer(principal);
         FollowUpGuidanceReader.RetryTarget target = reader.findRetryTarget(viewer.companyId(), notificationId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
+        selfHandlingPolicy.requireAllowed(viewer, target.employeeId());
 
         FollowUpCase followUpCase = null;
         if (target.caseId() != null) {

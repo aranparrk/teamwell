@@ -33,6 +33,7 @@ public class NotificationDeliveryController {
 
     @Operation(summary = "발송 실패 알림 다시 보내기",
             description = "발송에 실패한 알림을 새로 만들지 않고 같은 알림으로 다시 보내며, 시도할 때마다 발송 기록을 남깁니다.")
+    @ApiResponse(responseCode = "403", description = "다른 보건 담당자가 있는데 본인 건을 처리함 (FORBIDDEN)")
     @ApiResponse(responseCode = "404",
             description = "없는 알림이거나 다른 기업·퇴사 직원의 알림, 보건 담당자가 만들지 않은 알림 (RESOURCE_NOT_FOUND)")
     @ApiResponse(responseCode = "409", description = "이미 성공한 알림, 완료되었거나 취소된 사후관리 건의 안내 (INVALID_STATE)")

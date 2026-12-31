@@ -51,6 +51,16 @@ export function FollowUpStatus({ status }) {
   return <Status $color={color}>{label}</Status>;
 }
 
+/** 대상 본인이 직접 처리한 기록이 있다는 표시. */
+export function SelfHandledBadge() {
+  return <Badge tone="info">본인 처리</Badge>;
+}
+
+/** 로그인한 보건 담당자 본인의 건이라는 표시. 아직 처리한 기록이 없어도 붙는다. */
+export function OwnRecordBadge() {
+  return <Badge tone="neutral">본인 건</Badge>;
+}
+
 export function ReadBadge({ isRead }) {
   return (
     <Badge tone={isRead ? "success" : "neutral"}>

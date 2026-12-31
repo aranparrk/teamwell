@@ -1,10 +1,23 @@
 import DataTable from "../../../components/display/DataTable";
 import Button from "../../../components/form/Button";
-import { JudgmentBadges } from "../../components/Badges";
+import { JudgmentBadges, OwnRecordBadge } from "../../components/Badges";
+import { Row } from "../../components/ui";
 import { formatSubmittedAt } from "../examResults/examResultLabels";
 
 const getColumns = (onDesignate) => [
-  { key: "name", header: "대상자", render: (row) => row.employeeName },
+  {
+    key: "name",
+    header: "대상자",
+    render: ({ employeeName, ownRecord }) =>
+      ownRecord ? (
+        <Row as="span">
+          {employeeName}
+          <OwnRecordBadge />
+        </Row>
+      ) : (
+        employeeName
+      ),
+  },
   { key: "employeeNo", header: "사번", render: (row) => row.employeeNo },
   {
     key: "department",

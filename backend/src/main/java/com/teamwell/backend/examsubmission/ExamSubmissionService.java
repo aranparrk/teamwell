@@ -43,6 +43,7 @@ public class ExamSubmissionService {
     private final ExamResultItemRepository resultItemRepository;
     private final HealthDataAccessLogService accessLogService;
     private final PdfStorage pdfStorage;
+    private final SelfHandlingPolicy selfHandlingPolicy;
 
     public ExamSubmissionService(AccountRepository accountRepository,
             ExamSubmissionRepository submissionRepository,
@@ -50,7 +51,8 @@ public class ExamSubmissionService {
             ExamSubmissionReviewRepository reviewRepository,
             ExamResultItemRepository resultItemRepository,
             HealthDataAccessLogService accessLogService,
-            PdfStorage pdfStorage) {
+            PdfStorage pdfStorage,
+            SelfHandlingPolicy selfHandlingPolicy) {
         this.accountRepository = accountRepository;
         this.submissionRepository = submissionRepository;
         this.judgmentRepository = judgmentRepository;
@@ -58,6 +60,7 @@ public class ExamSubmissionService {
         this.resultItemRepository = resultItemRepository;
         this.accessLogService = accessLogService;
         this.pdfStorage = pdfStorage;
+        this.selfHandlingPolicy = selfHandlingPolicy;
     }
 
     /** 목록 조건. 비어 있는 값은 "조건 없음"이다. */
@@ -145,7 +148,8 @@ public class ExamSubmissionService {
         List<ExamSubmissionDetailResponse.ReviewEntry> reviews = history.stream()
                 .map(review -> new ExamSubmissionDetailResponse.ReviewEntry(review.getId(), review.getAction(),
                         review.getReason(), reviewerName(review.getReviewerAccount()),
-                        review.isExamInfoManuallyEntered(), toInstant(review.getReviewedAt())))
+                        review.isExamInfoManuallyEntered(), toInstant(review.getReviewedAt()),
+                        isOwnAccount(review.getReviewerAccount(), employee)))
                 .toList();
         ExamSubmissionDetailResponse.RejectionNotice rejectionNotice = submissionRepository
                 .findLatestRejectionNotice(assignment.getId())
@@ -165,7 +169,8 @@ public class ExamSubmissionService {
                 judgments, items, submission.getOverallFinding(),
                 reviewStatus, reviews, rejectionNotice, assignment.getAttendanceStatus(),
                 submissionRepository.findActiveFollowUpCaseId(assignment.getId()).orElse(null),
-                employee.getId().equals(viewer.employeeId()));
+                employee.getId().equals(viewer.employeeId()),
+                selfHandlingPolicy.isBlocked(viewer, employee.getId()));
     }
 
     /**
@@ -282,6 +287,10 @@ public class ExamSubmissionService {
 
     private String reviewerName(Account reviewer) {
         return reviewer.getEmployee() == null ? null : reviewer.getEmployee().getName();
+    }
+
+    private boolean isOwnAccount(Account account, Employee employee) {
+        return account.getEmployee() != null && account.getEmployee().getId().equals(employee.getId());
     }
 
     // DB의 DATETIME은 MySQL 서버 시각(UTC)으로 저장되므로 UTC로 보고 변환한다.

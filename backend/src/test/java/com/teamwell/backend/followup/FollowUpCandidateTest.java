@@ -39,8 +39,9 @@ class FollowUpCandidateTest extends FollowUpTestBase {
     }
 
     @Test
-    @DisplayName("UT-BE-HEALTH-052 보건 담당자 본인의 결과지는 후보에 나오지 않는다")
+    @DisplayName("UT-BE-HEALTH-052 다른 보건 담당자가 있으면 본인 결과지는 후보에 나오지 않는다")
     void ownRecordIsExcluded() {
+        insertSecondHealthManager(companyId(), "second-health@teamwell.test");
         insertApprovedSubmission(healthAssignment, healthAccountId, "2026-12-01 01:00:00",
                 "GENERAL_DISEASE_SUSPECTED");
         insertApprovedSubmission(employee1Assignment, employee1AccountId, "2026-12-01 01:00:00",

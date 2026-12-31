@@ -25,7 +25,8 @@ import org.springframework.stereotype.Component;
 public class FollowUpGuidanceReader {
 
     /** 다시 보내기 대상 알림. 사후관리 안내면 caseId, 검진 건에 딸린 알림이면 assignmentId가 있다. */
-    public record RetryTarget(Long notificationId, NotificationType type, Long caseId, Long assignmentId) {
+    public record RetryTarget(Long notificationId, NotificationType type, Long caseId, Long assignmentId,
+            Long employeeId) {
     }
 
     /** 목록 조건. 기간은 UTC 시각으로 바꾼 반열린 구간 [fromUtc, toUtc)이다. */
@@ -36,7 +37,7 @@ public class FollowUpGuidanceReader {
     /** 상세 한 건의 본체. 열람 기록을 남길 때 쓰는 직원·결과지 ID를 함께 담는다. */
     public record DetailRow(Long notificationId, Long caseId, FollowUpStatus caseStatus, Long employeeId,
             String employeeName, String title, String body, String createdByName, Instant readAt,
-            Long examSubmissionId) {
+            Long examSubmissionId, boolean selfHandled) {
     }
 
     private static final String FROM_AND_BASE_WHERE = """
@@ -63,7 +64,7 @@ public class FollowUpGuidanceReader {
      */
     public Optional<RetryTarget> findRetryTarget(long companyId, long notificationId) {
         return jdbc.sql("""
-                SELECT n.id, n.notification_type, n.follow_up_case_id, n.exam_assignment_id
+                SELECT n.id, n.notification_type, n.follow_up_case_id, n.exam_assignment_id, e.id AS employee_id
                 FROM notifications n
                   JOIN accounts creator ON creator.id = n.created_by_account_id AND creator.role = 'HEALTH_MANAGER'
                   LEFT JOIN follow_up_cases c ON c.id = n.follow_up_case_id
@@ -76,7 +77,8 @@ public class FollowUpGuidanceReader {
                 .param("notificationId", notificationId).param("companyId", companyId)
                 .query((rs, rowNum) -> new RetryTarget(rs.getLong("id"),
                         NotificationType.valueOf(rs.getString("notification_type")),
-                        rs.getObject("follow_up_case_id", Long.class), rs.getObject("exam_assignment_id", Long.class)))
+                        rs.getObject("follow_up_case_id", Long.class), rs.getObject("exam_assignment_id", Long.class),
+                        rs.getLong("employee_id")))
                 .optional();
     }
 
@@ -134,7 +136,8 @@ public class FollowUpGuidanceReader {
     public Optional<DetailRow> findDetail(long companyId, long notificationId) {
         return jdbc.sql("""
                 SELECT n.id, n.follow_up_case_id, c.status, c.exam_submission_id, e.id AS employee_id, e.name,
-                       n.title, n.body, n.read_at, ce.name AS created_by_name
+                       n.title, n.body, n.read_at, ce.name AS created_by_name,
+                       COALESCE(ca.employee_id = e.id, FALSE) AS self_handled
                 FROM notifications n
                   JOIN follow_up_cases c ON c.id = n.follow_up_case_id
                   JOIN employees e ON e.id = c.employee_id
@@ -148,7 +151,7 @@ public class FollowUpGuidanceReader {
                         FollowUpStatus.valueOf(rs.getString("status")), rs.getLong("employee_id"),
                         rs.getString("name"), rs.getString("title"), rs.getString("body"),
                         rs.getString("created_by_name"), toInstant(rs, "read_at"),
-                        rs.getLong("exam_submission_id")))
+                        rs.getLong("exam_submission_id"), rs.getBoolean("self_handled")))
                 .optional();
     }
 

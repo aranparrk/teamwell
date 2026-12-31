@@ -63,7 +63,7 @@ export async function getExamSubmissionPdf(submissionId, download = false) {
  *   반려·승인 취소는 reason이 필수(최대 500자). examinedOn(YYYY-MM-DD)·judgments는 승인할 때만, 못 읽은 값을 입력하거나 읽은 값을 고칠 때 보낸다.
  *   보낸 값으로 저장하고, 보내지 않은 값은 그대로 둔다. judgments는 고친 뒤의 전체 목록이다.
  * @returns {Promise<{ reviewId: number, submissionId: number, action: string, reviewStatus: string, reviewedAt: string, notificationId: number | null, deliveryStatus: string | null }>}
- * @throws 400 VALIDATION_FAILED, 403 FORBIDDEN(본인 결과지), 404 RESOURCE_NOT_FOUND, 409 INVALID_STATE
+ * @throws 400 VALIDATION_FAILED, 403 FORBIDDEN(다른 보건 담당자가 있는데 본인 결과지), 404 RESOURCE_NOT_FOUND, 409 INVALID_STATE
  */
 export async function reviewExamSubmission(submissionId, review) {
   const response = await client.post(

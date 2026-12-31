@@ -9,6 +9,7 @@ import java.util.Set;
 
 import com.teamwell.backend.auth.AuthenticatedAccount;
 import com.teamwell.backend.examsubmission.ExamSubmissionService;
+import com.teamwell.backend.examsubmission.SelfHandlingPolicy;
 import com.teamwell.backend.examsubmission.ExamType;
 import com.teamwell.backend.examsubmission.ReviewStatus;
 import com.teamwell.backend.followup.ExamResultStatusLoader.LatestResult;
@@ -26,12 +27,15 @@ public class FollowUpCandidateService {
     private final ExamSubmissionService examSubmissionService;
     private final ExamResultStatusLoader statusLoader;
     private final FollowUpCaseRepository caseRepository;
+    private final SelfHandlingPolicy selfHandlingPolicy;
 
     public FollowUpCandidateService(ExamSubmissionService examSubmissionService,
-            ExamResultStatusLoader statusLoader, FollowUpCaseRepository caseRepository) {
+            ExamResultStatusLoader statusLoader, FollowUpCaseRepository caseRepository,
+            SelfHandlingPolicy selfHandlingPolicy) {
         this.examSubmissionService = examSubmissionService;
         this.statusLoader = statusLoader;
         this.caseRepository = caseRepository;
+        this.selfHandlingPolicy = selfHandlingPolicy;
     }
 
     /**
@@ -45,11 +49,15 @@ public class FollowUpCandidateService {
         ExamSubmissionService.Viewer viewer = examSubmissionService.viewer(principal);
         short year = (short) (examYear != null ? examYear : LocalDate.now(SEOUL).getYear());
 
+        // 다른 보건 담당자가 있으면 본인 결과지는 후보에서 뺀다.
+        boolean hideOwn = selfHandlingPolicy.isBlocked(viewer, viewer.employeeId());
+
         List<LatestResult> eligible = statusLoader.loadLatest(viewer.companyId(), year).stream()
                 .filter(r -> r.submission().getExamAssignment().getExamType() == ExamType.REGULAR)
                 .filter(r -> r.reviewStatus() == ReviewStatus.APPROVED)
                 .filter(r -> FollowUpJudgments.hasTarget(r.judgments()))
-                .filter(r -> !r.submission().getExamAssignment().getEmployee().getId().equals(viewer.employeeId()))
+                .filter(r -> !hideOwn
+                        || !r.submission().getExamAssignment().getEmployee().getId().equals(viewer.employeeId()))
                 .toList();
 
         Set<Long> alreadyTargets = eligible.isEmpty() ? Set.of() : new HashSet<>(caseRepository
@@ -67,7 +75,8 @@ public class FollowUpCandidateService {
                     var employee = assignment.getEmployee();
                     return new FollowUpCandidateResponse(r.submission().getId(), assignment.getId(),
                             employee.getName(), employee.getEmployeeNo(), employee.getDepartment(), r.judgments(),
-                            UtcTimes.toInstant(r.lastReviewedAt()));
+                            UtcTimes.toInstant(r.lastReviewedAt()),
+                            employee.getId().equals(viewer.employeeId()));
                 })
                 .toList();
 
