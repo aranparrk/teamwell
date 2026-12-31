@@ -3,10 +3,12 @@ package com.teamwell.backend.examassignment;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.teamwell.backend.auth.LoginRequest;
+import java.io.ByteArrayInputStream;
 import jakarta.persistence.EntityManager;
 import java.time.LocalDate;
 import java.time.Instant;
 import java.util.UUID;
+import org.apache.poi.ss.usermodel.WorkbookFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -272,6 +274,48 @@ class CorpExamAssignmentListIntegrationTest {
         assertThat(data.path("attendanceStatus").asString()).isEqualTo("COMPLETED");
         assertThat(data.path("completedAt").asString()).isEqualTo("2026-12-20T03:04:05Z");
         assertThat(storedCompletedAt(attendanceAssignmentId)).isEqualTo(completedAt);
+    }
+
+    @Test
+    @DisplayName("UT-BE-CORP-119 검진 현황 엑셀은 허용된 다섯 항목만 내려받는다")
+    void exportsExamStatusWithoutHealthDetails() throws Exception {
+        MvcTestResult result = mvc.get().uri("/api/v1/exam-assignments/export?examYear=" + examYear)
+                .header("Authorization", "Bearer " + companyAdminToken)
+                .exchange();
+
+        assertThat(result).hasStatus(HttpStatus.OK);
+        assertThat(result.getResponse().getContentType())
+                .contains("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        try (var workbook = WorkbookFactory.create(
+                new ByteArrayInputStream(result.getResponse().getContentAsByteArray()))) {
+            var header = workbook.getSheetAt(0).getRow(0);
+            assertThat(header.getLastCellNum()).isEqualTo((short) 5);
+            assertThat(header.getCell(0).getStringCellValue()).isEqualTo("이름");
+            assertThat(header.getCell(1).getStringCellValue()).isEqualTo("사번");
+            assertThat(header.getCell(2).getStringCellValue()).isEqualTo("부서");
+            assertThat(header.getCell(3).getStringCellValue()).isEqualTo("검진 상태");
+            assertThat(header.getCell(4).getStringCellValue()).isEqualTo("검진 완료일");
+        }
+    }
+
+    @Test
+    @DisplayName("UT-BE-CORP-120 공통 마감일 변경은 제외한 검진 대상을 건너뛴다")
+    void skipsExcludedAssignmentWhenChangingCommonDueDate() {
+        LocalDate originalDueOn = LocalDate.of(examYear, 11, 30);
+        jdbc.update("UPDATE exam_assignments SET due_on = ? WHERE id = ?", originalDueOn, attendanceAssignmentId);
+        String request = """
+                {"examYear": %d, "dueOn": "%d-12-31", "excludeAssignmentIds": [%d]}
+                """.formatted(examYear, examYear, attendanceAssignmentId);
+
+        MvcTestResult result = mvc.patch().uri("/api/v1/exam-assignments/due-date")
+                .header("Authorization", "Bearer " + companyAdminToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(request)
+                .exchange();
+
+        assertThat(result).hasStatus(HttpStatus.NO_CONTENT);
+        assertThat(jdbc.queryForObject("SELECT due_on FROM exam_assignments WHERE id = ?", LocalDate.class,
+                attendanceAssignmentId)).isEqualTo(originalDueOn);
     }
 
     private MvcTestResult confirmAttendance(long assignmentId, String attendanceStatus) {

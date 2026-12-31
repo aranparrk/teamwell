@@ -79,6 +79,44 @@ public class CorpExamAssignmentService {
     public CorpExamAssignmentPageResponse list(AuthenticatedAccount principal, Integer examYear, String keyword,
             String department, String jobTitle,
             AttendanceStatus attendanceStatus, CorpExamReviewStatus reviewStatus, int page, int size) {
+        List<CorpExamAssignmentListItemResponse> matched = findMatchedAssignments(principal, examYear, keyword,
+                department, jobTitle, attendanceStatus, reviewStatus);
+        int start = (int) Math.min((long) page * size, matched.size());
+        int end = Math.min(start + size, matched.size());
+        int totalPages = (int) Math.ceil((double) matched.size() / size);
+        return new CorpExamAssignmentPageResponse(matched.subList(start, end), page, size, matched.size(), totalPages);
+    }
+
+    @Transactional(readOnly = true)
+    public List<CorpExamAssignmentListItemResponse> export(AuthenticatedAccount principal, Integer examYear,
+            String keyword, String department, String jobTitle, AttendanceStatus attendanceStatus,
+            CorpExamReviewStatus reviewStatus) {
+        return findMatchedAssignments(principal, examYear, keyword, department, jobTitle, attendanceStatus,
+                reviewStatus);
+    }
+
+    @Transactional
+    public int changeDueDateForYear(AuthenticatedAccount principal, int examYear, LocalDate dueOn,
+            List<Long> excludeAssignmentIds) {
+        Long companyId = currentCompanyId(principal);
+        short year = (short) examYear;
+        List<ExamAssignment> assignments = assignmentRepository.searchRegularByCompany(
+                companyId, year, ExamType.REGULAR, null);
+        java.util.Set<Long> excludedIds = excludeAssignmentIds == null
+                ? java.util.Set.of() : new java.util.HashSet<>(excludeAssignmentIds);
+        int updatedCount = 0;
+        for (ExamAssignment assignment : assignments) {
+            if (!excludedIds.contains(assignment.getId())) {
+                assignment.changeDueOn(dueOn);
+                updatedCount++;
+            }
+        }
+        return updatedCount;
+    }
+
+    private List<CorpExamAssignmentListItemResponse> findMatchedAssignments(AuthenticatedAccount principal,
+            Integer examYear, String keyword, String department, String jobTitle, AttendanceStatus attendanceStatus,
+            CorpExamReviewStatus reviewStatus) {
         Long companyId = currentCompanyId(principal);
         short year = (short) (examYear == null ? LocalDate.now(SEOUL).getYear() : examYear);
         String normalizedKeyword = hasText(keyword) ? keyword.trim() : null;
@@ -107,10 +145,7 @@ public class CorpExamAssignmentService {
             if (reviewStatus != null && status != reviewStatus) continue;
             matched.add(CorpExamAssignmentListItemResponse.from(assignment, submission != null, status));
         }
-        int start = (int) Math.min((long) page * size, matched.size());
-        int end = Math.min(start + size, matched.size());
-        int totalPages = (int) Math.ceil((double) matched.size() / size);
-        return new CorpExamAssignmentPageResponse(matched.subList(start, end), page, size, matched.size(), totalPages);
+        return matched;
     }
 
     @Transactional

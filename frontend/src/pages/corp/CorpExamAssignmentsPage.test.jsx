@@ -6,6 +6,7 @@ import {
   assignRegularExamTargets,
   confirmExamAttendance,
   getCorpExamAssignments,
+  patchCorpExamAssignmentDueDates,
   patchExamAssignmentDueDate,
 } from "../../api/examAssignmentApi";
 import { getEmployees } from "../../api/employeeApi";
@@ -16,7 +17,9 @@ import CorpExamAssignmentsPage from "./CorpExamAssignmentsPage";
 vi.mock("../../api/examAssignmentApi", () => ({
   assignRegularExamTargets: vi.fn(),
   confirmExamAttendance: vi.fn(),
+  downloadCorpExamAssignments: vi.fn(),
   getCorpExamAssignments: vi.fn(),
+  patchCorpExamAssignmentDueDates: vi.fn(),
   patchExamAssignmentDueDate: vi.fn(),
 }));
 vi.mock("../../api/employeeApi", () => ({ getEmployees: vi.fn() }));
@@ -59,6 +62,12 @@ function renderPage() {
 describe("CORP-07 검진 대상 관리", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    HTMLDialogElement.prototype.showModal = function showModal() {
+      this.setAttribute("open", "");
+    };
+    HTMLDialogElement.prototype.close = function close() {
+      this.removeAttribute("open");
+    };
     getCorpExamAssignments.mockResolvedValue({
       items: [ITEM],
       page: 0,
@@ -86,6 +95,7 @@ describe("CORP-07 검진 대상 관리", () => {
       ...ITEM,
       attendanceStatus: "EXCLUDED",
     });
+    patchCorpExamAssignmentDueDates.mockResolvedValue(undefined);
   });
 
   it("UT-FE-CORP-009 정기검진 대상을 지정하고 처리 결과를 보여준다", async () => {
@@ -207,5 +217,30 @@ describe("CORP-07 검진 대상 관리", () => {
     expect(status).toHaveValue("PENDING_CONFIRMATION");
     expect(pendingOption).toHaveTextContent("확인 대기");
     expect(pendingOption).toBeDisabled();
+  });
+
+  it("UT-FE-CORP-039 제외 대상을 확인한 뒤 공통 마감일을 일괄 변경한다", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText("홍길동");
+    await user.type(screen.getByLabelText("공통 마감일"), "2027-12-31");
+    await user.click(screen.getByLabelText("홍길동 일괄 마감일 변경에서 제외"));
+    await user.click(
+      screen.getByRole("button", { name: "공통 마감일 일괄 변경" }),
+    );
+
+    expect(screen.getByRole("dialog")).toHaveTextContent("제외할 대상 1명");
+    await user.click(screen.getByRole("button", { name: "변경" }));
+
+    await waitFor(() =>
+      expect(patchCorpExamAssignmentDueDates).toHaveBeenCalledWith({
+        examYear: CURRENT_YEAR,
+        dueOn: "2027-12-31",
+        excludeAssignmentIds: [71],
+      }),
+    );
+    expect(
+      await screen.findByText(/공통 마감일을 변경했습니다/),
+    ).toBeInTheDocument();
   });
 });
