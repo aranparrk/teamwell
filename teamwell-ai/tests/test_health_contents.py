@@ -125,7 +125,7 @@ class World:
         content_id = request.url.params["cntntsSn"]
         if content_id in self.broken:
             return httpx2.Response(500)
-        return httpx2.Response(200, content=xml(content_id, self.sources[content_id]))
+        return httpx2.Response(201, content=xml(content_id, self.sources[content_id]))
 
     async def embed(self, texts: list[str], api_key: str, model: str) -> list[list[float]]:
         self.embedded += texts

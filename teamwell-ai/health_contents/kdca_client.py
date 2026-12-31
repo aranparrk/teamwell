@@ -67,7 +67,8 @@ async def _download(client: httpx2.AsyncClient, content_id: str, token: str) -> 
     ) as response:
         if response.status_code >= 500:
             raise ContentError("KDCA_UNAVAILABLE")
-        if response.status_code != 200:
+        # 질병관리청은 성공해도 201로 답한다. 내용의 성공 여부는 CODE로 본다.
+        if not response.is_success:
             raise ContentError("KDCA_REJECTED")
         async for chunk in response.aiter_bytes():
             body += chunk
