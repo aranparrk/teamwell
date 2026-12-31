@@ -229,7 +229,12 @@ describe("CORP-07 검진 대상 관리", () => {
       screen.getByRole("button", { name: "공통 마감일 일괄 변경" }),
     );
 
-    expect(screen.getByRole("dialog")).toHaveTextContent("제외할 대상 1명");
+    expect(screen.getByRole("dialog")).toHaveTextContent(
+      "제외한 1명은 그대로 둡니다",
+    );
+    expect(screen.getByRole("dialog")).toHaveTextContent(
+      "현재 목록 필터와 관계없이",
+    );
     await user.click(screen.getByRole("button", { name: "변경" }));
 
     await waitFor(() =>

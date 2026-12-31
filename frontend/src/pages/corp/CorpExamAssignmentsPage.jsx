@@ -174,6 +174,7 @@ export default function CorpExamAssignmentsPage() {
     setLoadState("loading");
     setExamYear(value);
     setPage(0);
+    setExcludedAssignmentIds(new Set());
   }
 
   async function assignTargets() {
@@ -467,6 +468,10 @@ export default function CorpExamAssignmentsPage() {
             공통 마감일 일괄 변경
           </Button>
         </Filters>
+        <p>
+          일괄 변경은 현재 목록 필터와 관계없이 해당 연도의 재직 임직원 정기검진
+          대상 전체에 적용됩니다.
+        </p>
         <Filters>
           <Input
             aria-label="이름 또는 사번 검색"
@@ -547,7 +552,8 @@ export default function CorpExamAssignmentsPage() {
         cancelLabel="취소"
         loading={working}
       >
-        {examYear}년 정기검진 대상의 마감일을 {dueOn}로 변경합니다. 제외할 대상{" "}
+        {examYear}년 정기검진 대상의 마감일을 {dueOn}로 변경합니다. 현재 목록
+        필터와 관계없이 해당 연도 전체 대상에 적용되며, 제외한{" "}
         {excludedAssignmentIds.size}명은 그대로 둡니다.
       </ConfirmDialog>
     </>
