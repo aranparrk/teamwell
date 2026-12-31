@@ -10,6 +10,7 @@ import LoginPage from "../pages/auth/LoginPage";
 import CorpExamAssignmentsPage from "../pages/corp/CorpExamAssignmentsPage";
 import CompanyCodePage from "../pages/corp/CompanyCodePage";
 import EmployeeManagementPage from "../pages/corp/EmployeeManagementPage";
+import EmployeeExcelUploadPage from "../pages/corp/EmployeeExcelUploadPage";
 import CorpDashboardPage from "../pages/corp/CorpDashboardPage";
 import CorpExamRemindersPage from "../pages/corp/CorpExamRemindersPage";
 import RoleManagementPage from "../pages/corp/RoleManagementPage";
@@ -108,6 +109,10 @@ export default function AppRoutes() {
         <Route path="/corp" element={<AppShell area="corp" />}>
           <Route index element={<CorpDashboardPage />} />
           <Route path="employees" element={<EmployeeManagementPage />} />
+          <Route
+            path="employees/upload"
+            element={<EmployeeExcelUploadPage />}
+          />
           <Route
             path="employees/:employeeId"
             element={<EmployeeManagementPage />}
