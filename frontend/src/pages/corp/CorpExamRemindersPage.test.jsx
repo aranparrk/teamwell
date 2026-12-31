@@ -10,6 +10,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getCorpExamAssignments } from "../../api/examAssignmentApi";
 import {
   getCorpExamReminderHistory,
+  retryCorpExamReminder,
   sendCorpExamReminders,
 } from "../../api/corpExamReminderApi";
 import CorpExamRemindersPage from "./CorpExamRemindersPage";
@@ -19,6 +20,7 @@ vi.mock("../../api/examAssignmentApi", () => ({
 }));
 vi.mock("../../api/corpExamReminderApi", () => ({
   getCorpExamReminderHistory: vi.fn(),
+  retryCorpExamReminder: vi.fn(),
   sendCorpExamReminders: vi.fn(),
 }));
 
@@ -31,6 +33,7 @@ beforeEach(() => {
   };
   vi.mocked(getCorpExamAssignments).mockReset();
   vi.mocked(getCorpExamReminderHistory).mockReset();
+  vi.mocked(retryCorpExamReminder).mockReset();
   vi.mocked(sendCorpExamReminders).mockReset();
   vi.mocked(getCorpExamAssignments).mockResolvedValue({
     items: [
@@ -133,5 +136,25 @@ describe("기업 검진 독려 및 발송 이력", () => {
         message: undefined,
       }),
     );
+  });
+
+  it("UT-FE-CORP-035 실패한 알림은 확인 후 재발송한다", async () => {
+    vi.mocked(retryCorpExamReminder).mockResolvedValue({
+      deliveryStatus: "SENT",
+    });
+    renderPage();
+
+    fireEvent.click(await screen.findByRole("button", { name: "다시 보내기" }));
+    expect(screen.getByText(/최근 발송이 실패했습니다/)).toBeInTheDocument();
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: "다시 보내기",
+      }),
+    );
+
+    await waitFor(() =>
+      expect(retryCorpExamReminder).toHaveBeenCalledWith(201),
+    );
+    expect(await screen.findByText("다시 발송했습니다.")).toBeInTheDocument();
   });
 });

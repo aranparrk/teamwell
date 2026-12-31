@@ -91,6 +91,28 @@ public class CorpExamReminderService {
         return new CorpExamReminderSendResponse(assignmentIds.size(), sentCount, failedCount);
     }
 
+    @Transactional
+    public CorpExamReminderRetryResponse retry(AuthenticatedAccount principal, Long notificationId) {
+        Long companyId = currentCompanyId(principal);
+        if (!reminderRepository.lockRetryableNotification(companyId, notificationId)) {
+            throw new BusinessException(ErrorCode.RESOURCE_NOT_FOUND);
+        }
+        DeliveryStatus latestStatus = reminderRepository.findLatestDeliveryStatusForUpdate(notificationId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_STATE,
+                        "실패한 발송 기록이 있는 알림만 다시 보낼 수 있어요."));
+        if (latestStatus != DeliveryStatus.FAILED) {
+            throw new BusinessException(ErrorCode.INVALID_STATE,
+                    "가장 최근 발송이 실패한 알림만 다시 보낼 수 있어요.");
+        }
+
+        Notification notification = notificationRepository.findById(notificationId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
+        DispatchResult result = dispatcher.dispatch(notification);
+        deliveryRepository.save(new NotificationDelivery(notificationId, result.status(),
+                truncate(result.failureReason())));
+        return new CorpExamReminderRetryResponse(result.status());
+    }
+
     @Transactional(readOnly = true)
     public CorpExamReminderPageResponse list(AuthenticatedAccount principal, Long employeeId,
             NotificationType notificationType, DeliveryStatus deliveryStatus, LocalDate startDate, LocalDate endDate,

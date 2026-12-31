@@ -5,6 +5,7 @@ import com.teamwell.backend.notification.DeliveryStatus;
 import com.teamwell.backend.notification.NotificationType;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -68,6 +69,39 @@ public class CorpExamReminderRepository {
                 .param("examYear", examYear)
                 .query(Long.class)
                 .list();
+    }
+
+    public boolean lockRetryableNotification(long companyId, long notificationId) {
+        return jdbc.sql("""
+                SELECT n.id
+                FROM notifications n
+                  JOIN exam_assignments a ON a.id = n.exam_assignment_id
+                  JOIN employees e ON e.id = a.employee_id
+                WHERE n.id = :notificationId AND n.notification_type = 'EXAM_REMINDER'
+                  AND a.exam_type = 'REGULAR' AND a.round_no = 1
+                  AND a.attendance_status = 'NOT_EXAMINED'
+                  AND e.company_id = :companyId AND e.ended_at IS NULL
+                FOR UPDATE
+                """)
+                .param("notificationId", notificationId)
+                .param("companyId", companyId)
+                .query(Long.class)
+                .optional()
+                .isPresent();
+    }
+
+    public Optional<DeliveryStatus> findLatestDeliveryStatusForUpdate(long notificationId) {
+        return jdbc.sql("""
+                SELECT delivery_status
+                FROM notification_deliveries
+                WHERE notification_id = :notificationId
+                ORDER BY attempted_at DESC, id DESC
+                LIMIT 1
+                FOR UPDATE
+                """)
+                .param("notificationId", notificationId)
+                .query((rs, rowNum) -> DeliveryStatus.valueOf(rs.getString("delivery_status")))
+                .optional();
     }
 
     public long countHistory(long companyId, HistoryFilter filter) {

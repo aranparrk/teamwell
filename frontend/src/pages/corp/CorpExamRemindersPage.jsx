@@ -3,6 +3,7 @@ import styled from "styled-components";
 
 import {
   getCorpExamReminderHistory,
+  retryCorpExamReminder,
   sendCorpExamReminders,
 } from "../../api/corpExamReminderApi";
 import { getCorpExamAssignments } from "../../api/examAssignmentApi";
@@ -85,6 +86,8 @@ export default function CorpExamRemindersPage() {
   const [selectedIds, setSelectedIds] = useState([]);
   const [message, setMessage] = useState("");
   const [confirmAllOpen, setConfirmAllOpen] = useState(false);
+  const [retryTarget, setRetryTarget] = useState(null);
+  const [retrying, setRetrying] = useState(false);
   const [filters, setFilters] = useState({
     employeeId: "",
     notificationType: "",
@@ -189,6 +192,20 @@ export default function CorpExamRemindersPage() {
       header: "발송 시각",
       render: (item) => formatDateTime(item.sentAt),
     },
+    {
+      key: "retry",
+      header: "실패 알림",
+      render: (item) =>
+        item.deliveryStatus === "FAILED" && (
+          <Button
+            variant="secondary"
+            onClick={() => setRetryTarget(item)}
+            disabled={retrying}
+          >
+            다시 보내기
+          </Button>
+        ),
+    },
   ];
 
   async function handleSend(allNotExamined = false) {
@@ -217,6 +234,27 @@ export default function CorpExamRemindersPage() {
   function updateFilter(name, value) {
     setFilters((current) => ({ ...current, [name]: value }));
     setHistoryPage(0);
+  }
+
+  async function handleRetry() {
+    if (!retryTarget) return;
+    setRetrying(true);
+    setError(null);
+    setNotice("");
+    try {
+      const result = await retryCorpExamReminder(retryTarget.notificationId);
+      setRetryTarget(null);
+      setNotice(
+        result.deliveryStatus === "SENT"
+          ? "다시 발송했습니다."
+          : "재발송에 실패했습니다.",
+      );
+      setReload((count) => count + 1);
+    } catch (requestError) {
+      setError(requestError);
+    } finally {
+      setRetrying(false);
+    }
   }
 
   return (
@@ -385,6 +423,18 @@ export default function CorpExamRemindersPage() {
       >
         올해 정기검진 미수검자 {candidates?.totalCount ?? 0}명에게 검진 독려
         알림을 발송합니다.
+      </ConfirmDialog>
+      <ConfirmDialog
+        open={retryTarget !== null}
+        title="실패한 검진 독려 알림을 다시 보낼까요?"
+        onCancel={() => setRetryTarget(null)}
+        onConfirm={handleRetry}
+        confirmLabel="다시 보내기"
+        cancelLabel="취소"
+        loading={retrying}
+      >
+        {retryTarget?.employeeName}님의 최근 발송이 실패했습니다. 이 알림을 다시
+        보냅니다.
       </ConfirmDialog>
     </>
   );
