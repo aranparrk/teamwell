@@ -11,3 +11,11 @@ export async function getCorpExamReminderHistory(params = {}) {
   const response = await client.get("/exam-notifications/history", { params });
   return response.data.data;
 }
+
+/** 가장 최근 발송이 실패한 정기검진 독려를 다시 보낸다(API-CORP-020). */
+export async function retryCorpExamReminder(notificationId) {
+  const response = await client.post(
+    `/exam-notifications/${notificationId}/resend`,
+  );
+  return response.data.data;
+}

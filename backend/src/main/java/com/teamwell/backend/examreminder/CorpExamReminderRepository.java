@@ -3,14 +3,20 @@ package com.teamwell.backend.examreminder;
 import com.teamwell.backend.followup.UtcTimes;
 import com.teamwell.backend.notification.DeliveryStatus;
 import com.teamwell.backend.notification.NotificationType;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 /** 검진 독려 대상과 발송 결과를 회사 범위로 조회한다. */
 @Repository
 public class CorpExamReminderRepository {
+
+    record DeliveryAttempt(Long notificationId, DeliveryStatus deliveryStatus, Instant attemptedAt,
+            String failureReason) {
+    }
 
     private static final String HISTORY_FROM = """
             FROM notifications n
@@ -68,6 +74,56 @@ public class CorpExamReminderRepository {
                 .param("examYear", examYear)
                 .query(Long.class)
                 .list();
+    }
+
+    public boolean lockRetryableNotification(long companyId, long notificationId) {
+        return jdbc.sql("""
+                SELECT n.id
+                FROM notifications n
+                  JOIN exam_assignments a ON a.id = n.exam_assignment_id
+                  JOIN employees e ON e.id = a.employee_id
+                WHERE n.id = :notificationId AND n.notification_type = 'EXAM_REMINDER'
+                  AND a.exam_type = 'REGULAR' AND a.round_no = 1
+                  AND a.attendance_status = 'NOT_EXAMINED'
+                  AND e.company_id = :companyId AND e.ended_at IS NULL
+                FOR UPDATE
+                """)
+                .param("notificationId", notificationId)
+                .param("companyId", companyId)
+                .query(Long.class)
+                .optional()
+                .isPresent();
+    }
+
+    public Optional<DeliveryStatus> findLatestDeliveryStatusForUpdate(long notificationId) {
+        return jdbc.sql("""
+                SELECT delivery_status
+                FROM notification_deliveries
+                WHERE notification_id = :notificationId
+                ORDER BY attempted_at DESC, id DESC
+                LIMIT 1
+                FOR UPDATE
+                """)
+                .param("notificationId", notificationId)
+                .query((rs, rowNum) -> DeliveryStatus.valueOf(rs.getString("delivery_status")))
+                .optional();
+    }
+
+    public Optional<DeliveryAttempt> findLatestDeliveryAttempt(long notificationId) {
+        return jdbc.sql("""
+                SELECT notification_id, delivery_status, attempted_at, failure_reason
+                FROM notification_deliveries
+                WHERE notification_id = :notificationId
+                ORDER BY attempted_at DESC, id DESC
+                LIMIT 1
+                """)
+                .param("notificationId", notificationId)
+                .query((rs, rowNum) -> new DeliveryAttempt(
+                        rs.getLong("notification_id"),
+                        DeliveryStatus.valueOf(rs.getString("delivery_status")),
+                        UtcTimes.toInstant(rs.getObject("attempted_at", LocalDateTime.class)),
+                        rs.getString("failure_reason")))
+                .optional();
     }
 
     public long countHistory(long companyId, HistoryFilter filter) {
