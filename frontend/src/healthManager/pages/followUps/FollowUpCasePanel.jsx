@@ -29,6 +29,7 @@ import {
   REVIEW_STATUSES,
   formatSubmittedAt,
 } from "../examResults/examResultLabels";
+import AdditionalExamReminder from "./AdditionalExamReminder";
 import CloseCaseActions from "./CloseCaseActions";
 import ConsultationSection from "./ConsultationSection";
 import { DELIVERY_STATUSES } from "./followUpLabels";
@@ -219,6 +220,7 @@ function PanelBody({ detail, onClosed, onStale }) {
                 <Badge tone="neutral">제출 전</Badge>
               )}
             </Row>
+            <AdditionalExamReminder caseStatus={detail.status} exam={exam} />
           </li>
         ))}
       </Section>

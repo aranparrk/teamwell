@@ -3,6 +3,7 @@ package com.teamwell.backend.followupguidance;
 import java.time.Instant;
 
 import com.teamwell.backend.auth.AuthenticatedAccount;
+import com.teamwell.backend.examreminder.ExamReminderService;
 import com.teamwell.backend.examsubmission.ExamSubmissionService;
 import com.teamwell.backend.followup.FollowUpCase;
 import com.teamwell.backend.followup.FollowUpCaseRepository;
@@ -18,6 +19,7 @@ import com.teamwell.backend.notification.NotificationDelivery;
 import com.teamwell.backend.notification.NotificationDeliveryRepository;
 import com.teamwell.backend.notification.NotificationDispatcher;
 import com.teamwell.backend.notification.NotificationRepository;
+import com.teamwell.backend.notification.NotificationType;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -40,12 +42,13 @@ public class FollowUpGuidanceService {
     private final NotificationDispatcher dispatcher;
     private final AdditionalExamCreator additionalExamCreator;
     private final FollowUpGuidanceReader reader;
+    private final ExamReminderService examReminderService;
 
     public FollowUpGuidanceService(ExamSubmissionService examSubmissionService,
             FollowUpCaseRepository caseRepository, FollowUpDraftRepository draftRepository,
             NotificationRepository notificationRepository, NotificationDeliveryRepository deliveryRepository,
             NotificationDispatcher dispatcher, AdditionalExamCreator additionalExamCreator,
-            FollowUpGuidanceReader reader) {
+            FollowUpGuidanceReader reader, ExamReminderService examReminderService) {
         this.examSubmissionService = examSubmissionService;
         this.caseRepository = caseRepository;
         this.draftRepository = draftRepository;
@@ -54,6 +57,7 @@ public class FollowUpGuidanceService {
         this.dispatcher = dispatcher;
         this.additionalExamCreator = additionalExamCreator;
         this.reader = reader;
+        this.examReminderService = examReminderService;
     }
 
     /**
@@ -123,7 +127,7 @@ public class FollowUpGuidanceService {
     /**
      * 발송에 실패한 알림을 같은 알림으로 다시 보낸다(API-HEALTH-016). 시도할 때마다 발송 기록이 한 줄 쌓인다.
      * 검사 순서: 알림 확인(404: 없음·다른 기업·퇴사자·보건 담당자가 만들지 않음) → 건 상태(409) → 이미 성공한 알림(409)
-     * → 안내 전 건의 병원 검사 여부(400).
+     * → 안내 전 건의 병원 검사 여부(400). 추가검진 재안내는 관리 중이 아니거나 결과지를 냈으면 409다.
      * <p>
      * 사후관리 안내는 발송(015)과 같은 건 행 잠금을 쓰고, 그 밖의 알림은 알림 행을 잠근다.
      * 성공 기록을 잠금 읽기로 확인하므로 동시에 두 번 눌러도 한 번만 성공하고 나머지는 409다.
@@ -140,6 +144,9 @@ public class FollowUpGuidanceService {
             followUpCase = caseRepository.findInCompanyForUpdate(target.caseId(), viewer.companyId())
                     .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
         } else {
+            if (target.type() == NotificationType.EXAM_REMINDER) {
+                examReminderService.requireRetryable(target.assignmentId(), viewer.companyId());
+            }
             reader.lockNotification(notificationId);
         }
         Notification notification = notificationRepository.findById(notificationId)

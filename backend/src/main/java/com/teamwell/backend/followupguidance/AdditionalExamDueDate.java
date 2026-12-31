@@ -31,7 +31,7 @@ public final class AdditionalExamDueDate {
     /** 한국 날짜 sendDate에 보낸 안내의 제출 기한. */
     public static LocalDate calculate(LocalDate sendDate, Predicate<LocalDate> isHoliday) {
         LocalDate dueOn = sendDate.plusDays(DAYS);
-        while (isWeekend(dueOn) || isHoliday.test(dueOn)) {
+        while (!isBusinessDay(dueOn, isHoliday)) {
             dueOn = dueOn.plusDays(1);
         }
         return dueOn;
@@ -42,7 +42,9 @@ public final class AdditionalExamDueDate {
         return LocalDate.ofInstant(sentAt, SEOUL).plusDays(DAYS);
     }
 
-    private static boolean isWeekend(LocalDate date) {
-        return date.getDayOfWeek() == DayOfWeek.SATURDAY || date.getDayOfWeek() == DayOfWeek.SUNDAY;
+    /** 주말도 공휴일도 아닌 날인지. */
+    public static boolean isBusinessDay(LocalDate date, Predicate<LocalDate> isHoliday) {
+        return date.getDayOfWeek() != DayOfWeek.SATURDAY && date.getDayOfWeek() != DayOfWeek.SUNDAY
+                && !isHoliday.test(date);
     }
 }

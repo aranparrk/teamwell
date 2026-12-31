@@ -112,6 +112,40 @@ class FollowUpGuidanceSendTest extends DraftTestBase {
     }
 
     @Test
+    @DisplayName("UT-BE-HEALTH-229 30일째가 공휴일이면 그 뒤 첫 평일을 제출 기한으로 저장한다")
+    void holidayMovesSavedDueDate() {
+        long caseId = openCase("PENDING");
+        long draftId = insertDraft(caseId, null, true);
+        LocalDate thirtieth = LocalDate.now(ZoneId.of("Asia/Seoul")).plusDays(30);
+        // 30일째가 주말인 날에 돌려도 공휴일 때문에 밀리는지 보이도록, 30일째부터 첫 평일까지를 모두 공휴일로 둔다.
+        LocalDate lastHoliday = weekdayFrom(thirtieth);
+        jdbc.update("DELETE FROM holidays WHERE holiday_on BETWEEN ? AND ?", thirtieth, thirtieth.plusDays(30));
+        for (LocalDate day = thirtieth; !day.isAfter(lastHoliday); day = day.plusDays(1)) {
+            jdbc.update("INSERT INTO holidays (holiday_on, name, fetched_at) VALUES (?, '휴일(가짜)', UTC_TIMESTAMP())",
+                    day);
+        }
+
+        MvcTestResult result = send(caseId, draftId, true);
+
+        assertThat(result).hasStatus(HttpStatus.CREATED);
+        LocalDate expected = weekdayFrom(lastHoliday.plusDays(1));
+        assertThat(body(result).path("data").path("additionalExam").path("dueOn").asString())
+                .isEqualTo(expected.toString());
+        flush();
+        assertThat(jdbc.queryForObject("SELECT due_on FROM exam_assignments WHERE source_follow_up_case_id = ?",
+                LocalDate.class, caseId)).isEqualTo(expected);
+    }
+
+    /** date가 평일이면 그날, 주말이면 다음 월요일. */
+    private LocalDate weekdayFrom(LocalDate date) {
+        LocalDate day = date;
+        while (day.getDayOfWeek() == DayOfWeek.SATURDAY || day.getDayOfWeek() == DayOfWeek.SUNDAY) {
+            day = day.plusDays(1);
+        }
+        return day;
+    }
+
+    @Test
     @DisplayName("UT-BE-HEALTH-109 추가검진과 함께 직원 체크리스트 3개를 정해진 순서와 문구로 만든다")
     void createsChecklist() {
         long caseId = openCase("PENDING");
