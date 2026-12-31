@@ -89,7 +89,7 @@ class AuthLoginTest {
     @DisplayName("UT-BE-AUTH-009 틀린 비밀번호와 없는 이메일은 같은 401 INVALID_CREDENTIALS를 주고 쿠키를 주지 않는다")
     void wrongPasswordAndUnknownEmailLookTheSame() {
         String expected = """
-                {"error": {"code": "INVALID_CREDENTIALS", "message": "이메일 또는 비밀번호를 확인해 주세요."}}
+                {"error": {"code": "INVALID_CREDENTIALS", "message": "이메일 또는 비밀번호를 확인해 주세요. (1/5)"}}
                 """;
         MvcTestResult wrongPassword = login("employee1@teamwell.test", "fake-wrong-password", true);
         MvcTestResult unknownEmail = login("nobody@teamwell.test", SEED_PASSWORD, true);
@@ -154,7 +154,7 @@ class AuthLoginTest {
     }
 
     @Test
-    @DisplayName("UT-BE-AUTH-076 5번 틀리면 있는 이메일은 맞는 비밀번호여도, 없는 이메일도 똑같이 429를 준다")
+    @DisplayName("UT-BE-AUTH-076 있는 이메일과 없는 이메일 모두 틀린 횟수를 똑같이 알려 주고, 5번째 실패부터는 맞는 비밀번호여도 429를 준다")
     void locksExistingAndUnknownEmailTheSameWay() {
         // 잠금은 메모리에 남아 되돌려지지 않으므로, 다른 테스트가 쓰는 시드 이메일 대신 이 테스트만의 이메일로 바꿔 쓴다.
         String existing = "lock-existing@teamwell.test";
@@ -162,14 +162,19 @@ class AuthLoginTest {
         jdbcTemplate.update("UPDATE accounts SET email = ? WHERE email = ?", existing, "employee2@teamwell.test");
 
         for (String email : new String[] {existing, unknown}) {
-            for (int i = 0; i < 5; i++) {
-                assertThat(login(email, "fake-wrong-password", true)).hasStatus(HttpStatus.UNAUTHORIZED);
+            for (int i = 1; i < 5; i++) {
+                assertThat(login(email, "fake-wrong-password", true)).hasStatus(HttpStatus.UNAUTHORIZED)
+                        .bodyJson().extractingPath("$.error.message")
+                        .isEqualTo("이메일 또는 비밀번호를 확인해 주세요. (%d/5)".formatted(i));
             }
-            assertThat(login(email, SEED_PASSWORD, true)).hasStatus(HttpStatus.TOO_MANY_REQUESTS)
-                    .bodyJson().isLenientlyEqualTo("""
-                            {"error": {"code": "RATE_LIMITED",
-                                       "message": "로그인에 여러 번 실패했습니다. 잠시 후 다시 시도해 주세요."}}
-                            """);
+            for (String password : new String[] {"fake-wrong-password", SEED_PASSWORD}) {
+                assertThat(login(email, password, true)).hasStatus(HttpStatus.TOO_MANY_REQUESTS)
+                        .bodyJson().isLenientlyEqualTo("""
+                                {"error": {"code": "RATE_LIMITED",
+                                           "message": "%s"}}
+                                """.formatted("로그인에 5번 실패해 10분 동안 로그인할 수 없습니다. "
+                                        + "비밀번호를 잊었다면 비밀번호 재설정을 이용해 주세요."));
+            }
         }
     }
 

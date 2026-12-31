@@ -71,6 +71,25 @@ class LoginAttemptLimiterTest {
         assertLocked();
     }
 
+    @Test
+    @DisplayName("UT-BE-AUTH-168 틀리면 문구에 횟수를 붙이고, 마지막 실패와 잠긴 뒤에는 설정한 횟수와 잠금 시간을 알려 준다")
+    void failureTellsCountAndLockDuration() {
+        LoginAttemptLimiter shortLimiter = new LoginAttemptLimiter(2, Duration.ofMinutes(3), clock);
+        String lockedMessage = "%d번 틀려 %d분 동안 잠김";
+
+        BusinessException first = shortLimiter.failure(
+                shortLimiter.start(EMAIL, lockedMessage), "틀림", lockedMessage);
+        assertThat(first.getErrorCode()).isEqualTo(ErrorCode.INVALID_CREDENTIALS);
+        assertThat(first).hasMessage("틀림 (1/2)");
+
+        BusinessException last = shortLimiter.failure(
+                shortLimiter.start(EMAIL, lockedMessage), "틀림", lockedMessage);
+        assertThat(last.getErrorCode()).isEqualTo(ErrorCode.RATE_LIMITED);
+        assertThat(last).hasMessage("2번 틀려 3분 동안 잠김");
+
+        assertThatThrownBy(() -> shortLimiter.start(EMAIL, lockedMessage)).hasMessage("2번 틀려 3분 동안 잠김");
+    }
+
     private void fail(int times) {
         for (int i = 0; i < times; i++) {
             limiter.start(EMAIL);

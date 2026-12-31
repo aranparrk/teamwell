@@ -75,7 +75,10 @@ export default function LoginPage() {
       const from = location.state?.from?.pathname;
       navigate(from ?? getHomePath(loginData.role), { replace: true });
     } catch (error) {
-      if (getErrorCode(error) === "INVALID_CREDENTIALS") {
+      // 마지막 실패는 잠금(RATE_LIMITED)으로 온다. 이때도 틀린 비밀번호를 비운다.
+      if (
+        ["INVALID_CREDENTIALS", "RATE_LIMITED"].includes(getErrorCode(error))
+      ) {
         // 무엇이 틀렸는지 알려 주지 않고, 비밀번호만 비운 뒤 다시 입력하게 한다(AUTH 명세 001).
         setPassword("");
         passwordRef.current?.focus();

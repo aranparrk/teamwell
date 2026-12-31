@@ -100,6 +100,23 @@ describe("로그인 화면", () => {
     expect(signIn).not.toHaveBeenCalled();
   });
 
+  it("UT-FE-AUTH-055 5번 틀려 잠기면 잠금 시간과 비밀번호 재설정 안내를 보여 주고 비밀번호를 비운다", async () => {
+    const message =
+      "로그인에 5번 실패해 10분 동안 로그인할 수 없습니다. 비밀번호를 잊었다면 비밀번호 재설정을 이용해 주세요.";
+    vi.mocked(login).mockRejectedValue({
+      response: {
+        status: 429,
+        data: { error: { code: "RATE_LIMITED", message } },
+      },
+    });
+    renderLoginPage();
+
+    await submit("hr@teamwell.test", "fake-wrong-password");
+
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(getPasswordInput()).toHaveValue("");
+  });
+
   it("UT-FE-AUTH-034 Google로 로그인을 누르면 서버가 준 Google 주소로 이동한다", async () => {
     vi.mocked(startGoogleAuthorization).mockResolvedValue({
       authorizationUrl: "https://accounts.google.test/auth",

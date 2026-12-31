@@ -155,10 +155,11 @@ class ReaffiliationTest extends SmsVerificationTestBase {
     void repeatedFailuresAreLocked() {
         assertError(verifyIdentity("ut-reaffiliation-none@teamwell.test", PASSWORD),
                 HttpStatus.UNAUTHORIZED, "INVALID_CREDENTIALS");
-        for (int i = 0; i < 5; i++) {
+        for (int i = 0; i < 4; i++) {
             assertError(verifyIdentity(email, "wrong-password-for-test"),
                     HttpStatus.UNAUTHORIZED, "INVALID_CREDENTIALS");
         }
+        assertRateLimited(verifyIdentity(email, "wrong-password-for-test"));
         assertRateLimited(verifyIdentity(email, PASSWORD));
         assertRateLimited(post("/api/v1/auth/login", new LoginRequest(email, PASSWORD)));
     }

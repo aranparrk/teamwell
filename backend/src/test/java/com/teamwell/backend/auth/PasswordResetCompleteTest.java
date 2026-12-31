@@ -47,7 +47,7 @@ class PasswordResetCompleteTest extends PasswordResetTestBase {
     @Test
     @DisplayName("UT-BE-AUTH-091 로그인이 잠긴 사람도 재설정하면 새 비밀번호로 바로 로그인할 수 있다")
     void unlocksLogin() throws Exception {
-        for (int i = 0; i < 5; i++) {
+        for (int i = 0; i < 4; i++) {
             assertThat(login("fake-wrong-password")).hasStatus(HttpStatus.UNAUTHORIZED);
         }
         assertThat(login("fake-wrong-password")).hasStatus(HttpStatus.TOO_MANY_REQUESTS);

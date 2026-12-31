@@ -2,7 +2,6 @@ package com.teamwell.backend.auth;
 
 import com.teamwell.backend.account.Account;
 import com.teamwell.backend.global.error.BusinessException;
-import com.teamwell.backend.global.error.ErrorCode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
@@ -16,7 +15,8 @@ import org.springframework.stereotype.Component;
 public class CurrentPasswordVerifier {
 
     private static final String WRONG_PASSWORD_MESSAGE = "현재 비밀번호를 확인해 주세요.";
-    private static final String LOCKED_MESSAGE = "비밀번호를 여러 번 틀렸습니다. 잠시 후 다시 시도해 주세요.";
+    private static final String LOCKED_MESSAGE = "비밀번호를 %d번 틀려 %d분 동안 다시 시도할 수 없습니다. "
+            + "비밀번호를 잊었다면 비밀번호 재설정을 이용해 주세요.";
 
     private final PasswordEncoder passwordEncoder;
     private final LoginAttemptLimiter loginAttemptLimiter;
@@ -27,9 +27,9 @@ public class CurrentPasswordVerifier {
      *                           429 RATE_LIMITED: 비밀번호를 여러 번 틀려서 잠김
      */
     public void verify(Account account, String currentPassword) {
-        loginAttemptLimiter.start(account.getEmail(), LOCKED_MESSAGE);
+        int attempt = loginAttemptLimiter.start(account.getEmail(), LOCKED_MESSAGE);
         if (!passwordEncoder.matches(currentPassword, account.getPasswordHash())) {
-            throw new BusinessException(ErrorCode.INVALID_CREDENTIALS, WRONG_PASSWORD_MESSAGE);
+            throw loginAttemptLimiter.failure(attempt, WRONG_PASSWORD_MESSAGE, LOCKED_MESSAGE);
         }
         loginAttemptLimiter.succeed(account.getEmail());
     }

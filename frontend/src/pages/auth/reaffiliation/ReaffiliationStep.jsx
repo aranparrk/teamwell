@@ -74,7 +74,10 @@ export default function ReaffiliationStep({
       finishReaffiliation(result);
     } catch (error) {
       setSubmitting(false);
-      if (getErrorCode(error) === "INVALID_CREDENTIALS") {
+      // 마지막 실패는 잠금(RATE_LIMITED)으로 온다. 이때도 틀린 비밀번호를 비운다.
+      if (
+        ["INVALID_CREDENTIALS", "RATE_LIMITED"].includes(getErrorCode(error))
+      ) {
         setPassword("");
       }
       showError(error);

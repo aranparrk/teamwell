@@ -85,7 +85,7 @@ public class AuthService {
     Account verifyPassword(String rawEmail, String password) {
         // DB에는 앞뒤 공백 없이 소문자로 저장되어 있으므로 같은 방식으로 맞춰서 찾는다.
         String email = rawEmail.trim().toLowerCase(Locale.ROOT);
-        loginAttemptLimiter.start(email);
+        int attempt = loginAttemptLimiter.start(email);
         Optional<Account> found = accountRepository.findByEmail(email);
 
         String storedHash = found.map(Account::getPasswordHash).orElse(null);
@@ -93,7 +93,8 @@ public class AuthService {
         boolean matches = passwordEncoder.matches(password,
                 storedHash != null ? storedHash : dummyPasswordHash);
         if (storedHash == null || !matches) {
-            throw new BusinessException(ErrorCode.INVALID_CREDENTIALS);
+            throw loginAttemptLimiter.failure(attempt, ErrorCode.INVALID_CREDENTIALS.getDefaultMessage(),
+                    LoginAttemptLimiter.LOCKED_MESSAGE);
         }
         loginAttemptLimiter.succeed(email);
         return found.get();
