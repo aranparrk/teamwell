@@ -163,8 +163,9 @@ class ConsultationTest extends DraftTestBase {
     }
 
     @Test
-    @DisplayName("UT-BE-HEALTH-176 보건 담당자 본인 건은 등록·완료·취소할 수 없다(403)")
+    @DisplayName("UT-BE-HEALTH-176 다른 보건 담당자가 있으면 본인 건은 등록·완료·취소할 수 없다(403)")
     void ownCaseIsForbidden() {
+        insertSecondHealthManager(companyId(), "second-health@teamwell.test");
         long caseId = insertApprovedCase(healthAssignment, healthEmployeeId, healthAccountId, "IN_PROGRESS");
         jdbc.update("INSERT INTO follow_up_consultations (follow_up_case_id, scheduled_at, location, "
                 + "created_by_account_id) VALUES (?, '2099-01-05 05:00:00', ?, ?)", caseId, LOCATION,

@@ -26,6 +26,7 @@ import com.teamwell.backend.examsubmission.ExamSubmissionRepository;
 import com.teamwell.backend.examsubmission.ExamSubmissionReview;
 import com.teamwell.backend.examsubmission.ExamSubmissionReviewRepository;
 import com.teamwell.backend.examsubmission.ExamSubmissionService;
+import com.teamwell.backend.examsubmission.SelfHandlingPolicy;
 import com.teamwell.backend.examsubmission.ExamType;
 import com.teamwell.backend.examsubmission.JudgmentCode;
 import com.teamwell.backend.examsubmission.ReviewStatus;
@@ -60,12 +61,14 @@ public class FollowUpCaseService {
     private final ExamSubmissionReviewRepository reviewRepository;
     private final ExamResultItemRepository resultItemRepository;
     private final HealthDataAccessLogService accessLogService;
+    private final SelfHandlingPolicy selfHandlingPolicy;
 
     public FollowUpCaseService(ExamSubmissionService examSubmissionService, ExamResultStatusLoader statusLoader,
             FollowUpCaseRepository caseRepository, FollowUpCaseReader reader, AccountRepository accountRepository,
             ExamSubmissionRepository submissionRepository, ExamSubmissionJudgmentRepository judgmentRepository,
             ExamSubmissionReviewRepository reviewRepository, ExamResultItemRepository resultItemRepository,
-            HealthDataAccessLogService accessLogService) {
+            HealthDataAccessLogService accessLogService,
+            SelfHandlingPolicy selfHandlingPolicy) {
         this.examSubmissionService = examSubmissionService;
         this.statusLoader = statusLoader;
         this.caseRepository = caseRepository;
@@ -76,10 +79,11 @@ public class FollowUpCaseService {
         this.reviewRepository = reviewRepository;
         this.resultItemRepository = resultItemRepository;
         this.accessLogService = accessLogService;
+        this.selfHandlingPolicy = selfHandlingPolicy;
     }
 
     /**
-     * 사후관리 대상 지정(API-HEALTH-007). 검사 순서: 담당자 입력(400) → 결과지 확인(404) → 본인 결과지(403)
+     * 사후관리 대상 지정(API-HEALTH-007). 검사 순서: 담당자 입력(400) → 결과지 확인(404) → 처리할 수 없는 본인 결과지(403)
      * → 정기검진·최신·승인 여부(409 INVALID_STATE) → 이미 대상인지(409 DUPLICATE_RESOURCE).
      * 정기검진만 지정할 수 있다는 규칙은 명세에 없는 규칙이다(추가검진 결과지는 이미 대상인 정기검진 건에 딸려 있다).
      */
@@ -93,9 +97,7 @@ public class FollowUpCaseService {
         ExamSubmission submission = submissionRepository.findInCompany(request.submissionId(), viewer.companyId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
         ExamAssignment assignment = submission.getExamAssignment();
-        if (assignment.getEmployee().getId().equals(viewer.employeeId())) {
-            throw new BusinessException(ErrorCode.FORBIDDEN, "본인의 결과지는 사후관리 대상으로 지정할 수 없습니다.");
-        }
+        selfHandlingPolicy.requireAllowed(viewer, assignment.getEmployee().getId());
         if (assignment.getExamType() != ExamType.REGULAR) {
             throw new BusinessException(ErrorCode.INVALID_STATE, "정기검진 결과지만 사후관리 대상으로 지정할 수 있습니다.");
         }
@@ -126,7 +128,7 @@ public class FollowUpCaseService {
     }
 
     /**
-     * 관리 완료·지정 취소(API-HEALTH-010). 검사 순서: 건 확인(404) → 건 상태(409).
+     * 관리 완료·지정 취소(API-HEALTH-010). 검사 순서: 건 확인(404) → 처리할 수 없는 본인 건(403) → 건 상태(409).
      * 안내 발송(API-HEALTH-015)과 같은 행 잠금으로 건을 읽으므로, 안내를 보내는 순간에 취소를 눌러도
      * 한 요청씩 차례로 처리되고 나중 요청은 앞 요청이 바꾼 최신 상태를 본다.
      * 이 API는 열람 기록을 남기지 않는다(목록·상세와 달리 건강정보를 내보내지 않는다).
@@ -137,6 +139,7 @@ public class FollowUpCaseService {
         ExamSubmissionService.Viewer viewer = examSubmissionService.viewer(principal);
         FollowUpCase followUpCase = caseRepository.findInCompanyForUpdate(caseId, viewer.companyId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
+        selfHandlingPolicy.requireAllowed(viewer, followUpCase.getEmployee().getId());
         String note = request.closureNote() == null || request.closureNote().isBlank()
                 ? null : request.closureNote().strip();
 
@@ -256,7 +259,8 @@ public class FollowUpCaseService {
                         employee.getName(), employee.getDepartment()),
                 judgments, items, submission.getOverallFinding(), reader.drafts(caseId), reader.guidances(caseId),
                 additionalExams, reader.consultations(caseId), reader.checklistItems(caseId),
-                employee.getId().equals(viewer.employeeId()));
+                employee.getId().equals(viewer.employeeId()),
+                selfHandlingPolicy.isBlocked(viewer, employee.getId()), reader.isSelfHandled(caseId));
     }
 
     // 담당자를 고르지 않으면 지정한 사람이 맡는다. 고른 계정은 같은 기업의 재직 중인 보건 담당자여야 한다.

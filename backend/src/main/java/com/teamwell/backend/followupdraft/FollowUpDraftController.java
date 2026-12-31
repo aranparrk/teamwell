@@ -41,6 +41,7 @@ public class FollowUpDraftController {
 
     @Operation(summary = "AI 안내 초안 생성",
             description = "사후관리 건의 판정과 검사 수치로 AI에게 안내문 초안을 만들게 하고 새 초안으로 저장합니다.")
+    @ApiResponse(responseCode = "403", description = "다른 보건 담당자가 있는데 본인 건을 처리함 (FORBIDDEN)")
     @ApiResponse(responseCode = "404", description = "없는 사후관리 건이거나 다른 기업·퇴사 직원의 건 (RESOURCE_NOT_FOUND)")
     @ApiResponse(responseCode = "409", description = "완료되었거나 취소된 사후관리 건 (INVALID_STATE)")
     @ApiResponse(responseCode = "503", description = "AI 서비스 오류, 시간 초과(60초), 아직 연결되지 않음 (SERVICE_UNAVAILABLE)")
@@ -86,6 +87,7 @@ public class FollowUpDraftController {
 
     @Operation(summary = "안내 초안 저장·검토 완료",
             description = "초안의 수정본을 임시 저장하거나 검토 완료로 저장합니다. AI 원본은 그대로 둡니다.")
+    @ApiResponse(responseCode = "403", description = "다른 보건 담당자가 있는데 본인 건을 처리함 (FORBIDDEN)")
     @ApiResponse(responseCode = "404", description = "없는 초안이거나 다른 기업·퇴사 직원의 초안 (RESOURCE_NOT_FOUND)")
     @ApiResponse(responseCode = "409", description = "이미 발송한 초안, 완료되었거나 취소된 사후관리 건 (INVALID_STATE)")
     @PatchMapping("/follow-up-drafts/{draftId}")

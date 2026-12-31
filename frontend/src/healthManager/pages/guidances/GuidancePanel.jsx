@@ -3,7 +3,12 @@ import Alert from "../../../components/feedback/Alert";
 import ErrorState from "../../../components/feedback/ErrorState";
 import Spinner from "../../../components/feedback/Spinner";
 import Button from "../../../components/form/Button";
-import { Badge, FollowUpStatus } from "../../components/Badges";
+import {
+  Badge,
+  FollowUpStatus,
+  OwnRecordBadge,
+  SelfHandledBadge,
+} from "../../components/Badges";
 import SidePanel from "../../components/SidePanel";
 import {
   Body,
@@ -24,7 +29,10 @@ function GuidanceDetail({ detail, onRetry }) {
     deliveryStatus: sent ? "SENT" : "FAILED",
     caseStatus: detail.caseStatus,
   };
-  const blockedReason = getRetryBlockedReason(item);
+  const blocked = detail.selfHandlingBlocked;
+  const blockedReason = blocked
+    ? "다른 보건 담당자가 있어 본인 건의 안내는 다시 보낼 수 없어요."
+    : getRetryBlockedReason(item);
 
   return (
     <Stack $gap="section">
@@ -36,7 +44,11 @@ function GuidanceDetail({ detail, onRetry }) {
       <Card>
         <Row $justify="space-between">
           <SectionTitle>{detail.employeeName}</SectionTitle>
-          <FollowUpStatus status={detail.caseStatus} />
+          <Row>
+            {detail.ownRecord && <OwnRecordBadge />}
+            {detail.selfHandled && <SelfHandledBadge />}
+            <FollowUpStatus status={detail.caseStatus} />
+          </Row>
         </Row>
         <Muted>보낸 사람 {detail.createdByName ?? "-"}</Muted>
         <Muted>
@@ -78,7 +90,7 @@ function GuidanceDetail({ detail, onRetry }) {
           {blockedReason && <Muted>{blockedReason}</Muted>}
           <Row>
             <Button
-              disabled={!canRetryGuidance(item)}
+              disabled={blocked || !canRetryGuidance(item)}
               onClick={() =>
                 onRetry({
                   notificationId: detail.notificationId,

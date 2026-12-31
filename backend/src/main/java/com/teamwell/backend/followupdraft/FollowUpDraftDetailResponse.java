@@ -48,5 +48,11 @@ public record FollowUpDraftDetailResponse(
         String reviewedByName,
 
         @Schema(description = "이 초안으로 보낸 안내가 한 번이라도 성공했는지", example = "false")
-        boolean sent) {
+        boolean sent,
+
+        @Schema(description = "보건 담당자 본인의 건인지", example = "false")
+        boolean ownRecord,
+
+        @Schema(description = "true면 본인 건인데 다른 보건 담당자가 있어 처리할 수 없다", example = "false")
+        boolean selfHandlingBlocked) {
 }

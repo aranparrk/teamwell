@@ -10,6 +10,7 @@ import com.teamwell.backend.accesslog.AccessType;
 import com.teamwell.backend.accesslog.HealthDataAccessLogService;
 import com.teamwell.backend.auth.AuthenticatedAccount;
 import com.teamwell.backend.examsubmission.ExamSubmissionService;
+import com.teamwell.backend.examsubmission.SelfHandlingPolicy;
 import com.teamwell.backend.global.error.BusinessException;
 import com.teamwell.backend.global.error.ErrorCode;
 import com.teamwell.backend.notification.DeliveryStatus;
@@ -35,12 +36,15 @@ public class FollowUpGuidanceHistoryService {
     private final ExamSubmissionService examSubmissionService;
     private final FollowUpGuidanceReader reader;
     private final HealthDataAccessLogService accessLogService;
+    private final SelfHandlingPolicy selfHandlingPolicy;
 
     public FollowUpGuidanceHistoryService(ExamSubmissionService examSubmissionService, FollowUpGuidanceReader reader,
-            HealthDataAccessLogService accessLogService) {
+            HealthDataAccessLogService accessLogService,
+            SelfHandlingPolicy selfHandlingPolicy) {
         this.examSubmissionService = examSubmissionService;
         this.reader = reader;
         this.accessLogService = accessLogService;
+        this.selfHandlingPolicy = selfHandlingPolicy;
     }
 
     /**
@@ -91,7 +95,8 @@ public class FollowUpGuidanceHistoryService {
 
         return new FollowUpGuidanceDetailResponse(row.notificationId(), row.caseId(), row.caseStatus(),
                 row.employeeName(), row.title(), row.body(), row.createdByName(),
-                reader.findDeliveries(notificationId), row.readAt());
+                reader.findDeliveries(notificationId), row.readAt(), row.employeeId().equals(viewer.employeeId()),
+                selfHandlingPolicy.isBlocked(viewer, row.employeeId()), row.selfHandled());
     }
 
     private LocalDateTime startOfDayUtc(LocalDate date) {

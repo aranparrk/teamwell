@@ -387,14 +387,16 @@ describe("건강검진 결과 화면", () => {
       ).toBeInTheDocument();
     });
 
-    it("UT-FE-HEALTH-022 본인 결과지는 세 버튼이 모두 꺼진다", async () => {
-      await openPending({ ownRecord: true });
+    it("UT-FE-HEALTH-022 다른 보건 담당자가 있으면 본인 결과지는 세 버튼이 모두 꺼진다", async () => {
+      await openPending({ ownRecord: true, selfHandlingBlocked: true });
 
       for (const name of ["승인", "반려", "승인 취소"]) {
         expect(screen.getByRole("button", { name })).toBeDisabled();
       }
       expect(
-        screen.getByText("본인의 결과지는 직접 처리할 수 없어요."),
+        screen.getByText(
+          "다른 보건 담당자가 있어 본인의 결과지는 직접 처리할 수 없어요.",
+        ),
       ).toBeInTheDocument();
     });
 

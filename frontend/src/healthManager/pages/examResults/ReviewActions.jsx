@@ -15,9 +15,11 @@ import { REASON_MAX_LENGTH, REJECTION_REASONS } from "./examResultLabels";
 // 지금 상태에서 할 수 있는 처리와, 못 할 때 보여 줄 안내를 정한다.
 // 서버도 같은 규칙으로 다시 확인하므로 화면은 버튼을 켜고 끄는 데만 쓴다.
 function getAvailability(detail) {
-  const { latest, reviewStatus, ownRecord, followUpCaseId } = detail;
-  if (ownRecord) {
-    return { hint: "본인의 결과지는 직접 처리할 수 없어요." };
+  const { latest, reviewStatus, selfHandlingBlocked, followUpCaseId } = detail;
+  if (selfHandlingBlocked) {
+    return {
+      hint: "다른 보건 담당자가 있어 본인의 결과지는 직접 처리할 수 없어요.",
+    };
   }
   if (!latest) {
     return { hint: "다시 제출되기 전의 결과지라 처리할 수 없어요." };

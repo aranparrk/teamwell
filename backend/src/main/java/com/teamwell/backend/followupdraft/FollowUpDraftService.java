@@ -14,6 +14,7 @@ import com.teamwell.backend.examsubmission.ExamSubmission;
 import com.teamwell.backend.examsubmission.ExamSubmissionJudgment;
 import com.teamwell.backend.examsubmission.ExamSubmissionJudgmentRepository;
 import com.teamwell.backend.examsubmission.ExamSubmissionService;
+import com.teamwell.backend.examsubmission.SelfHandlingPolicy;
 import com.teamwell.backend.examsubmission.JudgmentCode;
 import com.teamwell.backend.followup.FollowUpCase;
 import com.teamwell.backend.followup.FollowUpCaseRepository;
@@ -53,12 +54,14 @@ public class FollowUpDraftService {
     private final DraftGenerator draftGenerator;
     private final TransactionTemplate transactionTemplate;
     private final ObjectMapper objectMapper;
+    private final SelfHandlingPolicy selfHandlingPolicy;
 
     public FollowUpDraftService(ExamSubmissionService examSubmissionService, FollowUpCaseRepository caseRepository,
             FollowUpDraftRepository draftRepository, FollowUpDraftReader reader,
             ExamSubmissionJudgmentRepository judgmentRepository, ExamResultItemRepository resultItemRepository,
             AccountRepository accountRepository, HealthDataAccessLogService accessLogService,
-            DraftGenerator draftGenerator, TransactionTemplate transactionTemplate, ObjectMapper objectMapper) {
+            DraftGenerator draftGenerator, TransactionTemplate transactionTemplate, ObjectMapper objectMapper,
+            SelfHandlingPolicy selfHandlingPolicy) {
         this.examSubmissionService = examSubmissionService;
         this.caseRepository = caseRepository;
         this.draftRepository = draftRepository;
@@ -70,10 +73,11 @@ public class FollowUpDraftService {
         this.draftGenerator = draftGenerator;
         this.transactionTemplate = transactionTemplate;
         this.objectMapper = objectMapper;
+        this.selfHandlingPolicy = selfHandlingPolicy;
     }
 
-    /** 초안을 만들기 위해 읽어 둔 값. 기업 ID는 저장 단계에서 건을 다시 찾을 때 쓴다. */
-    private record Prepared(Long companyId, DraftGenerationRequest request) {
+    /** 초안을 만들기 위해 읽어 둔 값. 담당자 정보는 저장 단계에서 건과 권한을 다시 확인할 때 쓴다. */
+    private record Prepared(ExamSubmissionService.Viewer viewer, DraftGenerationRequest request) {
     }
 
     /**
@@ -100,12 +104,13 @@ public class FollowUpDraftService {
                     "AI 안내문 초안을 만들지 못했습니다. 잠시 후 다시 시도해 주세요.");
         }
 
-        return transactionTemplate.execute(status -> save(prepared.companyId(), caseId, result));
+        return transactionTemplate.execute(status -> save(prepared.viewer(), caseId, result));
     }
 
     private Prepared prepare(AuthenticatedAccount principal, Long caseId) {
         ExamSubmissionService.Viewer viewer = examSubmissionService.viewer(principal);
         FollowUpCase followUpCase = findCase(caseId, viewer.companyId());
+        selfHandlingPolicy.requireAllowed(viewer, followUpCase.getEmployee().getId());
         checkOpen(followUpCase);
         ExamSubmission submission = followUpCase.getExamSubmission();
 
@@ -117,12 +122,14 @@ public class FollowUpDraftService {
                 .map(item -> new DraftGenerationRequest.Item(item.getItemCode(), item.getItemName(),
                         item.getNumericValue(), item.getTextValue(), item.getUnit(), item.getReferenceRange()))
                 .toList();
-        return new Prepared(viewer.companyId(), new DraftGenerationRequest(judgments, items));
+        return new Prepared(viewer, new DraftGenerationRequest(judgments, items));
     }
 
-    private FollowUpDraftCreateResponse save(Long companyId, Long caseId, DraftGenerationResult result) {
-        // AI를 기다리는 동안 건이 완료·취소됐을 수 있어 저장 직전에 다시 확인한다.
-        FollowUpCase followUpCase = findCase(caseId, companyId);
+    private FollowUpDraftCreateResponse save(ExamSubmissionService.Viewer viewer, Long caseId,
+            DraftGenerationResult result) {
+        // AI를 기다리는 동안 건이 완료·취소되거나 다른 담당자가 생겼을 수 있어 저장 직전에 다시 확인한다.
+        FollowUpCase followUpCase = findCase(caseId, viewer.companyId());
+        selfHandlingPolicy.requireAllowed(viewer, followUpCase.getEmployee().getId());
         checkOpen(followUpCase);
         String references = isMissing(result.sourceReferences()) ? null : result.sourceReferences().toString();
         FollowUpDraft draft = draftRepository.saveAndFlush(
@@ -166,11 +173,13 @@ public class FollowUpDraftService {
         return new FollowUpDraftDetailResponse(draft.getId(), followUpCase.getId(), employee.getName(),
                 followUpCase.getStatus().name(), judgments, submission.getOverallFinding(), draft.getAiSummary(),
                 draft.getGeneratedBody(), draft.getEditedBody(), parseReferences(draft.getSourceReferences()),
-                UtcTimes.toInstant(draft.getReviewedAt()), reviewedByName, reader.isSent(draft.getId()));
+                UtcTimes.toInstant(draft.getReviewedAt()), reviewedByName, reader.isSent(draft.getId()),
+                employee.getId().equals(viewer.employeeId()),
+                selfHandlingPolicy.isBlocked(viewer, employee.getId()));
     }
 
     /**
-     * 안내 초안 저장·검토 완료(API-HEALTH-014). 검사 순서: 없거나 다른 기업이면 404 → 보낸 칸이 없으면 400
+     * 안내 초안 저장·검토 완료(API-HEALTH-014). 검사 순서: 없거나 다른 기업이면 404 → 처리할 수 없는 본인 건이면 403 → 보낸 칸이 없으면 400
      * → 이미 발송했거나 완료·취소된 건이면 409. AI 원본은 바꾸지 않는다.
      * 검토 완료 뒤 본문이 실제로 바뀌면 같은 요청에서 다시 검토 완료하지 않는 한 검토 완료가 풀린다.
      */
@@ -180,6 +189,7 @@ public class FollowUpDraftService {
         ExamSubmissionService.Viewer viewer = examSubmissionService.viewer(principal);
         FollowUpDraft draft = draftRepository.findInCompany(draftId, viewer.companyId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
+        selfHandlingPolicy.requireAllowed(viewer, draft.getFollowUpCase().getEmployee().getId());
         if (!request.isEditedBodyProvided() && request.getReviewCompleted() == null) {
             throw new BusinessException(ErrorCode.VALIDATION_FAILED, "수정할 안내문이나 검토 완료 여부를 보내 주세요.");
         }

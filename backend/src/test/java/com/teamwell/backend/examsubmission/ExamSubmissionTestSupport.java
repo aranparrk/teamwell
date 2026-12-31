@@ -56,6 +56,14 @@ final class ExamSubmissionTestSupport {
         return jdbc.queryForObject("SELECT id FROM accounts WHERE email = ?", Long.class, email);
     }
 
+    /** 시드 기업에 보건 담당자를 한 명 더 만든다. 본인 건 처리가 막히는 상황을 만들 때 쓴다. */
+    void insertSecondHealthManager() {
+        jdbc.update("INSERT INTO employees (company_id, employee_no, name, department) "
+                + "VALUES (?, 'TEST-0090', '두번째보건(가짜)', '보건팀')", companyId());
+        jdbc.update("INSERT INTO accounts (employee_id, email, email_verified_at, password_hash, role) "
+                + "VALUES (?, 'second-health@teamwell.test', NOW(), '{noop}fake', 'HEALTH_MANAGER')", lastInsertId());
+    }
+
     /** 시드가 만든 올해 정기검진 대상 지정의 ID. */
     long regularAssignmentId(long employeeId) {
         return jdbc.queryForObject(

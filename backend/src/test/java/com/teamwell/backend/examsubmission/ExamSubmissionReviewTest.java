@@ -190,8 +190,9 @@ class ExamSubmissionReviewTest {
     }
 
     @Test
-    @DisplayName("UT-BE-HEALTH-031 보건 담당자 본인의 결과지는 승인·반려·승인 취소 모두 403이다")
+    @DisplayName("UT-BE-HEALTH-031 다른 보건 담당자가 있으면 본인 결과지는 승인·반려·승인 취소 모두 403이다")
     void ownSubmissionIsForbidden() {
+        support.insertSecondHealthManager();
         long ownAssignment = support.regularAssignmentId(
                 support.employeeIdByEmail(ExamSubmissionTestSupport.HEALTH_EMAIL));
         long own = support.insertSubmission(ownAssignment, healthAccountId, "2026-12-17 05:00:00", "SUCCEEDED",

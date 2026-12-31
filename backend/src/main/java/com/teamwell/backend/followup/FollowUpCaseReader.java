@@ -137,6 +137,38 @@ public class FollowUpCaseReader {
                 .list();
     }
 
+    /**
+     * 대상 본인의 계정이 이 건을 처리한 기록이 있는지. 처리한 사람이 저장되는 일만 볼 수 있다
+     * (관리 완료, 상담 취소, 알림 다시 보내기는 누가 했는지 저장되지 않는다).
+     */
+    public boolean isSelfHandled(Long caseId) {
+        return jdbc.sql("""
+                SELECT EXISTS (
+                    SELECT 1
+                    FROM follow_up_cases c
+                      JOIN accounts a ON a.employee_id = c.employee_id
+                    WHERE c.id = :caseId AND (
+                        a.id = c.designated_by_account_id
+                        OR a.id = c.canceled_by_account_id
+                        OR EXISTS (SELECT 1 FROM follow_up_drafts d
+                                   WHERE d.follow_up_case_id = c.id AND d.reviewed_by_account_id = a.id)
+                        OR EXISTS (SELECT 1 FROM notifications n
+                                   WHERE n.follow_up_case_id = c.id AND n.created_by_account_id = a.id)
+                        OR EXISTS (SELECT 1 FROM notifications n
+                                     JOIN exam_assignments ea ON ea.id = n.exam_assignment_id
+                                   WHERE ea.source_follow_up_case_id = c.id AND n.notification_type = 'EXAM_REMINDER'
+                                     AND n.created_by_account_id = a.id)
+                        OR EXISTS (SELECT 1 FROM follow_up_consultations fc
+                                   WHERE fc.follow_up_case_id = c.id
+                                     AND (fc.created_by_account_id = a.id OR fc.completed_by_account_id = a.id))
+                    )
+                )
+                """)
+                .param("caseId", caseId)
+                .query(Boolean.class)
+                .single();
+    }
+
     private static Instant time(ResultSet rs, String column) throws SQLException {
         return UtcTimes.toInstant(rs.getObject(column, LocalDateTime.class));
     }

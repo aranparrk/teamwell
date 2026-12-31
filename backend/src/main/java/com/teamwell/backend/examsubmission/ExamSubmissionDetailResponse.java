@@ -71,8 +71,12 @@ public record ExamSubmissionDetailResponse(
         @Schema(description = "취소되지 않은 사후관리 건 ID. 없으면 null", example = "701", nullable = true)
         Long followUpCaseId,
 
-        @Schema(description = "보건 담당자 본인의 결과지인지. true면 승인·반려·대상 지정을 할 수 없다", example = "false")
-        boolean ownRecord) {
+        @Schema(description = "보건 담당자 본인의 결과지인지", example = "false")
+        boolean ownRecord,
+
+        @Schema(description = "true면 본인 결과지인데 다른 보건 담당자가 있어 승인·반려·대상 지정을 할 수 없다",
+                example = "false")
+        boolean selfHandlingBlocked) {
 
     /** 직원 정보. */
     public record EmployeeSummary(
@@ -128,7 +132,10 @@ public record ExamSubmissionDetailResponse(
             boolean examInfoManuallyEntered,
 
             @Schema(description = "처리 시각(UTC)", example = "2026-12-18T01:00:00Z")
-            Instant reviewedAt) {
+            Instant reviewedAt,
+
+            @Schema(description = "결과지 주인이 직접 처리한 이력인지", example = "false")
+            boolean selfHandled) {
     }
 
     /** 반려 알림 정보. */

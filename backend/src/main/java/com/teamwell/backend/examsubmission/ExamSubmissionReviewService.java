@@ -39,6 +39,8 @@ public class ExamSubmissionReviewService {
     private final NotificationDeliveryRepository deliveryRepository;
     private final NotificationDispatcher dispatcher;
 
+    private final SelfHandlingPolicy selfHandlingPolicy;
+
     @PersistenceContext
     private EntityManager entityManager;
 
@@ -49,7 +51,8 @@ public class ExamSubmissionReviewService {
             ExamSubmissionJudgmentRepository judgmentRepository,
             NotificationRepository notificationRepository,
             NotificationDeliveryRepository deliveryRepository,
-            NotificationDispatcher dispatcher) {
+            NotificationDispatcher dispatcher,
+            SelfHandlingPolicy selfHandlingPolicy) {
         this.examSubmissionService = examSubmissionService;
         this.accountRepository = accountRepository;
         this.submissionRepository = submissionRepository;
@@ -58,11 +61,12 @@ public class ExamSubmissionReviewService {
         this.notificationRepository = notificationRepository;
         this.deliveryRepository = deliveryRepository;
         this.dispatcher = dispatcher;
+        this.selfHandlingPolicy = selfHandlingPolicy;
     }
 
     /**
      * 결과지에 승인·반려·승인 취소 중 하나를 검수 이력으로 추가한다.
-     * 확인 순서: 없거나 다른 기업이면 404, 본인 결과지면 403, 입력 모양이 틀리면 400, 상태가 안 맞으면 409.
+     * 확인 순서: 없거나 다른 기업이면 404, 처리할 수 없는 본인 결과지면 403, 입력 모양이 틀리면 400, 상태가 안 맞으면 409.
      *
      * @throws BusinessException RESOURCE_NOT_FOUND, FORBIDDEN, VALIDATION_FAILED, INVALID_STATE
      */
@@ -71,11 +75,8 @@ public class ExamSubmissionReviewService {
             ExamSubmissionReviewRequest request) {
         ExamSubmissionService.Viewer viewer = examSubmissionService.viewer(principal);
         ExamSubmission submission = examSubmissionService.findInCompany(submissionId, viewer);
-        Long ownerEmployeeId = submission.getExamAssignment().getEmployee().getId();
-        if (ownerEmployeeId.equals(viewer.employeeId())) {
-            // 자기 건강정보를 스스로 검수하면 검수의 독립성이 없어진다(HEALTH 명세 2.1).
-            throw new BusinessException(ErrorCode.FORBIDDEN, "본인의 결과지는 처리할 수 없습니다.");
-        }
+        // 다른 담당자가 있으면 자기 건강정보를 스스로 검수하지 않는다(HEALTH 명세 2.1, 이슈 #203).
+        selfHandlingPolicy.requireAllowed(viewer, submission.getExamAssignment().getEmployee().getId());
 
         ReviewAction action = request.action();
         String reason = checkRequestShape(request);

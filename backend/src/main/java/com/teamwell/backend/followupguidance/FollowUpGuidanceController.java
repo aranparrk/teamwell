@@ -33,6 +33,7 @@ public class FollowUpGuidanceController {
 
     @Operation(summary = "사후관리 안내 발송·재안내",
             description = "검토 완료된 초안으로 직원에게 사후관리 안내 알림을 만들어 바로 보냅니다. 같은 초안으로 다시 보내면 재안내입니다.")
+    @ApiResponse(responseCode = "403", description = "다른 보건 담당자가 있는데 본인 건을 처리함 (FORBIDDEN)")
     @ApiResponse(responseCode = "404", description = "없는 건·초안이거나 다른 기업·퇴사 직원의 건 (RESOURCE_NOT_FOUND)")
     @ApiResponse(responseCode = "409",
             description = "검토 완료 전 초안, 다른 건의 초안, 완료되었거나 취소된 건 (INVALID_STATE)")

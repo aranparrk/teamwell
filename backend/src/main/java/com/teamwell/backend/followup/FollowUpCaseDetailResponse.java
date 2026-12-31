@@ -74,7 +74,14 @@ public record FollowUpCaseDetailResponse(
         List<ChecklistItem> checklistItems,
 
         @Schema(description = "보건 담당자 본인의 결과지인지", example = "false")
-        boolean ownRecord) {
+        boolean ownRecord,
+
+        @Schema(description = "true면 본인 건인데 다른 보건 담당자가 있어 처리할 수 없다", example = "false")
+        boolean selfHandlingBlocked,
+
+        @Schema(description = "대상 본인이 지정·검토·발송·상담·취소 중 하나라도 직접 처리한 기록이 있는지",
+                example = "false")
+        boolean selfHandled) {
 
     /** 안내문 초안. */
     public record Draft(
