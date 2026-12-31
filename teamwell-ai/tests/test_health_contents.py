@@ -144,14 +144,11 @@ def world(monkeypatch: pytest.MonkeyPatch) -> World:
     real_client = httpx2.AsyncClient
     monkeypatch.setattr(sync, "CONTENT_IDS", IDS)
     monkeypatch.setattr(sync, "create_client", lambda uri: FakeClient(world.collection))
-
-    def fake_http(verify: ssl.SSLContext) -> httpx2.AsyncClient:
-        # 옛 서버 연결을 허용해도 인증서와 주소 확인은 켜 둔다.
-        assert verify.options & ssl.OP_LEGACY_SERVER_CONNECT
-        assert verify.verify_mode == ssl.CERT_REQUIRED and verify.check_hostname
-        return real_client(transport=httpx2.MockTransport(world.respond))
-
-    monkeypatch.setattr(sync.httpx2, "AsyncClient", fake_http)
+    monkeypatch.setattr(
+        sync.httpx2,
+        "AsyncClient",
+        lambda **_: real_client(transport=httpx2.MockTransport(world.respond)),
+    )
     monkeypatch.setattr(openai_client, "embed_documents", world.embed)
     return world
 
@@ -327,3 +324,53 @@ def test_html_keeps_text(record_property: Record) -> None:
 
     for body, expected in bodies:
         assert [c.text for c in split_content(Content("1", "t", [("s", body)]))] == [expected]
+
+
+@pytest.mark.parametrize(("status", "accepted"), [(200, True), (201, True), (301, False)])
+def test_accepts_success_status(status: int, accepted: bool, record_property: Record) -> None:
+    """질병관리청의 성공 응답은 201이다. 다른 주소로 넘기는 응답은 받지 않는다."""
+    record_property("test_id", "UT-AI-HEALTH-046")
+
+    async def fetch() -> Content:
+        transport = httpx2.MockTransport(
+            lambda request: httpx2.Response(status, content=xml("1111", [("개요", "가짜 글")]))
+        )
+        async with httpx2.AsyncClient(transport=transport) as http:
+            return await kdca_client.fetch(http, "1111", FAKE_KDCA_TOKEN)
+
+    if accepted:
+        assert asyncio.run(fetch()).sections == [("개요", "가짜 글")]
+    else:
+        with pytest.raises(ContentError) as error:
+            asyncio.run(fetch())
+        assert error.value.reason == "KDCA_REJECTED"
+
+
+def test_kdca_client_keeps_certificate_check(
+    record_property: Record, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """옛 서버 연결을 허용해도 인증서와 주소 확인은 켜 둔다. 주소는 https다."""
+    record_property("test_id", "UT-AI-HEALTH-047")
+    options: dict = {}
+    monkeypatch.setattr(kdca_client.httpx2, "AsyncClient", lambda **given: options.update(given))
+
+    kdca_client.create_client()
+
+    context = options["verify"]
+    assert context.options & ssl.OP_LEGACY_SERVER_CONNECT
+    assert context.verify_mode == ssl.CERT_REQUIRED and context.check_hostname
+    assert kdca_client.URL.startswith("https://")
+
+
+def test_title_only_response_keeps_old_chunks(world: World, record_property: Record) -> None:
+    """제목만 오고 본문이 없으면 실패로 남기고 저장해 둔 조각은 그대로 둔다."""
+    record_property("test_id", "UT-AI-HEALTH-048")
+    world.run()
+    before = world.active()
+    world.embedded.clear()
+    world.sources["1111"] = []
+
+    result = world.run()
+
+    assert [(f.content_id, f.reason) for f in result.failed] == [("1111", "PARSE_FAILED")]
+    assert world.active() == before and world.embedded == []
