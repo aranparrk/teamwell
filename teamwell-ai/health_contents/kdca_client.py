@@ -11,8 +11,8 @@ import httpx2
 
 from health_contents.errors import ContentError
 
-# 안내받은 주소가 http라 토큰이 암호화되지 않고 나간다. https로 되는지 확인되면 바꾼다.
-URL = "http://api.kdca.go.kr/api/provide/healthInfo"
+# http로 부르면 301로 https에 넘긴다. 토큰이 주소에 있으므로 처음부터 https로 부른다.
+URL = "https://api.kdca.go.kr/api/provide/healthInfo"
 TIMEOUT_SECONDS = 10.0
 MAX_BYTES = 5 * 1024 * 1024
 ATTEMPTS = 2
