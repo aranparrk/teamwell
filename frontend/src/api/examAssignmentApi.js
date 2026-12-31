@@ -29,6 +29,21 @@ export async function confirmExamAttendance(assignmentId, attendanceStatus) {
   return response.data.data;
 }
 
+/** 현재 검색 조건에 맞는 정기검진 현황 엑셀을 내려받는다(API-CORP-021). */
+export async function downloadCorpExamAssignments(params = {}) {
+  const response = await client.get("/exam-assignments/export", {
+    params,
+    responseType: "blob",
+  });
+  return response.data;
+}
+
+/** 검진 연도의 정기검진 대상 마감일을 일괄 변경한다(API-CORP-022). */
+export async function patchCorpExamAssignmentDueDates(request) {
+  const response = await client.patch("/exam-assignments/due-date", request);
+  return response.data.data;
+}
+
 /**
  * 내 검진 일정 목록 조회(API-EMP-002).
  * @param {{ examYear?: number, examType?: string, attendanceStatus?: string, page?: number, size?: number, sort?: string }} [params]

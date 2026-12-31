@@ -187,6 +187,26 @@ class CorpExamAssignmentServiceTest {
         assertThat(response.completedAt()).isEqualTo(completedAt.toInstant(ZoneOffset.UTC));
     }
 
+    @Test
+    @DisplayName("UT-BE-CORP-118 공통 마감일을 바꿀 때 제외한 검진 대상은 유지한다")
+    void changesCommonDueDateExceptExcludedAssignments() {
+        ExamAssignment included = mock(ExamAssignment.class);
+        ExamAssignment excluded = mock(ExamAssignment.class);
+        when(included.getId()).thenReturn(101L);
+        when(excluded.getId()).thenReturn(102L);
+        when(assignmentRepository.findRegularForCompanyYearForUpdate(COMPANY_ID, (short) 2027, ExamType.REGULAR))
+                .thenReturn(List.of(included, excluded));
+
+        CorpExamAssignmentBulkDueDateResponse response = service.changeDueDateForYear(
+                PRINCIPAL, 2027, LocalDate.of(2027, 12, 31),
+                List.of(102L));
+
+        assertThat(response).isEqualTo(
+                new CorpExamAssignmentBulkDueDateResponse(2027, LocalDate.of(2027, 12, 31), 1));
+        verify(included).changeDueOn(LocalDate.of(2027, 12, 31));
+        verify(excluded, never()).changeDueOn(org.mockito.ArgumentMatchers.any());
+    }
+
     private ExamAssignment assignment(Employee employee, Long id, AttendanceStatus status) {
         ExamAssignment assignment = mock(ExamAssignment.class);
         when(assignment.getEmployee()).thenReturn(employee);

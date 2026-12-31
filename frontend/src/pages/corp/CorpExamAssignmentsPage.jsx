@@ -3,7 +3,9 @@ import styled from "styled-components";
 import {
   assignRegularExamTargets,
   confirmExamAttendance,
+  downloadCorpExamAssignments,
   getCorpExamAssignments,
+  patchCorpExamAssignmentDueDates,
   patchExamAssignmentDueDate,
 } from "../../api/examAssignmentApi";
 import { getEmployees } from "../../api/employeeApi";
@@ -11,6 +13,7 @@ import { getErrorMessage } from "../../api/errorMessage";
 import Card from "../../components/display/Card";
 import DataTable from "../../components/display/DataTable";
 import Alert from "../../components/feedback/Alert";
+import ConfirmDialog from "../../components/feedback/ConfirmDialog";
 import EmptyState from "../../components/feedback/EmptyState";
 import ErrorState from "../../components/feedback/ErrorState";
 import Skeleton from "../../components/feedback/Skeleton";
@@ -106,6 +109,10 @@ export default function CorpExamAssignmentsPage() {
   );
   const [employeeLoadState, setEmployeeLoadState] = useState("loading");
   const [employeeReload, setEmployeeReload] = useState(0);
+  const [excludedAssignmentIds, setExcludedAssignmentIds] = useState(
+    () => new Set(),
+  );
+  const [bulkDueDateConfirmOpen, setBulkDueDateConfirmOpen] = useState(false);
 
   const refresh = useCallback(() => {
     setLoadState("loading");
@@ -167,6 +174,7 @@ export default function CorpExamAssignmentsPage() {
     setLoadState("loading");
     setExamYear(value);
     setPage(0);
+    setExcludedAssignmentIds(new Set());
   }
 
   async function assignTargets() {
@@ -227,7 +235,70 @@ export default function CorpExamAssignmentsPage() {
     }
   }
 
+  async function downloadFilteredAssignments() {
+    setNotice("");
+    try {
+      const blob = await downloadCorpExamAssignments({
+        ...filters,
+        examYear: Number(examYear),
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `teamwell-exam-status-${examYear}.xlsx`;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      setNotice("검진 현황 엑셀을 다운로드했습니다.");
+    } catch (error) {
+      setNotice(getErrorMessage(error));
+    }
+  }
+
+  async function updateCommonDueDate() {
+    setWorking(true);
+    setNotice("");
+    try {
+      await patchCorpExamAssignmentDueDates({
+        examYear: Number(examYear),
+        dueOn,
+        excludeAssignmentIds: [...excludedAssignmentIds],
+      });
+      setNotice(`${examYear}년 정기검진 대상의 공통 마감일을 변경했습니다.`);
+      setExcludedAssignmentIds(new Set());
+      setBulkDueDateConfirmOpen(false);
+      refresh();
+    } catch (error) {
+      setNotice(getErrorMessage(error));
+      setBulkDueDateConfirmOpen(false);
+    } finally {
+      setWorking(false);
+    }
+  }
+
+  function toggleExcludedAssignment(assignmentId) {
+    setExcludedAssignmentIds((current) => {
+      const next = new Set(current);
+      if (next.has(assignmentId)) next.delete(assignmentId);
+      else next.add(assignmentId);
+      return next;
+    });
+  }
+
   const columns = [
+    {
+      key: "excludeFromBulkDueDate",
+      header: "제외",
+      render: (item) => (
+        <input
+          type="checkbox"
+          aria-label={`${item.employeeName} 일괄 마감일 변경에서 제외`}
+          checked={excludedAssignmentIds.has(item.assignmentId)}
+          onChange={() => toggleExcludedAssignment(item.assignmentId)}
+        />
+      ),
+    },
     { key: "employeeNo", header: "사번" },
     { key: "employeeName", header: "이름" },
     {
@@ -249,6 +320,7 @@ export default function CorpExamAssignmentsPage() {
               ? [PENDING_CONFIRMATION_OPTION, ...CONFIRMABLE_STATUS_OPTIONS]
               : CONFIRMABLE_STATUS_OPTIONS
           }
+          style={{ minWidth: "7rem" }}
           disabled={working}
           onChange={(event) =>
             updateAttendanceStatus(item.assignmentId, event.target.value)
@@ -261,7 +333,7 @@ export default function CorpExamAssignmentsPage() {
       header: "확정 시각",
       render: (item) =>
         item.completedAt
-          ? new Date(item.completedAt).toLocaleString("ko-KR", {
+          ? new Date(item.completedAt).toLocaleDateString("ko-KR", {
               timeZone: "Asia/Seoul",
             })
           : "-",
@@ -311,12 +383,17 @@ export default function CorpExamAssignmentsPage() {
         description="선택한 연도의 정기검진 대상을 지정하고 직원별 수검 현황과 마감일을 관리합니다."
         breadcrumbs={breadcrumbs}
         actions={
-          <Button
-            onClick={assignTargets}
-            disabled={working || selectedEmployeeIds.size === 0 || !dueOn}
-          >
-            {working ? "처리 중…" : "선택 대상 지정"}
-          </Button>
+          <>
+            <Button variant="secondary" onClick={downloadFilteredAssignments}>
+              엑셀 다운로드
+            </Button>
+            <Button
+              onClick={assignTargets}
+              disabled={working || selectedEmployeeIds.size === 0 || !dueOn}
+            >
+              {working ? "처리 중…" : "선택 대상 지정"}
+            </Button>
+          </>
         }
       />
       {notice && <Alert>{notice}</Alert>}
@@ -380,6 +457,23 @@ export default function CorpExamAssignmentsPage() {
         </p>
       </Card>
       <Card title="정기검진 대상">
+        <Filters>
+          <p>
+            공통 마감일 {dueOn || "미선택"} · 일괄 변경에서 제외할 대상{" "}
+            {excludedAssignmentIds.size}명
+          </p>
+          <Button
+            variant="secondary"
+            disabled={working || !dueOn}
+            onClick={() => setBulkDueDateConfirmOpen(true)}
+          >
+            공통 마감일 일괄 변경
+          </Button>
+        </Filters>
+        <p>
+          일괄 변경은 현재 목록 필터와 관계없이 해당 연도의 재직 임직원 정기검진
+          대상 전체에 적용됩니다.
+        </p>
         <Filters>
           <Input
             aria-label="이름 또는 사번 검색"
@@ -451,6 +545,19 @@ export default function CorpExamAssignmentsPage() {
           />
         )}
       </Card>
+      <ConfirmDialog
+        open={bulkDueDateConfirmOpen}
+        title="공통 마감일을 변경할까요?"
+        onCancel={() => setBulkDueDateConfirmOpen(false)}
+        onConfirm={updateCommonDueDate}
+        confirmLabel="변경"
+        cancelLabel="취소"
+        loading={working}
+      >
+        {examYear}년 정기검진 대상의 마감일을 {dueOn}로 변경합니다. 현재 목록
+        필터와 관계없이 해당 연도 전체 대상에 적용되며, 제외한{" "}
+        {excludedAssignmentIds.size}명은 그대로 둡니다.
+      </ConfirmDialog>
     </>
   );
 }
