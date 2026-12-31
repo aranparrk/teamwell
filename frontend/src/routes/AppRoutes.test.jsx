@@ -198,4 +198,12 @@ describe("보건 담당자 라우트", () => {
     expect(getCorpExamAssignments).toHaveBeenCalledOnce();
     expect(getCorpExamReminderHistory).toHaveBeenCalledOnce();
   });
+
+  it("UT-FE-CORP-033 /corp/employees/upload에서 임직원 엑셀 일괄 등록 화면을 연다", async () => {
+    renderAt("/corp/employees/upload", "COMPANY_ADMIN");
+
+    expect(
+      await screen.findByRole("heading", { name: "임직원 엑셀 일괄 등록" }),
+    ).toBeInTheDocument();
+  });
 });

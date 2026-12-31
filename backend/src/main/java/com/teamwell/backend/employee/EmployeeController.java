@@ -1,17 +1,20 @@
 package com.teamwell.backend.employee;
 
+import java.nio.charset.StandardCharsets;
+
 import com.teamwell.backend.auth.AuthenticatedAccount;
 import com.teamwell.backend.auth.DataResponse;
 import com.teamwell.backend.examsubmission.AttendanceStatus;
-
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
@@ -21,9 +24,11 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 @Tag(name = "임직원 API", description = "임직원 등록, 임직원 목록 조회, 임직원 상세 조회, 임직원 정보 수정, 임직원 퇴사 처리")
 @Validated
@@ -33,6 +38,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class EmployeeController {
 
     private final EmployeeService employeeService;
+    private final EmployeeExcelService employeeExcelService;
     private final EmployeeOffboardingService employeeOffboardingService;
 
     @Operation(summary = "임직원 등록", description = "로그인한 기업에 임직원을 등록하고 올해 정기검진 대상을 생성합니다.")
@@ -96,5 +102,41 @@ public class EmployeeController {
             @Valid @RequestBody EmployeeOffboardingRequest request,
             @AuthenticationPrincipal AuthenticatedAccount principal) {
         return DataResponse.of(employeeOffboardingService.resign(principal, employeeId, request));
+    }
+
+    @Operation(summary = "임직원 엑셀 양식 다운로드", description = "임직원 일괄 등록에 사용할 .xlsx 양식을 내려받습니다.")
+    @ApiResponse(responseCode = "200", description = "엑셀 양식 다운로드")
+    @GetMapping("/template")
+    public ResponseEntity<byte[]> downloadExcelTemplate(
+            @AuthenticationPrincipal AuthenticatedAccount principal) {
+        byte[] workbook = employeeExcelService.createTemplate(principal);
+        ContentDisposition disposition = ContentDisposition.attachment()
+                .filename("teamwell-employee-template.xlsx", StandardCharsets.UTF_8)
+                .build();
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+                .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
+                .body(workbook);
+    }
+
+    @Operation(summary = "임직원 엑셀 등록 전 검증", description = "엑셀 행별 필수값, 형식, 기업 내 사번 중복을 확인합니다.")
+    @PostMapping(value = "/bulk/validation", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public DataResponse<EmployeeExcelValidationResponse> validateExcel(
+            @RequestPart("file") MultipartFile file,
+            @AuthenticationPrincipal AuthenticatedAccount principal) {
+        return DataResponse.of(employeeExcelService.validate(principal, file));
+    }
+
+    @Operation(summary = "임직원 엑셀 일괄 등록", description = "검증 후 정상 행만 등록하고 행별 처리 결과를 반환합니다.")
+    @ApiResponse(responseCode = "201", description = "한 명 이상 등록 완료")
+    @ApiResponse(responseCode = "200", description = "모든 행이 오류여서 등록된 임직원이 없음")
+    @PostMapping(value = "/bulk", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<DataResponse<EmployeeExcelRegistrationResponse>> registerExcel(
+            @RequestPart("file") MultipartFile file,
+            @AuthenticationPrincipal AuthenticatedAccount principal) {
+        EmployeeExcelRegistrationResponse response = employeeExcelService.register(principal, file);
+        HttpStatus status = response.successCount() > 0 ? HttpStatus.CREATED : HttpStatus.OK;
+        return ResponseEntity.status(status).body(DataResponse.of(response));
     }
 }

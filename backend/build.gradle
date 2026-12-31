@@ -49,6 +49,7 @@ dependencies {
     // 결과지 사진을 PDF 1개로 합치기: PDF 만들기, 사진 방향 바로잡기·크기 줄이기
     implementation 'org.apache.pdfbox:pdfbox:3.0.8'
     implementation 'net.coobird:thumbnailator:0.4.21'
+    implementation 'org.apache.poi:poi-ooxml:6.0.1'
 }
 
 tasks.named('test') {

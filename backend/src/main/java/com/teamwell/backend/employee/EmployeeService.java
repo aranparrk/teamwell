@@ -2,8 +2,10 @@ package com.teamwell.backend.employee;
 
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -112,6 +114,19 @@ public class EmployeeService {
         short examYear = (short) LocalDate.now(BUSINESS_ZONE).getYear();
         examAssignmentRepository.save(ExamAssignment.createRegular(employee, examYear));
         return EmployeeResponse.from(employee, null, AttendanceStatus.NOT_EXAMINED);
+    }
+
+    @Transactional(readOnly = true)
+    public Set<String> findActiveEmployeeNos(AuthenticatedAccount principal, Collection<String> employeeNos) {
+        Long companyId = currentCompany(principal).getId();
+        if (employeeNos.isEmpty()) {
+            return Set.of();
+        }
+        return Set.copyOf(employeeRepository.findActiveEmployeeNosByCompanyId(companyId, employeeNos));
+    }
+
+    public void requireCompanyAdmin(AuthenticatedAccount principal) {
+        currentCompany(principal);
     }
 
     /** 로그인한 기업에 속한 임직원 정보를 수정한다. */
