@@ -1,7 +1,6 @@
 package com.teamwell.backend.examsubmission;
 
 import java.net.ConnectException;
-import java.net.http.HttpClient;
 import java.net.http.HttpConnectTimeoutException;
 import java.net.http.HttpTimeoutException;
 import java.time.Duration;
@@ -11,12 +10,13 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
+
+import com.teamwell.backend.global.ai.AiServiceRestClient;
 
 /**
  * 결과지 PDF를 AI 서비스로 보내 읽게 한다. AI 서비스는 우리 서버 안에만 있고, 결과지를 외부로 보내지 않는다.
@@ -28,25 +28,12 @@ public class ExtractionClient {
 
     static final String TIMEOUT = "TIMEOUT";
 
-    private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(3);
-
     private final RestClient restClient;
 
     public ExtractionClient(@Value("${teamwell.ai.base-url}") String baseUrl,
             @Value("${teamwell.ai.service-token}") String serviceToken,
             @Value("${teamwell.extraction.timeout}") Duration timeout) {
-        // uvicorn은 HTTP/1.1만 받는다. JDK 기본값은 HTTP/2 전환을 먼저 시도하므로 고정한다.
-        HttpClient httpClient = HttpClient.newBuilder()
-                .version(HttpClient.Version.HTTP_1_1)
-                .connectTimeout(CONNECT_TIMEOUT)
-                .build();
-        JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(httpClient);
-        requestFactory.setReadTimeout(timeout);
-        this.restClient = RestClient.builder()
-                .baseUrl(baseUrl)
-                .defaultHeader("X-Service-Token", serviceToken)
-                .requestFactory(requestFactory)
-                .build();
+        this.restClient = AiServiceRestClient.create(baseUrl, serviceToken, timeout);
     }
 
     /**
