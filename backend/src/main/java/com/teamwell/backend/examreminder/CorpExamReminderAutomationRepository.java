@@ -16,7 +16,7 @@ class CorpExamReminderAutomationRepository {
         this.jdbc = jdbc;
     }
 
-    List<Long> findCandidates(short examYear, List<LocalDate> dueDates) {
+    List<Long> findCandidates(List<LocalDate> dueDates) {
         if (dueDates.isEmpty()) {
             return List.of();
         }
@@ -24,18 +24,17 @@ class CorpExamReminderAutomationRepository {
                 SELECT a.id
                 FROM exam_assignments a
                   JOIN employees e ON e.id = a.employee_id
-                WHERE a.exam_year = :examYear AND a.exam_type = 'REGULAR' AND a.round_no = 1
+                WHERE a.exam_type = 'REGULAR' AND a.round_no = 1
                   AND a.due_on IN (:dueDates) AND a.attendance_status = 'NOT_EXAMINED'
                   AND e.ended_at IS NULL
                 ORDER BY a.id
                 """)
-                .param("examYear", examYear)
                 .param("dueDates", dueDates)
                 .query(Long.class)
                 .list();
     }
 
-    boolean lockIfEligible(long assignmentId, short examYear, List<LocalDate> dueDates) {
+    boolean lockIfEligible(long assignmentId, List<LocalDate> dueDates) {
         if (dueDates.isEmpty()) {
             return false;
         }
@@ -43,14 +42,13 @@ class CorpExamReminderAutomationRepository {
                 SELECT a.id
                 FROM exam_assignments a
                   JOIN employees e ON e.id = a.employee_id
-                WHERE a.id = :assignmentId AND a.exam_year = :examYear
+                WHERE a.id = :assignmentId
                   AND a.exam_type = 'REGULAR' AND a.round_no = 1
                   AND a.due_on IN (:dueDates) AND a.attendance_status = 'NOT_EXAMINED'
                   AND e.ended_at IS NULL
                 FOR UPDATE
                 """)
                 .param("assignmentId", assignmentId)
-                .param("examYear", examYear)
                 .param("dueDates", dueDates)
                 .query(Long.class)
                 .optional()
@@ -63,12 +61,20 @@ class CorpExamReminderAutomationRepository {
                 FROM notifications n
                   JOIN exam_assignments a ON a.id = n.exam_assignment_id
                 WHERE n.exam_assignment_id = :assignmentId AND n.notification_type = 'EXAM_REMINDER'
+                  AND n.created_by_account_id IS NULL
                   AND a.exam_type = 'REGULAR' AND a.round_no = 1
                   AND n.created_at >= :startUtc AND n.created_at < :endUtc
                 """)
                 .param("assignmentId", assignmentId)
                 .param("startUtc", startUtc)
                 .param("endUtc", endUtc)
+                .query(Long.class)
+                .single() > 0;
+    }
+
+    boolean isHoliday(LocalDate date) {
+        return jdbc.sql("SELECT COUNT(*) FROM holidays WHERE holiday_on = :date")
+                .param("date", date)
                 .query(Long.class)
                 .single() > 0;
     }

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.teamwell.backend.followupdraft.DraftTestBase;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.ZoneId;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -24,7 +25,7 @@ class CorpExamReminderAutomationTest extends DraftTestBase {
         setDueDate(employee2Assignment, today.plusDays(7));
         setDueDate(healthAssignment, today.plusDays(1));
 
-        automationService.sendDailyReminders(today);
+        automationService.processDate(today);
         flush();
 
         assertThat(reminderCount()).isEqualTo(3);
@@ -49,8 +50,11 @@ class CorpExamReminderAutomationTest extends DraftTestBase {
                 + "completed_at = UTC_TIMESTAMP() WHERE id = ?", healthAssignment);
         long excludedAssignment = additionalRegularAssignment(today.plusDays(1));
         jdbc.update("UPDATE exam_assignments SET attendance_status = 'EXCLUDED' WHERE id = ?", excludedAssignment);
+        long pendingAssignment = additionalRegularAssignment(today.plusDays(7));
+        jdbc.update("UPDATE exam_assignments SET attendance_status = 'PENDING_CONFIRMATION', reported_exam_on = ? "
+                + "WHERE id = ?", today, pendingAssignment);
 
-        automationService.sendDailyReminders(today);
+        automationService.processDate(today);
         flush();
 
         assertThat(reminderCount()).isZero();
@@ -64,8 +68,8 @@ class CorpExamReminderAutomationTest extends DraftTestBase {
         setDueDate(employee1Assignment, today.plusDays(1));
         fakeDispatcher.fail = true;
 
-        automationService.sendDailyReminders(today);
-        automationService.sendDailyReminders(today);
+        automationService.processDate(today);
+        automationService.processDate(today);
         flush();
 
         assertThat(reminderCount()).isEqualTo(1);
@@ -73,6 +77,61 @@ class CorpExamReminderAutomationTest extends DraftTestBase {
         assertThat(jdbc.queryForList("SELECT d.delivery_status FROM notification_deliveries d "
                 + "JOIN notifications n ON n.id = d.notification_id WHERE n.exam_assignment_id = ?",
                 String.class, employee1Assignment)).containsExactly("FAILED");
+    }
+
+    @Test
+    @DisplayName("UT-BE-CORP-114 올해가 아닌 검진 연도의 마감 임박 대상도 자동 독려한다")
+    void sendsReminderForPriorExamYear() {
+        LocalDate today = LocalDate.now(SEOUL);
+        setDueDate(employee1Assignment, today.plusDays(1));
+        jdbc.update("UPDATE exam_assignments SET exam_year = ? WHERE id = ?", year - 1, employee1Assignment);
+
+        automationService.processDate(today);
+        flush();
+
+        assertThat(reminderCount()).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT exam_year FROM exam_assignments WHERE id = ?", Integer.class,
+                employee1Assignment)).isEqualTo(year - 1);
+    }
+
+    @Test
+    @DisplayName("UT-BE-CORP-115 주말과 공휴일 독려는 다음 평일에 보내고 마감 후에는 보내지 않는다")
+    void defersReminderToNextBusinessDayAndSkipsPastDueDate() {
+        LocalDate sendDate = LocalDate.of(2027, 1, 4);
+        LocalDate holiday = LocalDate.of(2027, 1, 1);
+        jdbc.update("INSERT INTO holidays (holiday_on, name) VALUES (?, ?)", holiday, "테스트 공휴일");
+        setDueDate(employee1Assignment, LocalDate.of(2027, 1, 15)); // D-14는 공휴일 1월 1일
+        setDueDate(employee2Assignment, LocalDate.of(2027, 1, 3)); // D-1은 토요일, 연기하면 마감 뒤
+
+        automationService.sendDailyReminders(sendDate.atTime(LocalTime.of(8, 59)).atZone(SEOUL).toInstant());
+        assertThat(reminderCount()).isZero();
+        automationService.sendDailyReminders(sendDate.atTime(LocalTime.of(9, 17)).atZone(SEOUL).toInstant());
+        flush();
+
+        assertThat(jdbc.queryForList("SELECT exam_assignment_id FROM notifications "
+                + "WHERE notification_type = 'EXAM_REMINDER'", Long.class))
+                .containsExactly(employee1Assignment);
+        assertThat(fakeDispatcher.calls).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("UT-BE-CORP-116 수동 독려가 같은 날 있어도 자동 독려를 보낸다")
+    void manualReminderDoesNotSuppressAutomaticReminder() {
+        LocalDate today = LocalDate.now(SEOUL);
+        setDueDate(employee1Assignment, today.plusDays(1));
+        jdbc.update("INSERT INTO notifications (exam_assignment_id, created_by_account_id, notification_type, title, body) "
+                + "VALUES (?, ?, 'EXAM_REMINDER', '수동 독려', '검진을 완료해 주세요')",
+                employee1Assignment, accountId(HR_EMAIL));
+
+        automationService.processDate(today);
+        automationService.processDate(today);
+        flush();
+
+        assertThat(reminderCount()).isEqualTo(2);
+        assertThat(fakeDispatcher.calls).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notifications WHERE exam_assignment_id = ? "
+                + "AND notification_type = 'EXAM_REMINDER' AND created_by_account_id IS NULL", Integer.class,
+                employee1Assignment)).isEqualTo(1);
     }
 
     private void setDueDate(long assignmentId, LocalDate dueOn) {

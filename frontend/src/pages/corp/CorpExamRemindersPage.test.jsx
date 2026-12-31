@@ -138,9 +138,9 @@ describe("기업 검진 독려 및 발송 이력", () => {
     );
   });
 
-  it("UT-FE-CORP-035 실패한 알림은 확인 후 재발송한다", async () => {
+  it("UT-FE-CORP-035 재발송 실패 결과는 오류 안내로 표시한다", async () => {
     vi.mocked(retryCorpExamReminder).mockResolvedValue({
-      deliveryStatus: "SENT",
+      deliveryStatus: "FAILED",
     });
     renderPage();
 
@@ -155,6 +155,8 @@ describe("기업 검진 독려 및 발송 이력", () => {
     await waitFor(() =>
       expect(retryCorpExamReminder).toHaveBeenCalledWith(201),
     );
-    expect(await screen.findByText("다시 발송했습니다.")).toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "재발송에 실패했습니다.",
+    );
   });
 });

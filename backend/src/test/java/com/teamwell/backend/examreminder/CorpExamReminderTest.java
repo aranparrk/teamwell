@@ -197,12 +197,17 @@ class CorpExamReminderTest extends FollowUpTestBase {
         jdbc.update("INSERT INTO notification_deliveries (notification_id, delivery_status, failure_reason) "
                 + "VALUES (?, 'FAILED', '이전 발송 실패')", notificationId);
 
-        MvcTestResult result = mvc.post().uri("/api/v1/exam-notifications/" + notificationId + "/deliveries")
+        MvcTestResult result = mvc.post().uri("/api/v1/exam-notifications/" + notificationId + "/resend")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + login(HR_EMAIL))
                 .exchange();
 
-        assertThat(result).hasStatus(HttpStatus.CREATED);
-        assertThat(body(result).path("data").path("deliveryStatus").asString()).isEqualTo("SENT");
+        assertThat(result).hasStatus(HttpStatus.OK);
+        JsonNode response = body(result).path("data");
+        assertThat(response.path("notificationId").longValue()).isEqualTo(notificationId);
+        assertThat(response.path("deliveryStatus").asString()).isEqualTo("SENT");
+        assertThat(response.path("attemptedAt").asString()).endsWith("Z");
+        assertThat(response.path("failureReason").isNull()).isTrue();
+        assertThat(response.size()).isEqualTo(4);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notification_deliveries WHERE notification_id = ?",
                 Integer.class, notificationId)).isEqualTo(2);
     }
@@ -219,7 +224,7 @@ class CorpExamReminderTest extends FollowUpTestBase {
         jdbc.update("INSERT INTO notification_deliveries (notification_id, delivery_status) "
                 + "VALUES (?, 'SENT')", notificationId);
 
-        MvcTestResult result = mvc.post().uri("/api/v1/exam-notifications/" + notificationId + "/deliveries")
+        MvcTestResult result = mvc.post().uri("/api/v1/exam-notifications/" + notificationId + "/resend")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + login(HR_EMAIL))
                 .exchange();
 
@@ -238,7 +243,7 @@ class CorpExamReminderTest extends FollowUpTestBase {
         jdbc.update("INSERT INTO notification_deliveries (notification_id, delivery_status) "
                 + "VALUES (?, 'FAILED')", notificationId);
 
-        MvcTestResult result = mvc.post().uri("/api/v1/exam-notifications/" + notificationId + "/deliveries")
+        MvcTestResult result = mvc.post().uri("/api/v1/exam-notifications/" + notificationId + "/resend")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + login(HR_EMAIL))
                 .exchange();
 

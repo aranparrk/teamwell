@@ -110,7 +110,10 @@ public class CorpExamReminderService {
         DispatchResult result = dispatcher.dispatch(notification);
         deliveryRepository.save(new NotificationDelivery(notificationId, result.status(),
                 truncate(result.failureReason())));
-        return new CorpExamReminderRetryResponse(result.status());
+        CorpExamReminderRepository.DeliveryAttempt attempt = reminderRepository.findLatestDeliveryAttempt(notificationId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.INTERNAL_ERROR));
+        return new CorpExamReminderRetryResponse(attempt.notificationId(), attempt.deliveryStatus(),
+                attempt.attemptedAt(), attempt.failureReason());
     }
 
     @Transactional(readOnly = true)

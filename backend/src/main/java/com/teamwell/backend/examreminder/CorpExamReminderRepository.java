@@ -3,6 +3,7 @@ package com.teamwell.backend.examreminder;
 import com.teamwell.backend.followup.UtcTimes;
 import com.teamwell.backend.notification.DeliveryStatus;
 import com.teamwell.backend.notification.NotificationType;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -12,6 +13,10 @@ import org.springframework.stereotype.Repository;
 /** 검진 독려 대상과 발송 결과를 회사 범위로 조회한다. */
 @Repository
 public class CorpExamReminderRepository {
+
+    record DeliveryAttempt(Long notificationId, DeliveryStatus deliveryStatus, Instant attemptedAt,
+            String failureReason) {
+    }
 
     private static final String HISTORY_FROM = """
             FROM notifications n
@@ -101,6 +106,23 @@ public class CorpExamReminderRepository {
                 """)
                 .param("notificationId", notificationId)
                 .query((rs, rowNum) -> DeliveryStatus.valueOf(rs.getString("delivery_status")))
+                .optional();
+    }
+
+    public Optional<DeliveryAttempt> findLatestDeliveryAttempt(long notificationId) {
+        return jdbc.sql("""
+                SELECT notification_id, delivery_status, attempted_at, failure_reason
+                FROM notification_deliveries
+                WHERE notification_id = :notificationId
+                ORDER BY attempted_at DESC, id DESC
+                LIMIT 1
+                """)
+                .param("notificationId", notificationId)
+                .query((rs, rowNum) -> new DeliveryAttempt(
+                        rs.getLong("notification_id"),
+                        DeliveryStatus.valueOf(rs.getString("delivery_status")),
+                        UtcTimes.toInstant(rs.getObject("attempted_at", LocalDateTime.class)),
+                        rs.getString("failure_reason")))
                 .optional();
     }
 

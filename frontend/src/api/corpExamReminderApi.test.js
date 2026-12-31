@@ -68,11 +68,16 @@ describe("기업 검진 독려 API 함수", () => {
 
   it("UT-FE-CORP-036 실패한 알림 재발송 주소로 요청한다", async () => {
     const calls = [];
-    const result = { deliveryStatus: "SENT" };
+    const result = {
+      notificationId: 201,
+      deliveryStatus: "SENT",
+      attemptedAt: "2026-12-31T00:00:00Z",
+      failureReason: null,
+    };
     client.defaults.adapter = async (config) => {
       calls.push(config);
       return {
-        status: 201,
+        status: 200,
         data: { data: result },
         headers: {},
         config,
@@ -83,6 +88,6 @@ describe("기업 검진 독려 API 함수", () => {
     await expect(retryCorpExamReminder(201)).resolves.toEqual(result);
 
     expect(calls[0].method).toBe("post");
-    expect(calls[0].url).toBe("/exam-notifications/201/deliveries");
+    expect(calls[0].url).toBe("/exam-notifications/201/resend");
   });
 });

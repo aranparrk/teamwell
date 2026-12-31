@@ -99,6 +99,7 @@ export default function CorpExamRemindersPage() {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState(null);
   const [notice, setNotice] = useState("");
+  const [noticeTone, setNoticeTone] = useState("success");
   const [reload, setReload] = useState(0);
 
   useEffect(() => {
@@ -211,6 +212,7 @@ export default function CorpExamRemindersPage() {
   async function handleSend(allNotExamined = false) {
     setSending(true);
     setNotice("");
+    setNoticeTone("success");
     setError(null);
     try {
       const result = await sendCorpExamReminders({
@@ -244,6 +246,7 @@ export default function CorpExamRemindersPage() {
     try {
       const result = await retryCorpExamReminder(retryTarget.notificationId);
       setRetryTarget(null);
+      setNoticeTone(result.deliveryStatus === "SENT" ? "success" : "error");
       setNotice(
         result.deliveryStatus === "SENT"
           ? "다시 발송했습니다."
@@ -272,7 +275,7 @@ export default function CorpExamRemindersPage() {
           />
         </Card>
       )}
-      {notice && <Alert tone="success">{notice}</Alert>}
+      {notice && <Alert tone={noticeTone}>{notice}</Alert>}
 
       <Card title="미수검자 검진 독려">
         <Toolbar>
