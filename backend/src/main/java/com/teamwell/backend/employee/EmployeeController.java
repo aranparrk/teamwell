@@ -129,11 +129,14 @@ public class EmployeeController {
     }
 
     @Operation(summary = "임직원 엑셀 일괄 등록", description = "검증 후 정상 행만 등록하고 행별 처리 결과를 반환합니다.")
-    @ApiResponse(responseCode = "200", description = "일괄 등록 결과")
+    @ApiResponse(responseCode = "201", description = "한 명 이상 등록 완료")
+    @ApiResponse(responseCode = "200", description = "모든 행이 오류여서 등록된 임직원이 없음")
     @PostMapping(value = "/bulk", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public DataResponse<EmployeeExcelRegistrationResponse> registerExcel(
+    public ResponseEntity<DataResponse<EmployeeExcelRegistrationResponse>> registerExcel(
             @RequestPart("file") MultipartFile file,
             @AuthenticationPrincipal AuthenticatedAccount principal) {
-        return DataResponse.of(employeeExcelService.register(principal, file));
+        EmployeeExcelRegistrationResponse response = employeeExcelService.register(principal, file);
+        HttpStatus status = response.successCount() > 0 ? HttpStatus.CREATED : HttpStatus.OK;
+        return ResponseEntity.status(status).body(DataResponse.of(response));
     }
 }

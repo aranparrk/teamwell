@@ -98,7 +98,7 @@ class EmployeeExcelUploadTest extends FollowUpTestBase {
         assertThat(validation.path("errors").get(0).has("message")).isTrue();
 
         MvcTestResult registrationResult = upload("/api/v1/employees/bulk", file, token);
-        assertThat(registrationResult).hasStatus(HttpStatus.OK);
+        assertThat(registrationResult).hasStatus(HttpStatus.CREATED);
         JsonNode registration = body(registrationResult).path("data");
         assertThat(registration.path("totalCount").intValue()).isEqualTo(6);
         assertThat(registration.path("successCount").intValue()).isEqualTo(2);
