@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+import ssl
 from collections.abc import Callable
 
 import httpx2
@@ -143,11 +144,14 @@ def world(monkeypatch: pytest.MonkeyPatch) -> World:
     real_client = httpx2.AsyncClient
     monkeypatch.setattr(sync, "CONTENT_IDS", IDS)
     monkeypatch.setattr(sync, "create_client", lambda uri: FakeClient(world.collection))
-    monkeypatch.setattr(
-        sync.httpx2,
-        "AsyncClient",
-        lambda: real_client(transport=httpx2.MockTransport(world.respond)),
-    )
+
+    def fake_http(verify: ssl.SSLContext) -> httpx2.AsyncClient:
+        # 옛 서버 연결을 허용해도 인증서와 주소 확인은 켜 둔다.
+        assert verify.options & ssl.OP_LEGACY_SERVER_CONNECT
+        assert verify.verify_mode == ssl.CERT_REQUIRED and verify.check_hostname
+        return real_client(transport=httpx2.MockTransport(world.respond))
+
+    monkeypatch.setattr(sync.httpx2, "AsyncClient", fake_http)
     monkeypatch.setattr(openai_client, "embed_documents", world.embed)
     return world
 

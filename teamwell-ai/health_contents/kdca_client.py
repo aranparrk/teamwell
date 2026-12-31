@@ -4,6 +4,7 @@
 """
 
 import logging
+import ssl
 import xml.etree.ElementTree as ElementTree
 from dataclasses import dataclass
 
@@ -27,6 +28,17 @@ class Content:
     content_id: str
     title: str
     sections: list[tuple[str, str]]  # (소제목, 본문)
+
+
+def create_client() -> httpx2.AsyncClient:
+    """질병관리청 요청에만 쓰는 클라이언트를 만든다.
+
+    질병관리청 서버는 안전한 재협상(RFC 5746)을 지원하지 않아 기본 설정으로는 연결되지 않는다.
+    그 확인만 풀고 인증서와 주소 확인은 그대로 한다. 다른 서버에는 쓰지 않는다.
+    """
+    context = ssl.create_default_context()
+    context.options |= ssl.OP_LEGACY_SERVER_CONNECT
+    return httpx2.AsyncClient(verify=context)
 
 
 async def fetch(client: httpx2.AsyncClient, content_id: str, token: str) -> Content:

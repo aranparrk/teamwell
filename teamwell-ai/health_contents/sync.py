@@ -85,7 +85,7 @@ def _store_unavailable(error: Exception) -> SyncUnavailable:
 
 async def _sync_all(settings: Settings, store: HealthContentStore, result: SyncResult) -> None:
     deadline = asyncio.get_running_loop().time() + TOTAL_SECONDS
-    async with httpx2.AsyncClient() as http:
+    async with kdca_client.create_client() as http:
         for content_id in CONTENT_IDS:
             try:
                 async with asyncio.timeout_at(deadline):
