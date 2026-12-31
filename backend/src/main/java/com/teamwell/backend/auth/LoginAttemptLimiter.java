@@ -21,7 +21,9 @@ import org.springframework.stereotype.Component;
 @Component
 public class LoginAttemptLimiter {
 
-    private static final String LOCKED_MESSAGE = "로그인에 여러 번 실패했습니다. 잠시 후 다시 시도해 주세요.";
+    /** 숫자 자리에는 허용 횟수와 잠금 시간(분)이 차례로 들어간다. */
+    static final String LOCKED_MESSAGE = "로그인에 %d번 실패해 %d분 동안 로그인할 수 없습니다. "
+            + "비밀번호를 잊었다면 비밀번호 재설정을 이용해 주세요.";
 
     private final int maxFailures;
     private final Duration lockDuration;
@@ -44,30 +46,50 @@ public class LoginAttemptLimiter {
     }
 
     /**
-     * 비밀번호를 비교하기 전에 실패 한 번으로 먼저 센다. 맞으면 succeed로 지운다.
+     * 비밀번호를 비교하기 전에 실패 한 번으로 먼저 센다. 맞으면 succeed로 지우고, 틀리면 failure가 만든 예외를 던진다.
      *
+     * @return 이번이 몇 번째 시도인지. failure에 그대로 넘긴다
      * @throws BusinessException 429 RATE_LIMITED: 이미 허용 횟수만큼 틀려서 잠긴 이메일
      */
-    public void start(String email) {
-        start(email, LOCKED_MESSAGE);
+    public int start(String email) {
+        return start(email, LOCKED_MESSAGE);
     }
 
     /** 로그인이 아닌 화면에서 비밀번호를 확인할 때 쓴다. 횟수는 로그인과 함께 세고, 잠겼을 때 문구만 바꾼다. */
-    public void start(String email, String lockedMessage) {
+    public int start(String email, String lockedMessage) {
         Instant now = clock.instant();
         failures.values().removeIf(failure -> !now.isBefore(failure.expiresAt()));
-        failures.compute(email, (key, saved) -> {
+        return failures.compute(email, (key, saved) -> {
             int count = saved == null ? 0 : saved.count();
             if (count >= maxFailures) {
-                throw new BusinessException(ErrorCode.RATE_LIMITED, lockedMessage);
+                throw locked(lockedMessage);
             }
             return new Failure(count + 1, now.plus(lockDuration));
-        });
+        }).count();
+    }
+
+    /**
+     * 비밀번호가 틀렸을 때 던질 예외를 만든다. 아직 잠기지 않았으면 문구 뒤에 틀린 횟수를 붙인다. 예: (1/5)
+     *
+     * @param attempt start가 준 값
+     * @return 401 INVALID_CREDENTIALS, 허용 횟수를 채운 마지막 실패면 429 RATE_LIMITED
+     */
+    public BusinessException failure(int attempt, String wrongMessage, String lockedMessage) {
+        if (attempt >= maxFailures) {
+            return locked(lockedMessage);
+        }
+        return new BusinessException(ErrorCode.INVALID_CREDENTIALS,
+                "%s (%d/%d)".formatted(wrongMessage, attempt, maxFailures));
     }
 
     /** 비밀번호가 맞았으면 그동안 틀린 횟수를 지운다. */
     public void succeed(String email) {
         failures.remove(email);
+    }
+
+    private BusinessException locked(String lockedMessage) {
+        return new BusinessException(ErrorCode.RATE_LIMITED,
+                lockedMessage.formatted(maxFailures, lockDuration.toMinutes()));
     }
 
     private record Failure(int count, Instant expiresAt) {

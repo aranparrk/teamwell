@@ -127,7 +127,7 @@ class PasswordChangeTest {
 
         assertThat(change(accessToken, WRONG_PASSWORD, NEW_PASSWORD))
                 .hasStatus(HttpStatus.UNAUTHORIZED).bodyJson().isLenientlyEqualTo("""
-                        {"error": {"code": "INVALID_CREDENTIALS", "message": "현재 비밀번호를 확인해 주세요."}}
+                        {"error": {"code": "INVALID_CREDENTIALS", "message": "현재 비밀번호를 확인해 주세요. (1/5)"}}
                         """);
 
         assertThat(refresh(otherDevice)).hasStatus(HttpStatus.OK);
@@ -135,18 +135,21 @@ class PasswordChangeTest {
     }
 
     @Test
-    @DisplayName("UT-BE-AUTH-114 현재 비밀번호를 5번 틀리면 맞는 비밀번호도 429이고 로그인도 함께 잠긴다")
+    @DisplayName("UT-BE-AUTH-114 현재 비밀번호를 5번째 틀리면 429이고 그 뒤에는 맞는 비밀번호도 막으며 로그인도 함께 잠긴다")
     void tooManyFailuresLocks() {
         String accessToken = accessToken(login(CURRENT_PASSWORD));
-        for (int i = 0; i < 5; i++) {
+        for (int i = 0; i < 4; i++) {
             assertThat(change(accessToken, WRONG_PASSWORD, NEW_PASSWORD)).hasStatus(HttpStatus.UNAUTHORIZED);
         }
 
-        assertThat(change(accessToken, CURRENT_PASSWORD, NEW_PASSWORD))
-                .hasStatus(HttpStatus.TOO_MANY_REQUESTS).bodyJson().isLenientlyEqualTo("""
-                        {"error": {"code": "RATE_LIMITED",
-                                   "message": "비밀번호를 여러 번 틀렸습니다. 잠시 후 다시 시도해 주세요."}}
-                        """);
+        for (String password : new String[] {WRONG_PASSWORD, CURRENT_PASSWORD}) {
+            assertThat(change(accessToken, password, NEW_PASSWORD))
+                    .hasStatus(HttpStatus.TOO_MANY_REQUESTS).bodyJson().isLenientlyEqualTo("""
+                            {"error": {"code": "RATE_LIMITED",
+                                       "message": "%s"}}
+                            """.formatted("비밀번호를 5번 틀려 10분 동안 다시 시도할 수 없습니다. "
+                                    + "비밀번호를 잊었다면 비밀번호 재설정을 이용해 주세요."));
+        }
         assertThat(login(CURRENT_PASSWORD)).hasStatus(HttpStatus.TOO_MANY_REQUESTS);
     }
 
