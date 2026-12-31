@@ -80,6 +80,8 @@ public class SecurityConfig {
                             "/api/v1/auth/google/exchange",
                             "/api/v1/auth/registrations/google").permitAll();  // Google 로그인·가입. 계정 연결은 서비스에서 로그인을 확인한다
                     auth.requestMatchers(HttpMethod.GET, "/api/v1/auth/google/callback").permitAll();  // Google이 브라우저를 돌려보내는 주소
+                    // 브라우저는 WebSocket 연결 요청에 토큰을 붙일 수 없다. 토큰은 연결 뒤 첫 메시지에서 StompAuthInterceptor가 확인한다.
+                    auth.requestMatchers(HttpMethod.GET, WebSocketConfig.ENDPOINT).permitAll();
                     if (local) {
                         // local이 아니면 이 줄이 없으므로 개발용 주소도 "로그인 필요"로 남는다.
                         auth.requestMatchers(DEV_PATH).permitAll();

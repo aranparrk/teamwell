@@ -28,6 +28,8 @@ public class MyNotificationReader {
             FROM notifications n
               LEFT JOIN exam_assignments a ON a.id = n.exam_assignment_id
               LEFT JOIN follow_up_cases c ON c.id = n.follow_up_case_id
+              LEFT JOIN accounts sender_account ON sender_account.id = n.created_by_account_id
+              LEFT JOIN employees sender ON sender.id = sender_account.employee_id
               JOIN (SELECT notification_id, MIN(attempted_at) AS sent_at
                     FROM notification_deliveries WHERE delivery_status = 'SENT'
                     GROUP BY notification_id) s ON s.notification_id = n.id
@@ -52,6 +54,7 @@ public class MyNotificationReader {
     public List<NotificationResponse> findItems(long employeeId, boolean unreadOnly, int page, int size) {
         return jdbc.sql("""
                 SELECT n.id, n.notification_type, n.title, n.body, s.sent_at, n.read_at,
+                       sender.name AS sender_name, sender.department AS sender_department,
                        n.exam_assignment_id, n.follow_up_case_id
                 """ + FROM_MINE + (unreadOnly ? UNREAD : "")
                 + "ORDER BY s.sent_at DESC, n.id DESC LIMIT :limit OFFSET :offset")
@@ -59,7 +62,8 @@ public class MyNotificationReader {
                 .param("limit", size).param("offset", (long) page * size)
                 .query((rs, rowNum) -> new NotificationResponse(rs.getLong("id"),
                         NotificationType.valueOf(rs.getString("notification_type")), rs.getString("title"),
-                        rs.getString("body"), time(rs, "sent_at"), time(rs, "read_at"),
+                        rs.getString("body"), rs.getString("sender_name"), rs.getString("sender_department"),
+                        time(rs, "sent_at"), time(rs, "read_at"),
                         rs.getObject("exam_assignment_id", Long.class),
                         rs.getObject("follow_up_case_id", Long.class)))
                 .list();

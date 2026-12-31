@@ -14,6 +14,9 @@ vi.mock("../api/notificationApi", () => ({
     totalPages: 0,
   })),
 }));
+vi.mock("../api/notificationSocket", () => ({
+  connectNotifications: vi.fn(() => () => {}),
+}));
 vi.mock("../api/authApi", () => ({ getMe: vi.fn() }));
 
 function renderShell(account) {

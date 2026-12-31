@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.List;
 import java.util.Map;
 
+import com.teamwell.backend.notification.NotificationSentEvent;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -16,6 +17,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.event.ApplicationEvents;
+import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,7 +32,11 @@ import tools.jackson.databind.ObjectMapper;
 @AutoConfigureMockMvc
 @ActiveProfiles("local")
 @Transactional
+@RecordApplicationEvents
 class ExamSubmissionReviewTest {
+
+    @Autowired
+    private ApplicationEvents applicationEvents;
 
     @Autowired
     private MockMvcTester mvc;
@@ -113,6 +120,17 @@ class ExamSubmissionReviewTest {
                 "SELECT delivery_status FROM notification_deliveries WHERE notification_id = ?", String.class,
                 notificationId)).isEqualTo("SENT");
         assertThat(notificationCount()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("UT-BE-COMMON-039 반려하면 결과지 주인의 화면에 실시간으로 알릴 신호가 한 번 생긴다")
+    void rejectSignalsRealtimeNotification() {
+        review(submission, """
+                {"action": "REJECTED", "reason": "사유(가짜)"}
+                """);
+
+        assertThat(applicationEvents.stream(NotificationSentEvent.class)).singleElement()
+                .satisfies(event -> assertThat(event.accountId()).isEqualTo(employeeAccountId));
     }
 
     @Test

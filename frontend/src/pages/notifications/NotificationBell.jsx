@@ -10,6 +10,7 @@ import Button from "../../components/form/Button";
 import IconButton from "../../components/form/IconButton";
 import { formatDateTime } from "../me/submission/reviewStatus";
 import { getNotificationPath } from "./getNotificationPath";
+import NotificationPopup from "./NotificationPopup";
 import useMyNotifications from "./useMyNotifications";
 
 const Area = styled.div`
@@ -18,18 +19,24 @@ const Area = styled.div`
 
 const BellButton = styled(IconButton)`
   position: relative;
+`;
 
-  &[data-unread="true"]::after {
-    content: "";
-    position: absolute;
-    inset-block-start: var(--space-xs);
-    inset-inline-end: var(--space-xs);
-    width: var(--space-sm);
-    aspect-ratio: 1;
-    border: 2px solid var(--color-surface);
-    border-radius: var(--radius-full);
-    background: var(--color-error);
-  }
+// 종 그림의 오른쪽 위 모서리에 걸친다. 바탕색 테두리로 종과 숫자를 떼어 놓는다.
+const Count = styled.span`
+  position: absolute;
+  inset-block-start: 1px;
+  inset-inline-start: 58%;
+  min-width: 16px;
+  padding-inline: 4px;
+  border-radius: var(--radius-full);
+  background: var(--color-brand);
+  box-shadow: 0 0 0 2px var(--color-surface);
+  color: var(--color-on-brand);
+  font-size: 10px;
+  font-weight: var(--font-weight-semibold);
+  line-height: 16px;
+  text-align: center;
+  pointer-events: none;
 `;
 
 const Panel = styled.section`
@@ -124,7 +131,13 @@ const Footer = styled.div`
   padding: var(--space-md);
 `;
 
-/** 헤더의 종 아이콘과 내 알림 목록. 안 읽은 알림이 있으면 종에 점이 붙는다. */
+// 부서는 명부에 없을 수 있고, 시스템이 예약해 보낸 알림에는 보낸 담당자가 없다.
+function getSenderLabel({ senderName, senderDepartment }) {
+  if (!senderName) return "자동 알림";
+  return senderDepartment ? `${senderDepartment} ${senderName}` : senderName;
+}
+
+/** 헤더의 종 아이콘과 내 알림 목록. 안 읽은 알림이 있으면 종에 개수가 붙는다. */
 export default function NotificationBell() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
@@ -139,9 +152,11 @@ export default function NotificationBell() {
     hasMore,
     page,
     unreadCount,
+    arrived,
+    dismissArrived,
     load,
     read,
-  } = useMyNotifications(pathname);
+  } = useMyNotifications(pathname, open);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -153,12 +168,14 @@ export default function NotificationBell() {
   }, [open]);
 
   const toggle = () => {
+    dismissArrived();
     if (!open) load();
     setOpen(!open);
   };
 
   const openNotification = (notification) => {
     setOpen(false);
+    dismissArrived();
     read(notification);
     navigate(getNotificationPath(notification));
   };
@@ -180,9 +197,25 @@ export default function NotificationBell() {
         iconSize="menu"
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
-        data-unread={unreadCount > 0}
         onClick={toggle}
       />
+      {/* 개수는 버튼 이름에 이미 있어 화면 낭독기에는 숨긴다. */}
+      {unreadCount > 0 && (
+        <Count aria-hidden="true">
+          {unreadCount > 99 ? "99+" : unreadCount}
+        </Count>
+      )}
+      {/* 화면 낭독기가 새로 뜬 내용을 읽도록 status 자리를 항상 두고 안쪽만 바꾼다. */}
+      <div role="status">
+        {arrived && (
+          <NotificationPopup
+            key={arrived.notificationId}
+            title={arrived.title}
+            onOpen={() => openNotification(arrived)}
+            onDismiss={dismissArrived}
+          />
+        )}
+      </div>
       {open && (
         <Panel id={panelId} aria-label="내 알림">
           <Title>알림</Title>
@@ -207,7 +240,9 @@ export default function NotificationBell() {
                     <Body $clamped={item.type === "FOLLOW_UP_GUIDANCE"}>
                       {item.body}
                     </Body>
-                    <small>{formatDateTime(item.sentAt)}</small>
+                    <small>
+                      {getSenderLabel(item)} · {formatDateTime(item.sentAt)}
+                    </small>
                   </Item>
                 </li>
               ))}

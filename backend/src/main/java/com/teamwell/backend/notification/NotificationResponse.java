@@ -20,6 +20,12 @@ public record NotificationResponse(
         @Schema(description = "본문", example = "예시 본문입니다.")
         String body,
 
+        @Schema(description = "보낸 담당자 이름. 시스템이 자동으로 보냈으면 null", example = "테스트담당자")
+        String senderName,
+
+        @Schema(description = "보낸 담당자 부서. 명부에 부서가 없거나 자동으로 보냈으면 null", example = "예시부서")
+        String senderDepartment,
+
         @Schema(description = "처음 발송에 성공한 시각(UTC)", example = "2026-12-17T05:30:00Z")
         Instant sentAt,
 

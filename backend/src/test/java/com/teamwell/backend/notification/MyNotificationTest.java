@@ -151,6 +151,23 @@ class MyNotificationTest extends FollowUpTestBase {
         assertError(get(URL, employeeToken), HttpStatus.FORBIDDEN, "FORBIDDEN");
     }
 
+    @Test
+    @DisplayName("UT-BE-COMMON-040 보낸 담당자의 이름과 부서를 주고 자동으로 보낸 알림은 둘 다 null이다")
+    void showsSender() {
+        jdbc.update("UPDATE employees SET name = '가짜담당자', department = '가짜부서' "
+                + "WHERE id = (SELECT employee_id FROM accounts WHERE id = ?)", healthAccountId);
+        long automatic = insertExamNotification(employee1Assignment, "SENT", 2);
+        jdbc.update("UPDATE notifications SET created_by_account_id = NULL WHERE id = ?", automatic);
+        insertExamNotification(employee1Assignment, "SENT", 1);
+
+        JsonNode items = data(get(URL, employeeToken)).path("items");
+
+        assertThat(items.get(0).path("senderName").asString()).isEqualTo("가짜담당자");
+        assertThat(items.get(0).path("senderDepartment").asString()).isEqualTo("가짜부서");
+        assertThat(items.get(1).path("senderName").isNull()).isTrue();
+        assertThat(items.get(1).path("senderDepartment").isNull()).isTrue();
+    }
+
     /** 결과지 반려 알림 한 건과 발송 기록 한 줄. */
     private long insertExamNotification(long assignmentId, String deliveryStatus, int sentDaysAgo) {
         jdbc.update("INSERT INTO notifications (exam_assignment_id, created_by_account_id, notification_type, "

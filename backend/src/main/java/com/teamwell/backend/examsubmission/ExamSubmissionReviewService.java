@@ -10,9 +10,11 @@ import com.teamwell.backend.auth.AuthenticatedAccount;
 import com.teamwell.backend.global.error.BusinessException;
 import com.teamwell.backend.global.error.ErrorCode;
 import com.teamwell.backend.notification.DeliveryStatus;
+import com.teamwell.backend.notification.DispatchResult;
 import com.teamwell.backend.notification.Notification;
 import com.teamwell.backend.notification.NotificationDelivery;
 import com.teamwell.backend.notification.NotificationDeliveryRepository;
+import com.teamwell.backend.notification.NotificationDispatcher;
 import com.teamwell.backend.notification.NotificationRepository;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
@@ -35,6 +37,7 @@ public class ExamSubmissionReviewService {
     private final ExamSubmissionJudgmentRepository judgmentRepository;
     private final NotificationRepository notificationRepository;
     private final NotificationDeliveryRepository deliveryRepository;
+    private final NotificationDispatcher dispatcher;
 
     @PersistenceContext
     private EntityManager entityManager;
@@ -45,7 +48,8 @@ public class ExamSubmissionReviewService {
             ExamSubmissionReviewRepository reviewRepository,
             ExamSubmissionJudgmentRepository judgmentRepository,
             NotificationRepository notificationRepository,
-            NotificationDeliveryRepository deliveryRepository) {
+            NotificationDeliveryRepository deliveryRepository,
+            NotificationDispatcher dispatcher) {
         this.examSubmissionService = examSubmissionService;
         this.accountRepository = accountRepository;
         this.submissionRepository = submissionRepository;
@@ -53,6 +57,7 @@ public class ExamSubmissionReviewService {
         this.judgmentRepository = judgmentRepository;
         this.notificationRepository = notificationRepository;
         this.deliveryRepository = deliveryRepository;
+        this.dispatcher = dispatcher;
     }
 
     /**
@@ -89,10 +94,11 @@ public class ExamSubmissionReviewService {
         if (action == ReviewAction.REJECTED) {
             Notification notification = notificationRepository.save(Notification.examRejected(
                     submission.getExamAssignment().getId(), viewer.accountId(), REJECTION_TITLE, reason));
-            // 알림은 저장과 동시에 임직원의 알림 목록에 보인다. 실시간 전송(API-COMMON-003)이 생기면 그 결과로 바꾼다.
-            deliveryRepository.save(new NotificationDelivery(notification.getId(), DeliveryStatus.SENT, null));
+            DispatchResult result = dispatcher.dispatch(notification);
+            deliveryRepository.save(new NotificationDelivery(notification.getId(), result.status(),
+                    result.failureReason()));
             notificationId = notification.getId();
-            deliveryStatus = DeliveryStatus.SENT;
+            deliveryStatus = result.status();
         }
 
         ReviewStatus reviewStatus = ReviewStatus.of(submission.getExtractionStatus(), action);
