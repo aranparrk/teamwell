@@ -187,6 +187,71 @@ class CorpExamReminderTest extends FollowUpTestBase {
         assertThat(items.size()).isZero();
     }
 
+    @Test
+    @DisplayName("UT-BE-CORP-111 가장 최근 발송이 실패한 검진 독려만 다시 보낸다")
+    void retriesLatestFailedReminder() {
+        jdbc.update("INSERT INTO notifications (exam_assignment_id, created_by_account_id, notification_type, title, body) "
+                + "VALUES (?, ?, 'EXAM_REMINDER', '검진 독려', '검진을 완료해 주세요')",
+                employee1Assignment, accountId(HR_EMAIL));
+        long notificationId = lastInsertId();
+        jdbc.update("INSERT INTO notification_deliveries (notification_id, delivery_status, failure_reason) "
+                + "VALUES (?, 'FAILED', '이전 발송 실패')", notificationId);
+
+        MvcTestResult result = mvc.post().uri("/api/v1/exam-notifications/" + notificationId + "/resend")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + login(HR_EMAIL))
+                .exchange();
+
+        assertThat(result).hasStatus(HttpStatus.OK);
+        JsonNode response = body(result).path("data");
+        assertThat(response.path("notificationId").longValue()).isEqualTo(notificationId);
+        assertThat(response.path("deliveryStatus").asString()).isEqualTo("SENT");
+        assertThat(response.path("attemptedAt").asString()).endsWith("Z");
+        assertThat(response.path("failureReason").isNull()).isTrue();
+        assertThat(response.size()).isEqualTo(4);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notification_deliveries WHERE notification_id = ?",
+                Integer.class, notificationId)).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("UT-BE-CORP-112 가장 최근 발송이 실패하지 않았으면 재발송하지 않는다")
+    void rejectsRetryWhenLatestDeliveryIsNotFailed() {
+        jdbc.update("INSERT INTO notifications (exam_assignment_id, created_by_account_id, notification_type, title, body) "
+                + "VALUES (?, ?, 'EXAM_REMINDER', '검진 독려', '검진을 완료해 주세요')",
+                employee1Assignment, accountId(HR_EMAIL));
+        long notificationId = lastInsertId();
+        jdbc.update("INSERT INTO notification_deliveries (notification_id, delivery_status, failure_reason) "
+                + "VALUES (?, 'FAILED', '이전 발송 실패')", notificationId);
+        jdbc.update("INSERT INTO notification_deliveries (notification_id, delivery_status) "
+                + "VALUES (?, 'SENT')", notificationId);
+
+        MvcTestResult result = mvc.post().uri("/api/v1/exam-notifications/" + notificationId + "/resend")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + login(HR_EMAIL))
+                .exchange();
+
+        assertThat(result).hasStatus(HttpStatus.CONFLICT);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notification_deliveries WHERE notification_id = ?",
+                Integer.class, notificationId)).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("UT-BE-CORP-113 다른 회사 알림은 재발송 대상으로 찾을 수 없다")
+    void cannotRetryOtherCompanyReminder() {
+        long otherCompanyAssignment = insertOtherCompanyAssignment();
+        jdbc.update("INSERT INTO notifications (exam_assignment_id, notification_type, title, body) "
+                + "VALUES (?, 'EXAM_REMINDER', '검진 독려', '검진을 완료해 주세요')", otherCompanyAssignment);
+        long notificationId = lastInsertId();
+        jdbc.update("INSERT INTO notification_deliveries (notification_id, delivery_status) "
+                + "VALUES (?, 'FAILED')", notificationId);
+
+        MvcTestResult result = mvc.post().uri("/api/v1/exam-notifications/" + notificationId + "/resend")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + login(HR_EMAIL))
+                .exchange();
+
+        assertThat(result).hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notification_deliveries WHERE notification_id = ?",
+                Integer.class, notificationId)).isEqualTo(1);
+    }
+
     private JsonNode findByNotificationId(JsonNode items, long notificationId) {
         for (JsonNode item : items) {
             if (item.path("notificationId").longValue() == notificationId) {

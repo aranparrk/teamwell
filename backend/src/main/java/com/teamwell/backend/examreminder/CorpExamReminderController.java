@@ -5,6 +5,8 @@ import com.teamwell.backend.auth.DataResponse;
 import com.teamwell.backend.notification.DeliveryStatus;
 import com.teamwell.backend.notification.NotificationType;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
@@ -15,13 +17,14 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** 기업 인사 담당자의 검진 독려 API(API-CORP-018, 019). */
-@Tag(name = "검진 독려 API", description = "검진 독려 알림 발송, 발송 이력 조회")
+/** 기업 인사 담당자의 검진 독려 API(API-CORP-018, 019, 020). */
+@Tag(name = "검진 독려 API", description = "검진 독려 알림 발송, 발송 이력 조회, 실패 알림 재발송")
 @Validated
 @RestController
 @RequestMapping("/api/v1/exam-notifications")
@@ -61,5 +64,18 @@ public class CorpExamReminderController {
             @RequestParam(defaultValue = "10") @Min(1) @Max(100) int size) {
         return DataResponse.of(reminderService.list(principal, employeeId, notificationType, deliveryStatus,
                 startDate, endDate, page, size));
+    }
+
+    @Operation(summary = "실패한 검진 독려 재발송", description = "본인 회사의 정기검진 독려 중 가장 최근 발송이 실패한 알림만 다시 보냅니다.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "재발송 결과와 발송 시각 반환"),
+            @ApiResponse(responseCode = "404", description = "알림을 찾을 수 없음"),
+            @ApiResponse(responseCode = "409", description = "가장 최근 발송이 실패 상태가 아님")
+    })
+    @PostMapping("/{notificationId}/resend")
+    public DataResponse<CorpExamReminderRetryResponse> retry(
+            @AuthenticationPrincipal AuthenticatedAccount principal,
+            @PathVariable Long notificationId) {
+        return DataResponse.of(reminderService.retry(principal, notificationId));
     }
 }
