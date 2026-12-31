@@ -204,7 +204,7 @@ function ConsultationActions({ consultationId, onChanged }) {
 export default function ConsultationSection({
   caseId,
   status,
-  ownRecord,
+  blocked,
   initialConsultations,
 }) {
   const [consultations, setConsultations] = useState(initialConsultations);
@@ -260,7 +260,7 @@ export default function ConsultationSection({
                 </Muted>
               )}
               {consultation.canceledAt && <Muted>취소됨</Muted>}
-              {!ownRecord &&
+              {!blocked &&
                 !consultation.completedAt &&
                 !consultation.canceledAt && (
                   <ConsultationActions
@@ -273,7 +273,7 @@ export default function ConsultationSection({
         </List>
       )}
       {status === "IN_PROGRESS" &&
-        !ownRecord &&
+        !blocked &&
         (registering ? (
           <RegisterForm
             caseId={caseId}

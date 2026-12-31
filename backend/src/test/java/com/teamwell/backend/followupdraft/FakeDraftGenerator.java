@@ -35,12 +35,15 @@ public class FakeDraftGenerator implements DraftGenerator {
     public int calls;
     public DraftGenerationRequest lastRequest;
     public Duration lastTimeout;
+    /** AI가 답하기 전에 일어나는 일을 흉내 낸다. */
+    public Runnable duringGenerate;
 
     public void reset() {
         mode = Mode.SUCCEED;
         calls = 0;
         lastRequest = null;
         lastTimeout = null;
+        duringGenerate = null;
     }
 
     @Override
@@ -48,6 +51,9 @@ public class FakeDraftGenerator implements DraftGenerator {
         calls++;
         lastRequest = request;
         lastTimeout = timeout;
+        if (duringGenerate != null) {
+            duringGenerate.run();
+        }
         return switch (mode) {
             case FAIL -> throw new DraftGenerationException(FAILURE_MARKER);
             case TIME_OUT -> throw new DraftGenerationTimeoutException(FAILURE_MARKER);

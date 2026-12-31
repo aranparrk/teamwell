@@ -28,7 +28,7 @@ export async function getFollowUpCandidates(params) {
  * 담당자(assignedToAccountId)를 비우면 지정한 사람이 맡는다.
  * @param {{ submissionId: number, designationReason: string, assignedToAccountId?: number }} body 사유는 필수, 최대 500자
  * @returns {Promise<{ caseId: number, status: string, designatedAt: string }>}
- * @throws 400 VALIDATION_FAILED, 403 FORBIDDEN(본인 결과지), 404 RESOURCE_NOT_FOUND,
+ * @throws 400 VALIDATION_FAILED, 403 FORBIDDEN(다른 보건 담당자가 있는데 본인 결과지), 404 RESOURCE_NOT_FOUND,
  *   409 DUPLICATE_RESOURCE(이미 대상), 409 INVALID_STATE(승인·최신·정기검진 결과지가 아님)
  */
 export async function createFollowUpCase(body) {

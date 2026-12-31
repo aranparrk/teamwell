@@ -34,7 +34,7 @@ public class FollowUpConsultationController {
 
     @Operation(summary = "상담 일정 등록",
             description = "관리 중인 사후관리 건에 상담 일정을 등록하고 직원에게 상담 알림을 바로 보냅니다.")
-    @ApiResponse(responseCode = "403", description = "보건 담당자 본인의 건 (FORBIDDEN)")
+    @ApiResponse(responseCode = "403", description = "다른 보건 담당자가 있는데 본인 건을 처리함 (FORBIDDEN)")
     @ApiResponse(responseCode = "404", description = "없는 건이거나 다른 기업·퇴사 직원의 건 (RESOURCE_NOT_FOUND)")
     @ApiResponse(responseCode = "409", description = "관리 중이 아닌 건 (INVALID_STATE)")
     @PostMapping("/follow-up-cases/{caseId}/consultations")
@@ -49,7 +49,7 @@ public class FollowUpConsultationController {
 
     @Operation(summary = "상담 완료·취소",
             description = "예정된 상담을 메모와 함께 완료하거나 취소합니다. 되돌릴 수 없습니다.")
-    @ApiResponse(responseCode = "403", description = "보건 담당자 본인의 건 (FORBIDDEN)")
+    @ApiResponse(responseCode = "403", description = "다른 보건 담당자가 있는데 본인 건을 처리함 (FORBIDDEN)")
     @ApiResponse(responseCode = "404", description = "없는 상담이거나 다른 기업·퇴사 직원의 상담 (RESOURCE_NOT_FOUND)")
     @ApiResponse(responseCode = "409", description = "이미 완료·취소된 상담 (INVALID_STATE)")
     @PatchMapping("/follow-up-consultations/{consultationId}")

@@ -9,6 +9,7 @@ import java.time.format.DateTimeFormatter;
 
 import com.teamwell.backend.auth.AuthenticatedAccount;
 import com.teamwell.backend.examsubmission.ExamSubmissionService;
+import com.teamwell.backend.examsubmission.SelfHandlingPolicy;
 import com.teamwell.backend.followup.FollowUpCase;
 import com.teamwell.backend.followup.FollowUpCaseRepository;
 import com.teamwell.backend.followup.FollowUpStatus;
@@ -57,11 +58,13 @@ public class ExamReminderService {
     private final NotificationDeliveryRepository deliveryRepository;
     private final NotificationDispatcher dispatcher;
     private final TransactionTemplate perReminder;
+    private final SelfHandlingPolicy selfHandlingPolicy;
 
     public ExamReminderService(ExamReminderReader reader, ExamSubmissionService examSubmissionService,
             FollowUpCaseRepository caseRepository, NotificationRepository notificationRepository,
             NotificationDeliveryRepository deliveryRepository, NotificationDispatcher dispatcher,
-            PlatformTransactionManager transactionManager) {
+            PlatformTransactionManager transactionManager,
+            SelfHandlingPolicy selfHandlingPolicy) {
         this.reader = reader;
         this.examSubmissionService = examSubmissionService;
         this.caseRepository = caseRepository;
@@ -70,11 +73,12 @@ public class ExamReminderService {
         this.dispatcher = dispatcher;
         this.perReminder = new TransactionTemplate(transactionManager);
         this.perReminder.setIsolationLevel(Isolation.READ_COMMITTED.value());
+        this.selfHandlingPolicy = selfHandlingPolicy;
     }
 
     /**
      * 보건 담당자가 직접 다시 알린다. 검사 순서: 추가검진 확인(404: 없음·다른 기업·퇴사자·추가검진 아님)
-     * → 건 상태(409) → 제출 기한(409) → 이미 제출(409). 반려된 뒤 다시 내지 않은 직원에게는 보낼 수 있다.
+     * → 처리할 수 없는 본인 건(403) → 건 상태(409) → 제출 기한(409) → 이미 제출(409). 반려된 뒤 다시 내지 않은 직원에게는 보낼 수 있다.
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public ExamReminderResponse remind(AuthenticatedAccount principal, Long assignmentId) {
@@ -88,6 +92,7 @@ public class ExamReminderService {
         ExamReminderReader.Target target = reader.find(assignmentId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
 
+        selfHandlingPolicy.requireAllowed(viewer, followUpCase.getEmployee().getId());
         requireInProgress(followUpCase);
         if (target.dueOn() == null || !target.dueOn().isBefore(LocalDate.now(SEOUL))) {
             throw new BusinessException(ErrorCode.INVALID_STATE, "제출 기한이 지난 뒤에 다시 알릴 수 있습니다.");

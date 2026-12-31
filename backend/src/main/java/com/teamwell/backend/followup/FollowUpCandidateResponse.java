@@ -29,5 +29,8 @@ public record FollowUpCandidateResponse(
         List<JudgmentCode> judgments,
 
         @Schema(description = "결과지를 승인한 시각(UTC)", example = "2026-12-17T05:10:00Z")
-        Instant approvedAt) {
+        Instant approvedAt,
+
+        @Schema(description = "보건 담당자 본인의 결과지인지. 혼자일 때만 true인 후보가 나온다", example = "false")
+        boolean ownRecord) {
 }

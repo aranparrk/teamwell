@@ -77,8 +77,9 @@ class FollowUpCaseCreateTest extends FollowUpTestBase {
     }
 
     @Test
-    @DisplayName("UT-BE-HEALTH-061 보건 담당자 본인의 결과지는 403 FORBIDDEN이다")
+    @DisplayName("UT-BE-HEALTH-061 다른 보건 담당자가 있으면 본인 결과지 지정은 403 FORBIDDEN이다")
     void ownRecordIsForbidden() {
+        insertSecondHealthManager(companyId(), "second-health@teamwell.test");
         long submission = insertApprovedSubmission(healthAssignment, healthAccountId, "2026-12-01 01:00:00",
                 "GENERAL_DISEASE_SUSPECTED");
 

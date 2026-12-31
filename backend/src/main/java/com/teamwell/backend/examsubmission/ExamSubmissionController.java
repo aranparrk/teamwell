@@ -117,7 +117,7 @@ public class ExamSubmissionController {
 
     @Operation(summary = "결과지 승인·반려·승인 취소",
             description = "결과지에 승인, 반려, 승인 취소 중 하나를 검수 이력으로 추가하고, 반려하면 임직원에게 알림을 보냅니다.")
-    @ApiResponse(responseCode = "403", description = "보건 담당자 본인의 결과지 (FORBIDDEN)")
+    @ApiResponse(responseCode = "403", description = "다른 보건 담당자가 있는데 본인 건을 처리함 (FORBIDDEN)")
     @ApiResponse(responseCode = "404", description = "없는 결과지이거나 다른 기업·퇴사 직원의 결과지 (RESOURCE_NOT_FOUND)")
     @ApiResponse(responseCode = "409",
             description = "최신 결과지가 아님, 현재 상태에서 할 수 없는 처리, 검진일·판정이 비었는데 입력 없이 승인, 사후관리 지정 후 승인 취소 (INVALID_STATE)")

@@ -8,7 +8,12 @@ import Spinner from "../../../components/feedback/Spinner";
 import Button from "../../../components/form/Button";
 import FormField from "../../../components/form/FormField";
 import Textarea from "../../../components/form/Textarea";
-import { Badge, FollowUpStatus, JudgmentBadges } from "../../components/Badges";
+import {
+  Badge,
+  FollowUpStatus,
+  JudgmentBadges,
+  OwnRecordBadge,
+} from "../../components/Badges";
 import SidePanel from "../../components/SidePanel";
 import {
   Body,
@@ -58,6 +63,7 @@ function DraftEditor({ detail, onSent }) {
   const [notice, setNotice] = useState("");
   const [sending, setSending] = useState(false);
 
+  const blocked = detail.selfHandlingBlocked;
   const dirty = text !== saved.body;
   const reviewed = saved.reviewedAt != null && !dirty;
   const references = detail.sourceReferences ?? [];
@@ -109,7 +115,10 @@ function DraftEditor({ detail, onSent }) {
       <Card>
         <Row $justify="space-between">
           <SectionTitle>{detail.employeeName}</SectionTitle>
-          <FollowUpStatus status={caseStatus} />
+          <Row>
+            {detail.ownRecord && <OwnRecordBadge />}
+            <FollowUpStatus status={caseStatus} />
+          </Row>
         </Row>
         <JudgmentBadges codes={detail.judgments} />
       </Card>
@@ -164,7 +173,7 @@ function DraftEditor({ detail, onSent }) {
             rows={10}
             value={text}
             maxLength={GUIDANCE_BODY_MAX_LENGTH}
-            readOnly={sent}
+            readOnly={sent || blocked}
             disabled={busy}
             onChange={(event) => setText(event.target.value)}
           />
@@ -178,6 +187,11 @@ function DraftEditor({ detail, onSent }) {
         {dirty && !sent && (
           <Muted>고친 내용을 저장하고 검토 완료해야 보낼 수 있어요.</Muted>
         )}
+        {blocked && (
+          <Muted>
+            다른 보건 담당자가 있어 본인 건의 안내는 직접 처리할 수 없어요.
+          </Muted>
+        )}
         {error && <Alert tone="error">{error}</Alert>}
         {notice && <Alert tone="success">{notice}</Alert>}
         <Row>
@@ -185,21 +199,24 @@ function DraftEditor({ detail, onSent }) {
             <>
               <Button
                 variant="secondary"
-                disabled={busy || !dirty}
+                disabled={blocked || busy || !dirty}
                 onClick={() => save(false)}
               >
                 임시 저장
               </Button>
               <Button
                 variant="secondary"
-                disabled={busy || reviewed}
+                disabled={blocked || busy || reviewed}
                 onClick={() => save(true)}
               >
                 검토 완료
               </Button>
             </>
           )}
-          <Button disabled={busy || !reviewed} onClick={() => setSending(true)}>
+          <Button
+            disabled={blocked || busy || !reviewed}
+            onClick={() => setSending(true)}
+          >
             {caseStatus === "PENDING" ? "안내 보내기" : "재안내 보내기"}
           </Button>
         </Row>

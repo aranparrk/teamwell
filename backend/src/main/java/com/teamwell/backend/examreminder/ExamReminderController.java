@@ -31,6 +31,7 @@ public class ExamReminderController {
 
     @Operation(summary = "추가검진 미제출 재안내",
             description = "제출 기한이 지났고 결과지를 내지 않았거나 반려 뒤 다시 내지 않은 직원에게 알림을 바로 보냅니다.")
+    @ApiResponse(responseCode = "403", description = "다른 보건 담당자가 있는데 본인 건을 처리함 (FORBIDDEN)")
     @ApiResponse(responseCode = "404", description = "없는 건, 다른 기업·퇴사 직원의 건, 추가검진이 아닌 건 (RESOURCE_NOT_FOUND)")
     @ApiResponse(responseCode = "409", description = "제출 기한 전, 이미 제출, 관리 중이 아닌 건 (INVALID_STATE)")
     @PostMapping

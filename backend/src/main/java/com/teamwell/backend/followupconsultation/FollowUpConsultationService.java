@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.teamwell.backend.examsubmission.ExamSubmissionService;
+import com.teamwell.backend.examsubmission.SelfHandlingPolicy;
 import com.teamwell.backend.followup.FollowUpCase;
 import com.teamwell.backend.followup.FollowUpCaseRepository;
 import com.teamwell.backend.followup.FollowUpStatus;
@@ -47,21 +48,24 @@ public class FollowUpConsultationService {
     private final NotificationRepository notificationRepository;
     private final NotificationDeliveryRepository deliveryRepository;
     private final NotificationDispatcher dispatcher;
+    private final SelfHandlingPolicy selfHandlingPolicy;
 
     public FollowUpConsultationService(ExamSubmissionService examSubmissionService,
             FollowUpCaseRepository caseRepository, FollowUpConsultationRepository consultationRepository,
             NotificationRepository notificationRepository, NotificationDeliveryRepository deliveryRepository,
-            NotificationDispatcher dispatcher) {
+            NotificationDispatcher dispatcher,
+            SelfHandlingPolicy selfHandlingPolicy) {
         this.examSubmissionService = examSubmissionService;
         this.caseRepository = caseRepository;
         this.consultationRepository = consultationRepository;
         this.notificationRepository = notificationRepository;
         this.deliveryRepository = deliveryRepository;
         this.dispatcher = dispatcher;
+        this.selfHandlingPolicy = selfHandlingPolicy;
     }
 
     /**
-     * 상담 일정 등록. 검사 순서: 건 확인(404) → 본인 건(403) → 관리 중인지(409).
+     * 상담 일정 등록. 검사 순서: 건 확인(404) → 처리할 수 없는 본인 건(403) → 관리 중인지(409).
      * 건 행을 잠그므로 등록하는 순간에 건이 닫히지 않는다. 알림 발송이 실패해도 상담은 남기고 FAILED를 기록한다.
      */
     @Transactional
@@ -70,7 +74,7 @@ public class FollowUpConsultationService {
         ExamSubmissionService.Viewer viewer = examSubmissionService.viewer(principal);
         FollowUpCase followUpCase = caseRepository.findInCompanyForUpdate(caseId, viewer.companyId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
-        requireNotOwnCase(followUpCase, viewer);
+        selfHandlingPolicy.requireAllowed(viewer, followUpCase.getEmployee().getId());
         if (followUpCase.getStatus() != FollowUpStatus.IN_PROGRESS) {
             throw new BusinessException(ErrorCode.INVALID_STATE, "안내를 보낸 관리 중인 건에만 상담을 등록할 수 있습니다.");
         }
@@ -92,7 +96,7 @@ public class FollowUpConsultationService {
                 result.status());
     }
 
-    /** 상담 완료·취소. 검사 순서: 완료 메모(400) → 상담 확인(404) → 본인 건(403) → 이미 닫힌 상담(409). */
+    /** 상담 완료·취소. 검사 순서: 완료 메모(400) → 상담 확인(404) → 처리할 수 없는 본인 건(403) → 이미 닫힌 상담(409). */
     @Transactional
     public ConsultationUpdateResponse update(AuthenticatedAccount principal, Long consultationId,
             ConsultationUpdateRequest request) {
@@ -104,8 +108,9 @@ public class FollowUpConsultationService {
         FollowUpConsultation consultation = consultationRepository
                 .findInCompanyForUpdate(consultationId, viewer.companyId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
-        requireNotOwnCase(caseRepository.findInCompany(consultation.getFollowUpCaseId(), viewer.companyId())
-                .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND)), viewer);
+        FollowUpCase followUpCase = caseRepository.findInCompany(consultation.getFollowUpCaseId(), viewer.companyId())
+                .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
+        selfHandlingPolicy.requireAllowed(viewer, followUpCase.getEmployee().getId());
         if (!consultation.isOpen()) {
             throw new BusinessException(ErrorCode.INVALID_STATE, "이미 완료되었거나 취소된 상담입니다. 새로고침해 주세요.");
         }
@@ -118,12 +123,6 @@ public class FollowUpConsultationService {
         return new ConsultationUpdateResponse(consultation.getId(), request.status(),
                 consultation.getCompletionNote(), UtcTimes.toInstant(consultation.getCompletedAt()),
                 UtcTimes.toInstant(consultation.getCanceledAt()));
-    }
-
-    private void requireNotOwnCase(FollowUpCase followUpCase, ExamSubmissionService.Viewer viewer) {
-        if (followUpCase.getEmployee().getId().equals(viewer.employeeId())) {
-            throw new BusinessException(ErrorCode.FORBIDDEN, "본인의 상담은 직접 처리할 수 없습니다.");
-        }
     }
 
     private String truncate(String reason) {

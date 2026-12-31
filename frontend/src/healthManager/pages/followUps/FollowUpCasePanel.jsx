@@ -12,6 +12,8 @@ import {
   FollowUpStatus,
   JudgmentBadges,
   ReadBadge,
+  OwnRecordBadge,
+  SelfHandledBadge,
 } from "../../components/Badges";
 import ResultItems from "../../components/ResultItems";
 import SidePanel from "../../components/SidePanel";
@@ -98,11 +100,17 @@ function PanelBody({ detail, onClosed, onStale }) {
     additionalExams,
     consultations,
     checklistItems,
+    selfHandlingBlocked: blocked,
   } = detail;
 
   return (
     <Stack $gap="section">
       <Alert>이 창을 열면 근거 결과지의 열람 기록이 남습니다.</Alert>
+      {blocked && (
+        <Alert tone="warning">
+          다른 보건 담당자가 있어 본인 건은 직접 처리할 수 없어요.
+        </Alert>
+      )}
 
       <Card>
         <Row $justify="space-between">
@@ -112,7 +120,11 @@ function PanelBody({ detail, onClosed, onStale }) {
               {employee.employeeNo} · {employee.department ?? "부서 없음"}
             </Muted>
           </div>
-          <FollowUpStatus status={detail.status} />
+          <Row>
+            {detail.ownRecord && <OwnRecordBadge />}
+            {detail.selfHandled && <SelfHandledBadge />}
+            <FollowUpStatus status={detail.status} />
+          </Row>
         </Row>
         <JudgmentBadges codes={detail.judgments} />
       </Card>
@@ -138,11 +150,13 @@ function PanelBody({ detail, onClosed, onStale }) {
             {detail.closureNote ? ` · ${detail.closureNote}` : ""}
           </Muted>
         )}
-        <CloseCaseActions
-          detail={detail}
-          onClosed={onClosed}
-          onStale={onStale}
-        />
+        {!blocked && (
+          <CloseCaseActions
+            detail={detail}
+            onClosed={onClosed}
+            onStale={onStale}
+          />
+        )}
       </Stack>
 
       {detail.items.length > 0 && (
@@ -198,7 +212,7 @@ function PanelBody({ detail, onClosed, onStale }) {
           </li>
         ))}
       </Section>
-      {DRAFTABLE_STATUSES.includes(detail.status) && (
+      {!blocked && DRAFTABLE_STATUSES.includes(detail.status) && (
         <DraftCreateAction caseId={detail.caseId} />
       )}
 
@@ -220,7 +234,9 @@ function PanelBody({ detail, onClosed, onStale }) {
                 <Badge tone="neutral">제출 전</Badge>
               )}
             </Row>
-            <AdditionalExamReminder caseStatus={detail.status} exam={exam} />
+            {!blocked && (
+              <AdditionalExamReminder caseStatus={detail.status} exam={exam} />
+            )}
           </li>
         ))}
       </Section>
@@ -228,7 +244,7 @@ function PanelBody({ detail, onClosed, onStale }) {
       <ConsultationSection
         caseId={detail.caseId}
         status={detail.status}
-        ownRecord={detail.ownRecord}
+        blocked={blocked}
         initialConsultations={consultations}
       />
 

@@ -51,7 +51,7 @@ const renderSection = (props = {}) =>
     <ConsultationSection
       caseId={901}
       status="IN_PROGRESS"
-      ownRecord={false}
+      blocked={false}
       initialConsultations={[]}
       {...props}
     />,
@@ -226,7 +226,7 @@ describe("상담 일정", () => {
     unmount();
 
     renderSection({
-      ownRecord: true,
+      blocked: true,
       initialConsultations: [consultation()],
     });
     expect(screen.queryByRole("button")).not.toBeInTheDocument();

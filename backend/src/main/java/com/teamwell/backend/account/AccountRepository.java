@@ -46,6 +46,13 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
     @EntityGraph(attributePaths = "employee")
     List<Account> findAllByEmployeeIdIn(Collection<Long> employeeIds);
 
+    /** 이 계정 말고 같은 기업에 재직 중이고 비활성이 아닌 보건 담당자가 있는지 확인한다. */
+    @Query("SELECT COUNT(a) > 0 FROM Account a JOIN a.employee e "
+            + "WHERE a.role = com.teamwell.backend.account.AccountRole.HEALTH_MANAGER "
+            + "AND a.disabledAt IS NULL AND e.company.id = :companyId AND e.endedAt IS NULL AND a.id <> :accountId")
+    boolean existsOtherHealthManager(@org.springframework.data.repository.query.Param("companyId") Long companyId,
+            @org.springframework.data.repository.query.Param("accountId") Long accountId);
+
     /** 퇴사할 임직원 계정을 잠근다. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @EntityGraph(attributePaths = "employee")

@@ -48,7 +48,8 @@ export default function CandidateList({ examYear, reloadCount, onDesignated }) {
     <Card>
       <Stack>
         <Alert>
-          본인의 결과지는 후보에 나오지 않아요. 질환의심 판정이 먼저 보여요.
+          다른 보건 담당자가 있으면 본인의 결과지는 후보에 나오지 않아요.
+          질환의심 판정이 먼저 보여요.
         </Alert>
 
         {list.status === "loading" && (
