@@ -17,6 +17,16 @@ import AppRoutes from "../../routes/AppRoutes";
 import ThemeProvider from "../../theme/ThemeProvider";
 
 // 서버를 부르지 않고 내 정보·비밀번호 변경 API 결과를 직접 정한다.
+vi.mock("../../api/notificationApi", () => ({
+  getNotifications: vi.fn(async () => ({
+    items: [],
+    totalCount: 0,
+    totalPages: 0,
+  })),
+}));
+vi.mock("../../api/notificationSocket", () => ({
+  connectNotifications: vi.fn(() => () => {}),
+}));
 vi.mock("../../api/authApi", () => ({
   getMe: vi.fn(),
   changePassword: vi.fn(),

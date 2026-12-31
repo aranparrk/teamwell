@@ -4,11 +4,13 @@ import { Outlet, useLocation, useNavigate } from "react-router";
 import { getMe } from "../api/authApi";
 import { useAuth } from "../auth/AuthContext";
 import {
+  MY_HEALTH_ROLES,
   MY_HEALTH_SWITCH_ROLES,
   ROLE_LABELS,
   getHomePath,
 } from "../auth/roles";
 import AppLayout from "../layouts/AppLayout";
+import NotificationBell from "../pages/notifications/NotificationBell";
 import { MENUS, flattenMenus } from "./menus";
 
 // 지금 주소와 가장 길게 겹치는 메뉴를 "현재 메뉴"로 본다. /corp/employees/3이면 /corp/employees가 켜진다.
@@ -78,6 +80,10 @@ export default function AppShell({ area }) {
     <AppLayout
       userName={me?.name ?? me?.email ?? `계정 ${account.accountId}`}
       roleLabel={ROLE_LABELS[account.role]}
+      // 알림은 직원에게만 간다. 운영자는 직원이 아니라 받을 알림이 없어 종을 보여 주지 않는다.
+      notificationBell={
+        MY_HEALTH_ROLES.includes(account.role) && <NotificationBell />
+      }
       onProfile={() => navigate("/my-page")}
       onLogout={async () => {
         // 서버가 쿠키를 지운 다음 이동해야, 로그인 화면이 남은 쿠키로 다시 로그인되지 않는다.
