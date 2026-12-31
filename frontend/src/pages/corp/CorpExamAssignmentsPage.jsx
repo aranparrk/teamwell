@@ -271,6 +271,7 @@ export default function CorpExamAssignmentsPage() {
       refresh();
     } catch (error) {
       setNotice(getErrorMessage(error));
+      setBulkDueDateConfirmOpen(false);
     } finally {
       setWorking(false);
     }
@@ -319,6 +320,7 @@ export default function CorpExamAssignmentsPage() {
               ? [PENDING_CONFIRMATION_OPTION, ...CONFIRMABLE_STATUS_OPTIONS]
               : CONFIRMABLE_STATUS_OPTIONS
           }
+          style={{ minWidth: "10rem" }}
           disabled={working}
           onChange={(event) =>
             updateAttendanceStatus(item.assignmentId, event.target.value)

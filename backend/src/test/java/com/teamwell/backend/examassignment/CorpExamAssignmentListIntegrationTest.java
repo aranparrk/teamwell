@@ -294,7 +294,7 @@ class CorpExamAssignmentListIntegrationTest {
             assertThat(header.getCell(1).getStringCellValue()).isEqualTo("사번");
             assertThat(header.getCell(2).getStringCellValue()).isEqualTo("부서");
             assertThat(header.getCell(3).getStringCellValue()).isEqualTo("검진 상태");
-            assertThat(header.getCell(4).getStringCellValue()).isEqualTo("검진 완료일");
+            assertThat(header.getCell(4).getStringCellValue()).isEqualTo("완료일");
         }
     }
 
@@ -302,10 +302,29 @@ class CorpExamAssignmentListIntegrationTest {
     @DisplayName("UT-BE-CORP-120 공통 마감일 변경은 제외한 검진 대상을 건너뛴다")
     void skipsExcludedAssignmentWhenChangingCommonDueDate() {
         LocalDate originalDueOn = LocalDate.of(examYear, 11, 30);
+        LocalDate changedDueOn = LocalDate.of(examYear, 12, 31);
         jdbc.update("UPDATE exam_assignments SET due_on = ? WHERE id = ?", originalDueOn, attendanceAssignmentId);
+        String employeeNo = "BULK-" + UUID.randomUUID().toString().substring(0, 8);
+        jdbc.update("INSERT INTO employees (company_id, employee_no, name) VALUES (?, ?, ?)",
+                companyId, employeeNo, "테스트 직원");
+        Long includedEmployeeId = jdbc.queryForObject(
+                "SELECT id FROM employees WHERE company_id = ? AND employee_no = ?", Long.class,
+                companyId, employeeNo);
+        jdbc.update("INSERT INTO exam_assignments (employee_id, exam_year, exam_type, round_no, attendance_status, due_on) "
+                        + "VALUES (?, ?, 'REGULAR', 1, 'NOT_EXAMINED', ?)",
+                includedEmployeeId, examYear, originalDueOn);
+        Long includedAssignmentId = jdbc.queryForObject(
+                "SELECT id FROM exam_assignments WHERE employee_id = ? AND exam_year = ? AND exam_type = 'REGULAR'",
+                Long.class, includedEmployeeId, examYear);
+        Integer expectedUpdatedCount = jdbc.queryForObject("""
+                SELECT COUNT(*) FROM exam_assignments a
+                JOIN employees e ON e.id = a.employee_id
+                WHERE e.company_id = ? AND e.ended_at IS NULL AND a.exam_year = ?
+                  AND a.exam_type = 'REGULAR' AND a.round_no = 1 AND a.id <> ?
+                """, Integer.class, companyId, examYear, attendanceAssignmentId);
         String request = """
-                {"examYear": %d, "dueOn": "%d-12-31", "excludeAssignmentIds": [%d]}
-                """.formatted(examYear, examYear, attendanceAssignmentId);
+                {"examYear": %d, "dueOn": "%s", "excludeAssignmentIds": [%d]}
+                """.formatted(examYear, changedDueOn, attendanceAssignmentId);
 
         MvcTestResult result = mvc.patch().uri("/api/v1/exam-assignments/due-date")
                 .header("Authorization", "Bearer " + companyAdminToken)
@@ -313,9 +332,16 @@ class CorpExamAssignmentListIntegrationTest {
                 .content(request)
                 .exchange();
 
-        assertThat(result).hasStatus(HttpStatus.NO_CONTENT);
+        assertThat(result).hasStatus(HttpStatus.OK);
+        JsonNode data = objectMapper.readTree(result.getResponse().getContentAsByteArray()).path("data");
+        assertThat(data.path("examYear").asInt()).isEqualTo(examYear);
+        assertThat(data.path("dueOn").asString()).isEqualTo(changedDueOn.toString());
+        assertThat(data.path("updatedCount").asInt()).isEqualTo(expectedUpdatedCount);
+        entityManager.flush();
         assertThat(jdbc.queryForObject("SELECT due_on FROM exam_assignments WHERE id = ?", LocalDate.class,
                 attendanceAssignmentId)).isEqualTo(originalDueOn);
+        assertThat(jdbc.queryForObject("SELECT due_on FROM exam_assignments WHERE id = ?", LocalDate.class,
+                includedAssignmentId)).isEqualTo(changedDueOn);
     }
 
     private MvcTestResult confirmAttendance(long assignmentId, String attendanceStatus) {

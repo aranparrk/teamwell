@@ -32,7 +32,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-@Tag(name = "기업 검진 대상 API", description = "기업 정기검진 대상 지정, 목록 조회, 마감일 및 수검 상태 변경")
+@Tag(name = "기업 검진 대상 API", description = "기업 정기검진 대상 지정, 목록 및 엑셀 조회, 마감일 및 수검 상태 변경")
 @Validated
 @RestController
 @RequestMapping("/api/v1/exam-assignments")
@@ -96,11 +96,11 @@ public class CorpExamAssignmentController {
 
     @Operation(summary = "정기검진 공통 마감일 변경", description = "검진 연도의 정기검진 대상 마감일을 한 번에 변경하고 제외 ID는 건너뜁니다.")
     @PatchMapping("/due-date")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void changeDueDateForYear(
+    public DataResponse<CorpExamAssignmentBulkDueDateResponse> changeDueDateForYear(
             @AuthenticationPrincipal AuthenticatedAccount principal,
             @Valid @RequestBody CorpExamAssignmentBulkDueDateRequest request) {
-        service.changeDueDateForYear(principal, request.examYear(), request.dueOn(), request.excludeAssignmentIds());
+        return DataResponse.of(service.changeDueDateForYear(
+                principal, request.examYear(), request.dueOn(), request.excludeAssignmentIds()));
     }
 
     @Operation(summary = "검진 대상 마감일 변경", description = "같은 기업 정기검진 대상의 마감일을 변경합니다.")

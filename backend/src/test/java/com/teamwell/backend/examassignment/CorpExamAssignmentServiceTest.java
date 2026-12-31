@@ -194,13 +194,15 @@ class CorpExamAssignmentServiceTest {
         ExamAssignment excluded = mock(ExamAssignment.class);
         when(included.getId()).thenReturn(101L);
         when(excluded.getId()).thenReturn(102L);
-        when(assignmentRepository.searchRegularByCompany(COMPANY_ID, (short) 2027, ExamType.REGULAR, null))
+        when(assignmentRepository.findRegularForCompanyYearForUpdate(COMPANY_ID, (short) 2027, ExamType.REGULAR))
                 .thenReturn(List.of(included, excluded));
 
-        int updatedCount = service.changeDueDateForYear(PRINCIPAL, 2027, LocalDate.of(2027, 12, 31),
+        CorpExamAssignmentBulkDueDateResponse response = service.changeDueDateForYear(
+                PRINCIPAL, 2027, LocalDate.of(2027, 12, 31),
                 List.of(102L));
 
-        assertThat(updatedCount).isEqualTo(1);
+        assertThat(response).isEqualTo(
+                new CorpExamAssignmentBulkDueDateResponse(2027, LocalDate.of(2027, 12, 31), 1));
         verify(included).changeDueOn(LocalDate.of(2027, 12, 31));
         verify(excluded, never()).changeDueOn(org.mockito.ArgumentMatchers.any());
     }

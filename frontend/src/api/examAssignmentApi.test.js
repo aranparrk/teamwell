@@ -129,16 +129,25 @@ describe("기업 검진 현황 API 함수", () => {
 
   it("UT-FE-CORP-038 제외 ID와 함께 공통 마감일을 변경한다", async () => {
     let sent;
+    const result = { examYear: 2027, dueOn: "2027-12-31", updatedCount: 3 };
     client.defaults.adapter = async (config) => {
       sent = config;
-      return { status: 204, statusText: "", headers: {}, config, data: "" };
+      return {
+        status: 200,
+        statusText: "",
+        headers: {},
+        config,
+        data: { data: result },
+      };
     };
 
-    await patchCorpExamAssignmentDueDates({
-      examYear: 2027,
-      dueOn: "2027-12-31",
-      excludeAssignmentIds: [71],
-    });
+    await expect(
+      patchCorpExamAssignmentDueDates({
+        examYear: 2027,
+        dueOn: "2027-12-31",
+        excludeAssignmentIds: [71],
+      }),
+    ).resolves.toEqual(result);
 
     expect(sent.method).toBe("patch");
     expect(sent.url).toBe("/exam-assignments/due-date");

@@ -5,6 +5,7 @@ import com.teamwell.backend.global.error.BusinessException;
 import com.teamwell.backend.global.error.ErrorCode;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.time.ZoneId;
 import java.util.List;
 import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.Row;
@@ -17,7 +18,8 @@ import org.springframework.stereotype.Service;
 @Service
 public class CorpExamAssignmentExcelService {
 
-    private static final List<String> HEADERS = List.of("이름", "사번", "부서", "검진 상태", "검진 완료일");
+    private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
+    private static final List<String> HEADERS = List.of("이름", "사번", "부서", "검진 상태", "완료일");
 
     public byte[] createWorkbook(List<CorpExamAssignmentListItemResponse> assignments) {
         try (Workbook workbook = new XSSFWorkbook(); ByteArrayOutputStream output = new ByteArrayOutputStream()) {
@@ -36,8 +38,8 @@ public class CorpExamAssignmentExcelService {
                 row.createCell(3, CellType.STRING).setCellValue(statusLabel(assignment.attendanceStatus()));
                 row.createCell(4, CellType.STRING).setCellValue(
                         assignment.attendanceStatus() == AttendanceStatus.COMPLETED
-                                && assignment.reportedExamOn() != null
-                                        ? assignment.reportedExamOn().toString() : "");
+                                && assignment.completedAt() != null
+                                        ? assignment.completedAt().atZone(SEOUL).toLocalDate().toString() : "");
             }
             workbook.write(output);
             return output.toByteArray();

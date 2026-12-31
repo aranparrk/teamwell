@@ -96,12 +96,13 @@ public class CorpExamAssignmentService {
     }
 
     @Transactional
-    public int changeDueDateForYear(AuthenticatedAccount principal, int examYear, LocalDate dueOn,
+    public CorpExamAssignmentBulkDueDateResponse changeDueDateForYear(AuthenticatedAccount principal, int examYear,
+            LocalDate dueOn,
             List<Long> excludeAssignmentIds) {
         Long companyId = currentCompanyId(principal);
         short year = (short) examYear;
-        List<ExamAssignment> assignments = assignmentRepository.searchRegularByCompany(
-                companyId, year, ExamType.REGULAR, null);
+        List<ExamAssignment> assignments = assignmentRepository.findRegularForCompanyYearForUpdate(
+                companyId, year, ExamType.REGULAR);
         java.util.Set<Long> excludedIds = excludeAssignmentIds == null
                 ? java.util.Set.of() : new java.util.HashSet<>(excludeAssignmentIds);
         int updatedCount = 0;
@@ -111,7 +112,7 @@ public class CorpExamAssignmentService {
                 updatedCount++;
             }
         }
-        return updatedCount;
+        return new CorpExamAssignmentBulkDueDateResponse(examYear, dueOn, updatedCount);
     }
 
     private List<CorpExamAssignmentListItemResponse> findMatchedAssignments(AuthenticatedAccount principal,

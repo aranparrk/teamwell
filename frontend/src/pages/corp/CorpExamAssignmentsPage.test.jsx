@@ -219,6 +219,17 @@ describe("CORP-07 검진 대상 관리", () => {
     expect(pendingOption).toBeDisabled();
   });
 
+  it("UT-FE-CORP-040 1440px 화면에서 수검 상태 선택 칸에 한글이 보일 너비를 둔다", async () => {
+    window.innerWidth = 1440;
+    renderPage();
+
+    const status = await screen.findByRole("combobox", {
+      name: "홍길동 수검 상태",
+    });
+    expect(status.style.minWidth).toBe("10rem");
+    expect(status).toHaveDisplayValue("미수검");
+  });
+
   it("UT-FE-CORP-039 제외 대상을 확인한 뒤 공통 마감일을 일괄 변경한다", async () => {
     const user = userEvent.setup();
     renderPage();
@@ -247,5 +258,24 @@ describe("CORP-07 검진 대상 관리", () => {
     expect(
       await screen.findByText(/공통 마감일을 변경했습니다/),
     ).toBeInTheDocument();
+  });
+
+  it("UT-FE-CORP-041 일괄 마감일 변경이 실패하면 확인 창을 닫고 오류를 보여준다", async () => {
+    const user = userEvent.setup();
+    patchCorpExamAssignmentDueDates.mockRejectedValue({
+      response: { data: { error: { message: "마감일 변경에 실패했습니다." } } },
+    });
+    renderPage();
+    await screen.findByText("홍길동");
+    await user.type(screen.getByLabelText("공통 마감일"), "2027-12-31");
+    await user.click(
+      screen.getByRole("button", { name: "공통 마감일 일괄 변경" }),
+    );
+    await user.click(screen.getByRole("button", { name: "변경" }));
+
+    expect(
+      await screen.findByText("마감일 변경에 실패했습니다."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 });

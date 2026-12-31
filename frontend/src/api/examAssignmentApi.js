@@ -40,7 +40,8 @@ export async function downloadCorpExamAssignments(params = {}) {
 
 /** 검진 연도의 정기검진 대상 마감일을 일괄 변경한다(API-CORP-022). */
 export async function patchCorpExamAssignmentDueDates(request) {
-  await client.patch("/exam-assignments/due-date", request);
+  const response = await client.patch("/exam-assignments/due-date", request);
+  return response.data.data;
 }
 
 /**
