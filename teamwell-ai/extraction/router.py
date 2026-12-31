@@ -1,12 +1,9 @@
 """결과지 PDF를 받아 읽은 결과를 돌려주는 내부 주소. Spring Boot만 부른다."""
 
-import hmac
-import os
 import time
 from datetime import datetime, timedelta, timezone
-from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.concurrency import run_in_threadpool
 
 from extraction import ocr_engine
@@ -14,6 +11,7 @@ from extraction.parser import parse
 from extraction.pdf_reader import PdfReadError, read_words
 from extraction.photo_reader import clean, read_photo
 from extraction.schemas import ExtractionResponse
+from security import verify_service_token
 
 MAX_PDF_BYTES = 10_485_760
 PDF_SIGNATURE = b"%PDF-"
@@ -21,18 +19,6 @@ PDF_SIGNATURE = b"%PDF-"
 SEOUL = timezone(timedelta(hours=9))
 
 router = APIRouter(prefix="/internal")
-
-
-def verify_service_token(
-    x_service_token: Annotated[str | None, Header()] = None,
-) -> None:
-    """토큰 설정이 없으면 503, 헤더가 다르면 401."""
-    expected = os.environ.get("AI_SERVICE_TOKEN", "")
-    if not expected:
-        raise HTTPException(status_code=503, detail="AI_SERVICE_TOKEN이 설정되지 않았습니다.")
-    # 문자열끼리 비교하면 한글 등이 왔을 때 오류가 나므로 bytes로 비교한다.
-    if not hmac.compare_digest((x_service_token or "").encode(), expected.encode()):
-        raise HTTPException(status_code=401, detail="서비스 토큰이 올바르지 않습니다.")
 
 
 @router.post("/extractions", dependencies=[Depends(verify_service_token)])
