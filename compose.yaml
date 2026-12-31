@@ -26,6 +26,10 @@ services:
     environment:
       AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:-}
       OCR_ENABLED: ${OCR_ENABLED:-false}
+      RAG_ENGINE: ${RAG_ENGINE:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      MONGODB_URI: ${MONGODB_URI:-}
+      KDCA_API_TOKEN: ${KDCA_API_TOKEN:-}
     develop:
       watch:
         - action: sync+restart
@@ -34,6 +38,18 @@ services:
         - action: sync+restart
           path: ./teamwell-ai/extraction
           target: /app/extraction
+        - action: sync+restart
+          path: ./teamwell-ai/settings.py
+          target: /app/settings.py
+        - action: sync+restart
+          path: ./teamwell-ai/security.py
+          target: /app/security.py
+        - action: sync+restart
+          path: ./teamwell-ai/openai_client.py
+          target: /app/openai_client.py
+        - action: sync+restart
+          path: ./teamwell-ai/health_contents
+          target: /app/health_contents
 
   backend:
     build: ./backend
@@ -56,6 +72,8 @@ services:
       SOLAPI_SENDER_NUMBER: ${SOLAPI_SENDER_NUMBER:-}
       AI_SERVICE_URL: http://ai-service:8000
       AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:-}
+      # 빈 값이 넘어가면 서버가 켜지지 않아, 비어 있으면 -(끔)를 넣는다.
+      HEALTH_CONTENT_SYNC_CRON: ${HEALTH_CONTENT_SYNC_CRON:--}
     volumes:
       - pdf-data:/data/pdfs
     depends_on:
