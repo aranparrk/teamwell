@@ -7,6 +7,8 @@ import com.teamwell.backend.account.Account;
 import com.teamwell.backend.followup.FollowUpCase;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -21,7 +23,7 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 /**
- * AI가 쓴 안내문 초안 한 개(follow_up_drafts). AI 원본(generatedBody)은 바꾸지 않고,
+ * 안내문 초안 한 개(follow_up_drafts). AI가 썼거나 기본 문장에서 직접 쓰기 시작한 것이다. 원본(generatedBody)은 바꾸지 않고,
  * 보건 담당자가 고친 글은 editedBody에 따로 저장한다. 검토 완료 여부는 reviewedAt이 있는지로 안다.
  */
 @Entity
@@ -37,6 +39,10 @@ public class FollowUpDraft {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "follow_up_case_id", nullable = false)
     private FollowUpCase followUpCase;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "draft_source", nullable = false)
+    private DraftSource source;
 
     @Column(name = "ai_summary", columnDefinition = "text")
     private String aiSummary;
@@ -63,9 +69,10 @@ public class FollowUpDraft {
     @Column(name = "reviewed_at")
     private LocalDateTime reviewedAt;
 
-    private FollowUpDraft(FollowUpCase followUpCase, String aiSummary, String generatedBody,
+    private FollowUpDraft(FollowUpCase followUpCase, DraftSource source, String aiSummary, String generatedBody,
             String sourceReferences) {
         this.followUpCase = followUpCase;
+        this.source = source;
         this.aiSummary = aiSummary;
         this.generatedBody = generatedBody;
         this.sourceReferences = sourceReferences;
@@ -75,7 +82,12 @@ public class FollowUpDraft {
     /** AI가 만든 결과를 새 초안으로 만든다. */
     public static FollowUpDraft generated(FollowUpCase followUpCase, String aiSummary, String generatedBody,
             String sourceReferences) {
-        return new FollowUpDraft(followUpCase, aiSummary, generatedBody, sourceReferences);
+        return new FollowUpDraft(followUpCase, DraftSource.AI, aiSummary, generatedBody, sourceReferences);
+    }
+
+    /** 보건 담당자가 직접 쓰기 시작한 안내문. 요약과 참고 근거는 없고, 기본 문장이 원본이 된다. */
+    public static FollowUpDraft manual(FollowUpCase followUpCase, String templateBody) {
+        return new FollowUpDraft(followUpCase, DraftSource.MANUAL, null, templateBody, null);
     }
 
     /** 고친 글을 저장한다. null이면 수정본을 지워 AI 원본을 쓰게 한다. AI 원본은 건드리지 않는다. */

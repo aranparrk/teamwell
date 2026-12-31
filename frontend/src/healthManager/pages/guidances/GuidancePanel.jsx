@@ -19,15 +19,20 @@ import {
   Stack,
 } from "../../components/ui";
 import { formatSubmittedAt } from "../examResults/examResultLabels";
-import { canRetryGuidance, getRetryBlockedReason } from "./guidanceLabels";
+import {
+  canResendGuidance,
+  canRetryGuidance,
+  getRetryBlockedReason,
+} from "./guidanceLabels";
 
-function GuidanceDetail({ detail, onRetry }) {
+function GuidanceDetail({ detail, onRetry, onResend }) {
   const sent = detail.deliveries.some(
     ({ deliveryStatus }) => deliveryStatus === "SENT",
   );
   const item = {
     deliveryStatus: sent ? "SENT" : "FAILED",
     caseStatus: detail.caseStatus,
+    draftId: detail.draftId,
   };
   const blocked = detail.selfHandlingBlocked;
   const blockedReason = blocked
@@ -104,6 +109,25 @@ function GuidanceDetail({ detail, onRetry }) {
           </Row>
         </Stack>
       )}
+
+      {sent && (
+        <Stack $gap="sm">
+          {blocked && <Muted>{blockedReason}</Muted>}
+          {detail.caseStatus !== "IN_PROGRESS" && (
+            <Muted>
+              완료되었거나 지정이 취소된 사후관리 건이라 재안내할 수 없어요.
+            </Muted>
+          )}
+          <Row>
+            <Button
+              disabled={blocked || !canResendGuidance(item)}
+              onClick={() => onResend(detail.draftId)}
+            >
+              재안내하기
+            </Button>
+          </Row>
+        </Stack>
+      )}
     </Stack>
   );
 }
@@ -117,6 +141,7 @@ export default function GuidancePanel({
   onRetryLoad,
   onClose,
   onRetry,
+  onResend,
 }) {
   return (
     <SidePanel
@@ -135,7 +160,11 @@ export default function GuidancePanel({
         />
       )}
       {state.status === "ready" && (
-        <GuidanceDetail detail={state.data} onRetry={onRetry} />
+        <GuidanceDetail
+          detail={state.data}
+          onRetry={onRetry}
+          onResend={onResend}
+        />
       )}
     </SidePanel>
   );

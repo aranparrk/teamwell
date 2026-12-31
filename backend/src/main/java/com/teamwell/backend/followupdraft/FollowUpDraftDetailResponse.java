@@ -54,5 +54,8 @@ public record FollowUpDraftDetailResponse(
         boolean ownRecord,
 
         @Schema(description = "true면 본인 건인데 다른 보건 담당자가 있어 처리할 수 없다", example = "false")
-        boolean selfHandlingBlocked) {
+        boolean selfHandlingBlocked,
+
+        @Schema(description = "AI(AI 초안) 또는 MANUAL(직접 작성)", example = "AI")
+        DraftSource source) {
 }

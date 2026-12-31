@@ -96,7 +96,7 @@ public class FollowUpGuidanceHistoryService {
         return new FollowUpGuidanceDetailResponse(row.notificationId(), row.caseId(), row.caseStatus(),
                 row.employeeName(), row.title(), row.body(), row.createdByName(),
                 reader.findDeliveries(notificationId), row.readAt(), row.employeeId().equals(viewer.employeeId()),
-                selfHandlingPolicy.isBlocked(viewer, row.employeeId()), row.selfHandled());
+                selfHandlingPolicy.isBlocked(viewer, row.employeeId()), row.selfHandled(), row.draftId());
     }
 
     private LocalDateTime startOfDayUtc(LocalDate date) {

@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { useNavigate } from "react-router";
 import styled from "styled-components";
 import Alert from "../../../components/feedback/Alert";
@@ -6,7 +5,6 @@ import ErrorState from "../../../components/feedback/ErrorState";
 import Spinner from "../../../components/feedback/Spinner";
 import Button from "../../../components/form/Button";
 import { getErrorMessage } from "../../../api/errorMessage";
-import { createFollowUpDraft } from "../../../api/followUpDraftApi";
 import {
   Badge,
   FollowUpStatus,
@@ -34,7 +32,8 @@ import {
 import AdditionalExamReminder from "./AdditionalExamReminder";
 import CloseCaseActions from "./CloseCaseActions";
 import ConsultationSection from "./ConsultationSection";
-import { DELIVERY_STATUSES } from "./followUpLabels";
+import DraftCreateActions from "./DraftCreateActions";
+import { DELIVERY_STATUSES, DRAFT_SOURCES } from "./followUpLabels";
 
 const List = styled.ul`
   display: grid;
@@ -58,40 +57,6 @@ function Section({ title, empty, items, children }) {
 // 완료·취소된 건에는 안내를 보낼 수 없어서 초안도 만들 수 없다.
 const DRAFTABLE_STATUSES = ["PENDING", "IN_PROGRESS"];
 
-/**
- * "AI 초안 만들기". AI가 답할 때까지 최대 1분 걸리니 기다리는 동안 버튼을 막고,
- * 만들어지면 검토 화면으로 보낸다. 실패하면 서버 문구(예: AI 서비스 오류 503)를 그대로 보여 준다.
- */
-function DraftCreateAction({ caseId }) {
-  const navigate = useNavigate();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-
-  const create = async () => {
-    setBusy(true);
-    setError("");
-    try {
-      await createFollowUpDraft(caseId);
-      navigate(PATHS.AI_REVIEW);
-    } catch (requestError) {
-      setError(getErrorMessage(requestError));
-      setBusy(false);
-    }
-  };
-
-  return (
-    <Stack $gap="sm">
-      <Row>
-        <Button disabled={busy} onClick={create}>
-          AI 초안 만들기
-        </Button>
-        {busy && <Muted>AI가 초안을 만들고 있어요. 최대 1분 걸려요.</Muted>}
-      </Row>
-      {error && <Alert tone="error">{error}</Alert>}
-    </Stack>
-  );
-}
-
 function PanelBody({ detail, onClosed, onStale }) {
   const {
     employee,
@@ -102,6 +67,7 @@ function PanelBody({ detail, onClosed, onStale }) {
     checklistItems,
     selfHandlingBlocked: blocked,
   } = detail;
+  const navigate = useNavigate();
 
   return (
     <Stack $gap="section">
@@ -204,16 +170,31 @@ function PanelBody({ detail, onClosed, onStale }) {
       <Section title="안내문 초안" empty="만든 초안이 없어요." items={drafts}>
         {drafts.map((draft) => (
           <li key={draft.draftId}>
-            <Muted>
-              {formatSubmittedAt(draft.createdAt)} 작성 ·{" "}
-              {draft.reviewedAt ? "검토 완료" : "검토 전"} ·{" "}
-              {draft.sent ? "발송함" : "아직 안 보냄"}
-            </Muted>
+            <Row $justify="space-between">
+              <Muted>
+                {formatSubmittedAt(draft.createdAt)} 작성 ·{" "}
+                {DRAFT_SOURCES[draft.source]} ·{" "}
+                {draft.reviewedAt ? "검토 완료" : "검토 전"} ·{" "}
+                {draft.sent ? "발송함" : "아직 안 보냄"}
+              </Muted>
+              <Button
+                size="sm"
+                variant="outline"
+                aria-label={`${formatSubmittedAt(draft.createdAt)} 작성 안내문 열기`}
+                onClick={() =>
+                  navigate(PATHS.AI_REVIEW, {
+                    state: { draftId: draft.draftId },
+                  })
+                }
+              >
+                열기
+              </Button>
+            </Row>
           </li>
         ))}
       </Section>
       {!blocked && DRAFTABLE_STATUSES.includes(detail.status) && (
-        <DraftCreateAction caseId={detail.caseId} />
+        <DraftCreateActions caseId={detail.caseId} />
       )}
 
       <Section

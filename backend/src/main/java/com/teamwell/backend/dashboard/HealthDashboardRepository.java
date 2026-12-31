@@ -1,5 +1,6 @@
 package com.teamwell.backend.dashboard;
 
+import com.teamwell.backend.followupguidance.FollowUpGuidanceReader;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -81,15 +82,16 @@ public class HealthDashboardRepository {
     public long countUnreadGuidancesSentBefore(long companyId, short examYear, LocalDateTime cutoff) {
         return jdbc.sql("""
                 SELECT COUNT(*) FROM notifications n
+                  JOIN (SELECT notification_id, MIN(attempted_at) AS sent_at
+                        FROM notification_deliveries WHERE delivery_status = 'SENT'
+                        GROUP BY notification_id) s ON s.notification_id = n.id
                   JOIN follow_up_cases c ON c.id = n.follow_up_case_id
                   JOIN employees e ON e.id = c.employee_id
                   JOIN exam_assignments a ON a.id = c.exam_assignment_id
                 WHERE e.company_id = :companyId AND e.ended_at IS NULL AND a.exam_year = :examYear
                   AND n.notification_type = 'FOLLOW_UP_GUIDANCE' AND n.read_at IS NULL
-                  AND c.status <> 'CANCELED'
-                  AND (SELECT MIN(nd.attempted_at) FROM notification_deliveries nd
-                        WHERE nd.notification_id = n.id AND nd.delivery_status = 'SENT') <= :cutoff
-                """)
+                  AND s.sent_at <= :cutoff
+                """ + FollowUpGuidanceReader.LATEST_IN_PROGRESS_CONDITION)
                 .param("companyId", companyId).param("examYear", examYear).param("cutoff", cutoff)
                 .query(Long.class).single();
     }

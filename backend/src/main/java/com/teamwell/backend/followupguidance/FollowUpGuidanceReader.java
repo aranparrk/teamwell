@@ -37,8 +37,24 @@ public class FollowUpGuidanceReader {
     /** 상세 한 건의 본체. 열람 기록을 남길 때 쓰는 직원·결과지 ID를 함께 담는다. */
     public record DetailRow(Long notificationId, Long caseId, FollowUpStatus caseStatus, Long employeeId,
             String employeeName, String title, String body, String createdByName, Instant readAt,
-            Long examSubmissionId, boolean selfHandled) {
+            Long examSubmissionId, boolean selfHandled, Long draftId) {
     }
+
+    /**
+     * "7일 넘게 안 읽음"에서 쓰는 조건. 같은 사후관리 건에서 마지막으로 성공한 안내만, 관리 중인 건만 센다.
+     * 재안내하면 옛 안내는 빠진다. 마지막은 처음 성공한 시각으로 정하고, 같으면 알림 번호가 큰 쪽이다.
+     * 바깥 쿼리에 n(notifications), c(follow_up_cases), s(알림별 첫 성공 시각 sent_at)가 있어야 한다.
+     */
+    public static final String LATEST_IN_PROGRESS_CONDITION = """
+             AND c.status = 'IN_PROGRESS' AND NOT EXISTS (
+                SELECT 1 FROM notifications later
+                  JOIN (SELECT notification_id, MIN(attempted_at) AS sent_at
+                        FROM notification_deliveries WHERE delivery_status = 'SENT'
+                        GROUP BY notification_id) ls ON ls.notification_id = later.id
+                WHERE later.follow_up_case_id = n.follow_up_case_id
+                  AND later.notification_type = 'FOLLOW_UP_GUIDANCE'
+                  AND (ls.sent_at > s.sent_at OR (ls.sent_at = s.sent_at AND later.id > n.id)))
+            """;
 
     private static final String FROM_AND_BASE_WHERE = """
             FROM notifications n
@@ -122,7 +138,7 @@ public class FollowUpGuidanceReader {
         params.put("limit", size);
         params.put("offset", (long) page * size);
         return jdbc.sql("""
-                SELECT n.id, n.follow_up_case_id, c.status, e.name, n.title, n.read_at, s.sent_at
+                SELECT n.id, n.follow_up_case_id, c.status, e.name, n.title, n.read_at, s.sent_at, n.follow_up_draft_id
                 """ + FROM_AND_BASE_WHERE + where + """
                 ORDER BY n.created_at DESC, n.id DESC
                 LIMIT :limit OFFSET :offset
@@ -135,7 +151,7 @@ public class FollowUpGuidanceReader {
     /** 사후관리 안내 알림 한 건의 본체. 없거나 사후관리 안내가 아니거나 다른 기업·퇴사자면 비어 있다. */
     public Optional<DetailRow> findDetail(long companyId, long notificationId) {
         return jdbc.sql("""
-                SELECT n.id, n.follow_up_case_id, c.status, c.exam_submission_id, e.id AS employee_id, e.name,
+                SELECT n.id, n.follow_up_case_id, n.follow_up_draft_id, c.status, c.exam_submission_id, e.id AS employee_id, e.name,
                        n.title, n.body, n.read_at, ce.name AS created_by_name,
                        COALESCE(ca.employee_id = e.id, FALSE) AS self_handled
                 FROM notifications n
@@ -151,7 +167,8 @@ public class FollowUpGuidanceReader {
                         FollowUpStatus.valueOf(rs.getString("status")), rs.getLong("employee_id"),
                         rs.getString("name"), rs.getString("title"), rs.getString("body"),
                         rs.getString("created_by_name"), toInstant(rs, "read_at"),
-                        rs.getLong("exam_submission_id"), rs.getBoolean("self_handled")))
+                        rs.getLong("exam_submission_id"), rs.getBoolean("self_handled"),
+                        rs.getObject("follow_up_draft_id", Long.class)))
                 .optional();
     }
 
@@ -182,6 +199,7 @@ public class FollowUpGuidanceReader {
         }
         if (filter.unreadOver7Days()) {
             sql.append(" AND s.sent_at IS NOT NULL AND n.read_at IS NULL AND s.sent_at <= :unreadCutoffUtc\n");
+            sql.append(LATEST_IN_PROGRESS_CONDITION);
             params.put("unreadCutoffUtc", filter.unreadCutoffUtc());
         }
         if (filter.deliveryStatus() == DeliveryStatus.SENT) {
@@ -201,7 +219,8 @@ public class FollowUpGuidanceReader {
         Instant sentAt = toInstant(rs, "sent_at");
         return new FollowUpGuidanceListItemResponse(rs.getLong("id"), rs.getLong("follow_up_case_id"),
                 FollowUpStatus.valueOf(rs.getString("status")), rs.getString("name"), rs.getString("title"),
-                sentAt == null ? DeliveryStatus.FAILED : DeliveryStatus.SENT, sentAt, toInstant(rs, "read_at"));
+                sentAt == null ? DeliveryStatus.FAILED : DeliveryStatus.SENT, sentAt, toInstant(rs, "read_at"),
+                rs.getObject("follow_up_draft_id", Long.class));
     }
 
     private Instant toInstant(ResultSet rs, String column) throws SQLException {

@@ -2,6 +2,7 @@ package com.teamwell.backend.followupdraft;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 import com.teamwell.backend.followup.UtcTimes;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -51,7 +52,7 @@ public class FollowUpDraftReader {
 
         JdbcClient.StatementSpec countSpec = jdbc.sql("SELECT COUNT(*) " + from).param("companyId", companyId);
         JdbcClient.StatementSpec listSpec = jdbc.sql("SELECT d.id AS draft_id, c.id AS case_id, e.name AS employee_name, "
-                + "d.created_at, d.reviewed_at, CASE WHEN " + SENT_CONDITION + " THEN 1 ELSE 0 END AS sent "
+                + "d.created_at, d.reviewed_at, d.draft_source, CASE WHEN " + SENT_CONDITION + " THEN 1 ELSE 0 END AS sent "
                 + from + " ORDER BY d.created_at DESC, d.id DESC LIMIT :size OFFSET :offset")
                 .param("companyId", companyId).param("size", size).param("offset", (long) page * size);
         if (caseId != null) {
@@ -65,9 +66,19 @@ public class FollowUpDraftReader {
                         rs.getString("employee_name"),
                         UtcTimes.toInstant(rs.getObject("created_at", LocalDateTime.class)),
                         UtcTimes.toInstant(rs.getObject("reviewed_at", LocalDateTime.class)),
-                        rs.getInt("sent") == 1))
+                        rs.getInt("sent") == 1,
+                        DraftSource.valueOf(rs.getString("draft_source"))))
                 .list();
         return new Page(items, totalCount);
+    }
+
+    /** 아직 발송에 성공한 적 없는 직접 작성 안내문. 여러 개면 가장 최근 것. */
+    public Optional<Long> findUnsentManualDraftId(long caseId) {
+        return jdbc.sql("SELECT d.id FROM follow_up_drafts d "
+                + "WHERE d.follow_up_case_id = :caseId AND d.draft_source = 'MANUAL' AND NOT " + SENT_CONDITION
+                + " ORDER BY d.id DESC LIMIT 1")
+                .param("caseId", caseId)
+                .query(Long.class).optional();
     }
 
     /** 이 초안으로 보낸 안내가 한 번이라도 성공했는지. */

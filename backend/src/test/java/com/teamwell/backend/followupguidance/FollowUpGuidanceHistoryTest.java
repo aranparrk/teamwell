@@ -114,7 +114,7 @@ class FollowUpGuidanceHistoryTest extends DraftTestBase {
     void filters() {
         long caseId = openCase("IN_PROGRESS");
         long other = insertApprovedCase(employee2Assignment, employee2Id, employee2AccountId, "IN_PROGRESS");
-        long readOne = guidance(caseId, 3, 3, true);
+        long readOne = guidance(caseId, 10, 10, true);
         long oldUnread = guidance(caseId, 9, 9, false);
         long freshUnread = guidance(other, 1, 1, false);
         long failed = guidance(other, 0, null, false);
@@ -122,7 +122,7 @@ class FollowUpGuidanceHistoryTest extends DraftTestBase {
         assertThat(ids(data(get(LIST + "?readStatus=READ")))).containsExactly(readOne);
         assertThat(ids(data(get(LIST + "?readStatus=UNREAD")))).containsExactly(freshUnread, oldUnread);
         assertThat(ids(data(get(LIST + "?deliveryStatus=FAILED")))).containsExactly(failed);
-        assertThat(ids(data(get(LIST + "?deliveryStatus=SENT")))).containsExactly(freshUnread, readOne, oldUnread);
+        assertThat(ids(data(get(LIST + "?deliveryStatus=SENT")))).containsExactly(freshUnread, oldUnread, readOne);
         assertThat(ids(data(get(LIST + "?unreadOver7Days=true")))).containsExactly(oldUnread);
 
         String employeeNo = jdbc.queryForObject("SELECT employee_no FROM employees WHERE id = ?", String.class,
@@ -249,6 +249,34 @@ class FollowUpGuidanceHistoryTest extends DraftTestBase {
             assertThat(errorCode(result)).isEqualTo("RESOURCE_NOT_FOUND");
         }
         assertThat(totalAccessLogCount()).isEqualTo(logsBefore);
+    }
+
+    @Test
+    @DisplayName("UT-BE-HEALTH-253 목록과 상세는 다시 열 안내문 번호(draftId)를 준다")
+    void listAndDetailGiveDraftId() {
+        long notificationId = guidance(openCase("IN_PROGRESS"), 1, 1, false);
+        long draftId = jdbc.queryForObject("SELECT follow_up_draft_id FROM notifications WHERE id = ?", Long.class,
+                notificationId);
+
+        assertThat(data(get(LIST)).path("items").get(0).path("draftId").longValue()).isEqualTo(draftId);
+        assertThat(data(get(LIST + "/" + notificationId)).path("draftId").longValue()).isEqualTo(draftId);
+    }
+
+    @Test
+    @DisplayName("UT-BE-HEALTH-254 7일 미열람은 건마다 마지막 성공 안내만 보고 끝난 건은 뺀다")
+    void unreadOver7DaysUsesLatestSentOfOpenCases() {
+        long resent = openCase("IN_PROGRESS");
+        guidance(resent, 20, 20, false);                      // 뒤에 다시 보냈으므로 빠진다
+        guidance(resent, 1, 1, false);
+        long retried = insertApprovedCase(employee2Assignment, employee2Id, employee2AccountId, "IN_PROGRESS");
+        long lateRetry = guidance(retried, 15, 8, false);     // 늦게 재시도해 성공한 것이 마지막 안내다
+        guidance(retried, 10, 9, false);
+        long hrId = employeeId(HR_EMAIL);
+        guidance(insertApprovedCase(regularAssignment(hrId), hrId, accountId(HR_EMAIL), "COMPLETED"), 9, 9, false);
+
+        assertThat(ids(data(get(LIST + "?unreadOver7Days=true")))).containsExactly(lateRetry);
+        assertThat(data(get("/api/v1/dashboards/health?examYear=" + year)).path("unreadOver7DaysCount").longValue())
+                .isEqualTo(1);
     }
 
     private java.util.List<Long> ids(JsonNode data) {

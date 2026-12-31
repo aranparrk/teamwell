@@ -27,6 +27,10 @@ public final class FollowUpJudgments {
         return judgments.stream().anyMatch(SUSPECTED::contains);
     }
 
+    public static boolean isUnderTreatment(Collection<JudgmentCode> judgments) {
+        return judgments.contains(JudgmentCode.UNDER_TREATMENT);
+    }
+
     public static boolean hasTarget(Collection<JudgmentCode> judgments) {
         return judgments.stream().anyMatch(TARGETS::contains);
     }

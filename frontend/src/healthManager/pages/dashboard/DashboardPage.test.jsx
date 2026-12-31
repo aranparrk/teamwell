@@ -142,3 +142,17 @@ describe("보건관리 대시보드 화면", () => {
     expect(await screen.findByText("정기검진 대상자")).toBeInTheDocument();
   });
 });
+
+describe("다시 안내 링크", () => {
+  it("UT-FE-HEALTH-136 고른 검진 연도의 1월 1일부터 7일 미열람만 보는 주소로 간다", async () => {
+    vi.mocked(getHealthDashboard).mockResolvedValue(dashboard());
+
+    renderPage();
+
+    const link = await screen.findByRole("link", { name: "다시 안내" });
+    expect(link).toHaveAttribute(
+      "href",
+      `/health/guidance?unreadOver7Days=true&from=${new Date().getFullYear()}-01-01`,
+    );
+  });
+});

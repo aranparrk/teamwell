@@ -32,7 +32,7 @@ function formatRate(rate) {
   return rate == null ? "-" : Math.round(rate * 100);
 }
 
-function DashboardBody({ data }) {
+function DashboardBody({ data, examYear }) {
   const statusCounts = COUNTED_FOLLOW_UP_STATUSES.map((status) => ({
     status,
     label: FOLLOW_UP_STATUSES[status].label,
@@ -91,11 +91,15 @@ function DashboardBody({ data }) {
               <span>
                 안내 후 7일이 지나도 안 읽은 직원 {data.unreadOver7DaysCount}건
               </span>
-              <TextLink to={PATHS.GUIDANCE}>다시 안내</TextLink>
+              <TextLink
+                to={`${PATHS.GUIDANCE}?unreadOver7Days=true&from=${examYear}-01-01`}
+              >
+                다시 안내
+              </TextLink>
             </Row>
             <Muted>
-              퇴사한 직원은 숫자에 들어가지 않아요. 7일은 안내를 처음 보낸
-              날부터 세요.
+              퇴사한 직원은 숫자에 들어가지 않아요. 7일은 마지막으로 보낸
+              안내부터 세요.
             </Muted>
           </Stack>
         </Card>
@@ -163,7 +167,9 @@ export default function DashboardPage() {
           }}
         />
       )}
-      {state.status === "ready" && <DashboardBody data={state.data} />}
+      {state.status === "ready" && (
+        <DashboardBody data={state.data} examYear={examYear} />
+      )}
     </Stack>
   );
 }

@@ -2,6 +2,7 @@ import DataTable from "../../../components/display/DataTable";
 import { Badge } from "../../components/Badges";
 import { NameButton } from "../../components/ui";
 import { formatSubmittedAt } from "../examResults/examResultLabels";
+import { DRAFT_SOURCES } from "../followUps/followUpLabels";
 
 const getColumns = (onSelect) => [
   {
@@ -17,6 +18,11 @@ const getColumns = (onSelect) => [
     key: "createdAt",
     header: "초안 만든 시각",
     render: ({ createdAt }) => formatSubmittedAt(createdAt),
+  },
+  {
+    key: "source",
+    header: "작성",
+    render: ({ source }) => DRAFT_SOURCES[source],
   },
   {
     key: "review",

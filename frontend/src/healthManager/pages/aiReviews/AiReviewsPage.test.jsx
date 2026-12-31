@@ -1,5 +1,7 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { StrictMode } from "react";
+import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   getFollowUpDraft,
@@ -84,6 +86,14 @@ const serverError = (status, code, message) => ({
 
 const REVIEWED_AT = "2026-12-17T05:28:00Z";
 
+const renderPage = (entry = "/health/ai-reviews", wrapper) =>
+  render(
+    <MemoryRouter initialEntries={[entry]}>
+      <AiReviewsPage />
+    </MemoryRouter>,
+    { wrapper },
+  );
+
 // 목록 표에도 같은 배지 글자가 있어서, 상세 창 안에서만 찾는다.
 const panel = () =>
   within(screen.getByRole("dialog", { name: "안내 초안 검토" }));
@@ -99,7 +109,7 @@ async function openSendModal(user, detailOverrides = {}) {
   vi.mocked(getFollowUpDraft).mockResolvedValue(
     draftDetail({ reviewedAt: REVIEWED_AT, ...detailOverrides }),
   );
-  render(<AiReviewsPage />);
+  renderPage();
   await openDraft(user);
   const sendButton = screen.getByRole("button", { name: /^(재)?안내 보내기$/ });
   await user.click(sendButton);
@@ -108,7 +118,7 @@ async function openSendModal(user, detailOverrides = {}) {
 
 describe("AI 분석 및 검토 화면 목록", () => {
   it("UT-FE-HEALTH-057 보내지 않은 초안을 이름·검토 상태와 함께 보여 주고 미발송 조건으로 부른다", async () => {
-    render(<AiReviewsPage />);
+    renderPage();
 
     const table = await screen.findByRole("region", { name: "안내 초안 목록" });
     expect(within(table).getByText("테스트직원일")).toBeInTheDocument();
@@ -124,7 +134,7 @@ describe("AI 분석 및 검토 화면 목록", () => {
   it("UT-FE-HEALTH-058 초안이 없으면 빈 목록 안내를 보여 준다", async () => {
     vi.mocked(getFollowUpDrafts).mockResolvedValue(draftPage([]));
 
-    render(<AiReviewsPage />);
+    renderPage();
 
     expect(
       await screen.findByText("아직 검토할 안내 초안이 없어요."),
@@ -137,7 +147,7 @@ describe("AI 분석 및 검토 화면 목록", () => {
     );
     const user = userEvent.setup();
 
-    render(<AiReviewsPage />);
+    renderPage();
 
     expect(
       await screen.findByText("접근 권한이 없습니다."),
@@ -151,7 +161,7 @@ describe("안내 초안 상세 창", () => {
   it("UT-FE-HEALTH-060 이름을 누르면 상세를 한 번만 불러와 소견·AI 요약·원본·참고 근거를 보여 주고 열람 기록 안내를 함께 보인다", async () => {
     const user = userEvent.setup();
 
-    render(<AiReviewsPage />);
+    renderPage();
     const textbox = await openDraft(user);
 
     expect(getFollowUpDraft).toHaveBeenCalledTimes(1);
@@ -174,7 +184,7 @@ describe("안내 초안 상세 창", () => {
     );
     const user = userEvent.setup();
 
-    render(<AiReviewsPage />);
+    renderPage();
     await user.click(
       await screen.findByRole("button", { name: "테스트직원일" }),
     );
@@ -196,7 +206,7 @@ describe("초안 저장·검토 완료", () => {
     });
     const user = userEvent.setup();
 
-    render(<AiReviewsPage />);
+    renderPage();
     const textbox = await openDraft(user);
     // 고치기 전에는 임시 저장을 할 수 없다.
     expect(screen.getByRole("button", { name: "임시 저장" })).toBeDisabled();
@@ -220,7 +230,7 @@ describe("초안 저장·검토 완료", () => {
     });
     const user = userEvent.setup();
 
-    render(<AiReviewsPage />);
+    renderPage();
     await openDraft(user);
     await user.click(screen.getByRole("button", { name: "검토 완료" }));
 
@@ -244,7 +254,7 @@ describe("초안 저장·검토 완료", () => {
     });
     const user = userEvent.setup();
 
-    render(<AiReviewsPage />);
+    renderPage();
     const textbox = await openDraft(user);
     expect(screen.getByRole("button", { name: "안내 보내기" })).toBeEnabled();
     // 검토 완료 상태에서는 "검토 완료" 버튼이 막혀 있다.
@@ -265,7 +275,7 @@ describe("초안 저장·검토 완료", () => {
   it("UT-FE-HEALTH-065 검토 완료 전에는 안내 보내기 버튼이 막혀 있다", async () => {
     const user = userEvent.setup();
 
-    render(<AiReviewsPage />);
+    renderPage();
     await openDraft(user);
 
     expect(screen.getByRole("button", { name: "안내 보내기" })).toBeDisabled();
@@ -281,7 +291,7 @@ describe("초안 저장·검토 완료", () => {
     );
     const user = userEvent.setup();
 
-    render(<AiReviewsPage />);
+    renderPage();
     const textbox = await openDraft(user);
 
     expect(textbox).toHaveAttribute("readonly");
@@ -299,7 +309,7 @@ describe("초안 저장·검토 완료", () => {
     });
     const user = userEvent.setup();
 
-    render(<AiReviewsPage />);
+    renderPage();
     const textbox = await openDraft(user);
     await user.clear(textbox);
     await user.type(textbox, "수정한 안내문(가짜)");
@@ -325,7 +335,7 @@ describe("초안 저장·검토 완료", () => {
     });
     const user = userEvent.setup();
 
-    render(<AiReviewsPage />);
+    renderPage();
     const textbox = await openDraft(user);
     expect(textbox).toHaveValue("임시 저장한 글(가짜)");
     await user.click(screen.getByRole("button", { name: "검토 완료" }));
@@ -354,6 +364,13 @@ describe("안내 보내기 창", () => {
 
     // 유질환자만: 체크 해제
     dialog = await openSendModal(user, { judgments: ["UNDER_TREATMENT"] });
+    expect(within(dialog).getByRole("checkbox")).not.toBeChecked();
+    cleanupRender();
+
+    // 질환의심과 유질환자가 함께면 체크 해제
+    dialog = await openSendModal(user, {
+      judgments: ["GENERAL_DISEASE_SUSPECTED", "UNDER_TREATMENT"],
+    });
     expect(within(dialog).getByRole("checkbox")).not.toBeChecked();
     cleanupRender();
 
@@ -482,3 +499,54 @@ describe("안내 보내기 창", () => {
 function cleanupRender() {
   document.body.innerHTML = "";
 }
+
+describe("직접 작성한 안내문과 바로 열기", () => {
+  it("UT-FE-HEALTH-133 다른 화면에서 넘겨받은 안내문은 상세를 한 번만 불러와 바로 연다", async () => {
+    // StrictMode는 effect를 두 번 실행하므로, 열람 기록이 두 번 남지 않는지 함께 본다.
+    renderPage(
+      { pathname: "/health/ai-reviews", state: { draftId: 1001 } },
+      StrictMode,
+    );
+
+    expect(
+      await screen.findByRole("textbox", { name: "안내문" }),
+    ).toBeInTheDocument();
+    expect(getFollowUpDraft).toHaveBeenCalledTimes(1);
+    expect(getFollowUpDraft).toHaveBeenCalledWith(1001);
+  });
+
+  it("UT-FE-HEALTH-134 직접 작성한 글은 직접 작성 표시를 보이고 AI 요약·참고 근거·AI 원본을 숨긴다", async () => {
+    vi.mocked(getFollowUpDraft).mockResolvedValue(
+      draftDetail({ source: "MANUAL", aiSummary: null }),
+    );
+    const user = userEvent.setup();
+    renderPage();
+
+    await openDraft(user);
+
+    expect(panel().getByText("직접 작성")).toBeInTheDocument();
+    for (const title of ["AI 요약", "참고 근거", "AI 원본 안내문"]) {
+      expect(panel().queryByText(title)).toBeNull();
+    }
+  });
+
+  it("UT-FE-HEALTH-135 완료된 건의 안내문은 읽기만 되고 저장·검토·보내기 버튼이 없다", async () => {
+    vi.mocked(getFollowUpDraft).mockResolvedValue(
+      draftDetail({
+        caseStatus: "COMPLETED",
+        reviewedAt: REVIEWED_AT,
+        sent: true,
+      }),
+    );
+    const user = userEvent.setup();
+    renderPage();
+
+    const textbox = await openDraft(user);
+
+    expect(textbox).toHaveAttribute("readonly");
+    expect(panel().getByText(/안내를 보낼 수 없어요/)).toBeInTheDocument();
+    expect(
+      panel().queryByRole("button", { name: /보내기|임시 저장|검토 완료/ }),
+    ).toBeNull();
+  });
+});

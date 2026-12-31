@@ -14,6 +14,20 @@ export async function createFollowUpDraft(caseId) {
 }
 
 /**
+ * 직접 작성 안내문 만들기(POST /api/v1/follow-up-cases/{caseId}/manual-drafts). AI를 부르지 않는다.
+ * 안 보낸 직접 작성 안내문이 있으면 새로 만들지 않고 그 번호를 준다.
+ * @param {number} caseId 사후관리 건 번호
+ * @returns {Promise<{ draftId: number }>}
+ * @throws 403 FORBIDDEN, 404 RESOURCE_NOT_FOUND, 409 INVALID_STATE(완료·취소된 건, 판정 없음)
+ */
+export async function createManualFollowUpDraft(caseId) {
+  const response = await client.post(
+    `/follow-up-cases/${caseId}/manual-drafts`,
+  );
+  return response.data.data;
+}
+
+/**
  * 안내 초안 목록(API-HEALTH-012, GET /api/v1/follow-up-drafts). 목록을 열어도 열람 기록은 남지 않는다.
  * unsent가 true면 발송에 성공한 적 없는 초안 중 안내 전·관리 중 건의 것만 준다.
  * @param {{ unsent?: boolean, caseId?: number, page?: number, size?: number }} params

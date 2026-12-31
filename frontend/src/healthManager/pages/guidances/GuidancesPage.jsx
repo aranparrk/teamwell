@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router";
 import styled from "styled-components";
 import { getErrorMessage } from "../../../api/errorMessage";
 import {
@@ -18,6 +19,7 @@ import SelectField from "../../components/SelectField";
 import SummaryCards from "../../components/SummaryCards";
 import { Card, Muted, Row, Stack } from "../../components/ui";
 import { formatDate } from "../../rules";
+import { PATHS } from "../../paths";
 import { PAGE_SIZE } from "../examResults/examResultLabels";
 import GuidancePanel from "./GuidancePanel";
 import GuidanceTable from "./GuidanceTable";
@@ -43,6 +45,16 @@ const INITIAL_FILTERS = {
   unreadOver7Days: false,
 };
 
+// 대시보드의 "다시 안내"처럼 주소로 넘겨받은 조건. 처음 한 번만 쓰고, 형식이 틀린 날짜는 버린다.
+function getInitialFilters(params) {
+  const from = params.get("from") ?? "";
+  return {
+    ...INITIAL_FILTERS,
+    from: /^\d{4}-\d{2}-\d{2}$/.test(from) ? from : "",
+    unreadOver7Days: params.get("unreadOver7Days") === "true",
+  };
+}
+
 function sentNotice(result) {
   const { additionalExam } = result;
   return additionalExam
@@ -56,7 +68,9 @@ function sentNotice(result) {
  * 목록은 열람 기록을 남기지 않고, 상세는 서버가 남겨요.
  */
 export default function GuidancesPage() {
-  const [filters, setFilters] = useState(INITIAL_FILTERS);
+  const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const [filters, setFilters] = useState(() => getInitialFilters(searchParams));
   const [keyword, setKeyword] = useState("");
   const [appliedKeyword, setAppliedKeyword] = useState("");
   const [page, setPage] = useState(0);
@@ -136,6 +150,9 @@ export default function GuidancesPage() {
       caseStatus: row.caseStatus,
     });
   };
+
+  // 재안내는 보냈던 안내문을 검토 화면에서 열어 다시 보낸다.
+  const resend = (draftId) => navigate(PATHS.AI_REVIEW, { state: { draftId } });
 
   const handleSent = (result) => {
     setRetryTarget(null);
@@ -243,6 +260,7 @@ export default function GuidancesPage() {
                 rows={list.data.items}
                 onSelect={openDetail}
                 onRetry={startRetry}
+                onResend={resend}
               />
               <Pagination
                 page={list.data.page + 1}
@@ -269,6 +287,7 @@ export default function GuidancesPage() {
           onRetryLoad={() => openDetail(detail.id)}
           onClose={() => setDetail(null)}
           onRetry={startRetry}
+          onResend={resend}
         />
       )}
 
