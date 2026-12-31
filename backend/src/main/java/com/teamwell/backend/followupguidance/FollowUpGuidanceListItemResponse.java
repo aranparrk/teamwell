@@ -32,5 +32,8 @@ public record FollowUpGuidanceListItemResponse(
         Instant sentAt,
 
         @Schema(description = "직원이 처음 연 시각(UTC). 아직 안 열었으면 null", nullable = true)
-        Instant readAt) {
+        Instant readAt,
+
+        @Schema(description = "보낼 때 쓴 초안 ID. 재안내 화면을 여는 데 쓴다", example = "1001", nullable = true)
+        Long draftId) {
 }

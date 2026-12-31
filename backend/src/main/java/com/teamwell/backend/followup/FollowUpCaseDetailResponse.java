@@ -7,6 +7,7 @@ import java.util.List;
 import com.teamwell.backend.examsubmission.ExamSubmissionDetailResponse;
 import com.teamwell.backend.examsubmission.JudgmentCode;
 import com.teamwell.backend.examsubmission.ReviewStatus;
+import com.teamwell.backend.followupdraft.DraftSource;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 /**
@@ -95,7 +96,10 @@ public record FollowUpCaseDetailResponse(
             Instant reviewedAt,
 
             @Schema(description = "이 초안으로 발송에 성공한 적이 있는지", example = "true")
-            boolean sent) {
+            boolean sent,
+
+            @Schema(description = "AI(AI 초안) 또는 MANUAL(직접 작성)", example = "AI")
+            DraftSource source) {
     }
 
     /** 임직원에게 보낸 안내. */

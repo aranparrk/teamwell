@@ -24,5 +24,8 @@ public record FollowUpDraftListItemResponse(
         Instant reviewedAt,
 
         @Schema(description = "이 초안으로 보낸 안내가 한 번이라도 성공했는지", example = "false")
-        boolean sent) {
+        boolean sent,
+
+        @Schema(description = "AI(AI 초안) 또는 MANUAL(직접 작성)", example = "AI")
+        DraftSource source) {
 }

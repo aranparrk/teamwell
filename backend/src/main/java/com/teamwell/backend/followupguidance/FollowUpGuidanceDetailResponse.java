@@ -45,7 +45,10 @@ public record FollowUpGuidanceDetailResponse(
         boolean selfHandlingBlocked,
 
         @Schema(description = "받는 직원이 직접 보낸 안내인지", example = "false")
-        boolean selfHandled) {
+        boolean selfHandled,
+
+        @Schema(description = "보낼 때 쓴 초안 ID", example = "1001", nullable = true)
+        Long draftId) {
 
     /** 발송 시도 한 번. */
     public record Delivery(

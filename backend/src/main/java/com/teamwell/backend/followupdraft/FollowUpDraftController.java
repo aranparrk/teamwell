@@ -54,6 +54,21 @@ public class FollowUpDraftController {
                 .body(DataResponse.of(followUpDraftService.create(principal, caseId)));
     }
 
+    @Operation(summary = "직접 작성 안내문 만들기",
+            description = "판정별 기본 문장을 채운 안내문을 AI 없이 만듭니다. 안 보낸 직접 작성 안내문이 있으면 그것을 돌려줍니다(200).")
+    @ApiResponse(responseCode = "403", description = "다른 보건 담당자가 있는데 본인 건을 처리함 (FORBIDDEN)")
+    @ApiResponse(responseCode = "404", description = "없는 사후관리 건이거나 다른 기업·퇴사 직원의 건 (RESOURCE_NOT_FOUND)")
+    @ApiResponse(responseCode = "409", description = "완료·취소된 건이거나 판정이 없음 (INVALID_STATE)")
+    @PostMapping("/follow-up-cases/{caseId}/manual-drafts")
+    public ResponseEntity<DataResponse<FollowUpManualDraftCreateResponse>> createManualDraft(
+            @AuthenticationPrincipal AuthenticatedAccount principal,
+            @PathVariable Long caseId
+    ) {
+        FollowUpDraftService.ManualDraft draft = followUpDraftService.createManual(principal, caseId);
+        return ResponseEntity.status(draft.created() ? HttpStatus.CREATED : HttpStatus.OK)
+                .body(DataResponse.of(new FollowUpManualDraftCreateResponse(draft.draftId())));
+    }
+
     @Operation(summary = "안내 초안 목록 조회",
             description = "같은 기업 재직 직원의 안내 초안을 최신순으로 조회합니다. 발송에 성공한 적 없는 초안만 거를 수 있습니다.")
     @GetMapping("/follow-up-drafts")

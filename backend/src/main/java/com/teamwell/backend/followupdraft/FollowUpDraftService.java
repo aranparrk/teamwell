@@ -3,6 +3,7 @@ package com.teamwell.backend.followupdraft;
 import java.time.Duration;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 import com.teamwell.backend.account.AccountRepository;
 import com.teamwell.backend.accesslog.AccessType;
@@ -25,6 +26,7 @@ import com.teamwell.backend.global.error.ErrorCode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
@@ -139,6 +141,38 @@ public class FollowUpDraftService {
                 UtcTimes.toInstant(draft.getCreatedAt()));
     }
 
+    /** 직접 작성 안내문 만들기 결과. created가 false면 이미 있던 안 보낸 안내문이다. */
+    public record ManualDraft(Long draftId, boolean created) {
+    }
+
+    /**
+     * AI 없이 직접 쓰는 안내문을 만든다. 검사 순서: 건 확인(404) → 처리할 수 없는 본인 건(403) → 건 상태(409) → 판정 없음(409).
+     * 안 보낸 직접 작성 안내문이 있으면 새로 만들지 않고 그것을 돌려준다. 건 행을 잠그므로 동시에 눌러도 하나만 생긴다.
+     * READ_COMMITTED라야 잠금을 기다린 쪽이 앞 요청이 방금 저장한 안내문을 볼 수 있다.
+     */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public ManualDraft createManual(AuthenticatedAccount principal, Long caseId) {
+        ExamSubmissionService.Viewer viewer = examSubmissionService.viewer(principal);
+        FollowUpCase followUpCase = caseRepository.findInCompanyForUpdate(caseId, viewer.companyId())
+                .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
+        selfHandlingPolicy.requireAllowed(viewer, followUpCase.getEmployee().getId());
+        checkOpen(followUpCase);
+
+        Optional<Long> existing = reader.findUnsentManualDraftId(caseId);
+        if (existing.isPresent()) {
+            return new ManualDraft(existing.get(), false);
+        }
+        List<JudgmentCode> judgments = judgmentRepository
+                .findByExamSubmissionIdInOrderByIdAsc(List.of(followUpCase.getExamSubmission().getId())).stream()
+                .map(ExamSubmissionJudgment::getJudgmentCode).toList();
+        if (judgments.isEmpty()) {
+            throw new BusinessException(ErrorCode.INVALID_STATE, "판정이 없어 안내문을 만들 수 없습니다.");
+        }
+        FollowUpDraft draft = draftRepository.saveAndFlush(
+                FollowUpDraft.manual(followUpCase, GuidanceBodyAssembler.assemble(judgments)));
+        return new ManualDraft(draft.getId(), true);
+    }
+
     /** 안내 초안 목록(API-HEALTH-012). 목록은 열람 기록을 남기지 않는다. */
     @Transactional(readOnly = true)
     public FollowUpDraftPageResponse list(AuthenticatedAccount principal, boolean unsent, Long caseId, int page,
@@ -175,7 +209,7 @@ public class FollowUpDraftService {
                 draft.getGeneratedBody(), draft.getEditedBody(), parseReferences(draft.getSourceReferences()),
                 UtcTimes.toInstant(draft.getReviewedAt()), reviewedByName, reader.isSent(draft.getId()),
                 employee.getId().equals(viewer.employeeId()),
-                selfHandlingPolicy.isBlocked(viewer, employee.getId()));
+                selfHandlingPolicy.isBlocked(viewer, employee.getId()), draft.getSource());
     }
 
     /**

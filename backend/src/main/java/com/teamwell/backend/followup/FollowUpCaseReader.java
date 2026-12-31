@@ -1,5 +1,6 @@
 package com.teamwell.backend.followup;
 
+import com.teamwell.backend.followupdraft.DraftSource;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
@@ -76,7 +77,7 @@ public class FollowUpCaseReader {
 
     public List<FollowUpCaseDetailResponse.Draft> drafts(Long caseId) {
         return jdbc.sql("""
-                SELECT d.id, d.created_at, d.reviewed_at,
+                SELECT d.id, d.created_at, d.reviewed_at, d.draft_source,
                        CASE WHEN EXISTS (
                            SELECT 1 FROM notifications n
                              JOIN notification_deliveries nd ON nd.notification_id = n.id
@@ -88,7 +89,8 @@ public class FollowUpCaseReader {
                 """)
                 .param("caseId", caseId)
                 .query((rs, rowNum) -> new FollowUpCaseDetailResponse.Draft(rs.getLong("id"),
-                        time(rs, "created_at"), time(rs, "reviewed_at"), rs.getInt("sent") == 1))
+                        time(rs, "created_at"), time(rs, "reviewed_at"), rs.getInt("sent") == 1,
+                        DraftSource.valueOf(rs.getString("draft_source"))))
                 .list();
     }
 
