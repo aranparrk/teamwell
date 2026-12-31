@@ -1,0 +1,91 @@
+"""질병관리청 국가건강정보포털에서 콘텐츠 하나를 받아 읽는다.
+
+토큰이 요청 주소에 들어가므로 주소와 httpx2의 오류 메시지를 로그나 예외에 싣지 않는다.
+"""
+
+import logging
+import xml.etree.ElementTree as ElementTree
+from dataclasses import dataclass
+
+import httpx2
+
+from health_contents.errors import ContentError
+
+# 안내받은 주소가 http라 토큰이 암호화되지 않고 나간다. https로 되는지 확인되면 바꾼다.
+URL = "http://api.kdca.go.kr/api/provide/healthInfo"
+TIMEOUT_SECONDS = 10.0
+MAX_BYTES = 5 * 1024 * 1024
+ATTEMPTS = 2
+
+# 두 패키지는 낮은 수준의 로그에 요청 주소(토큰 포함)를 남긴다.
+for _name in ("httpx2", "httpcore2"):
+    logging.getLogger(_name).setLevel(logging.WARNING)
+
+
+@dataclass
+class Content:
+    content_id: str
+    title: str
+    sections: list[tuple[str, str]]  # (소제목, 본문)
+
+
+async def fetch(client: httpx2.AsyncClient, content_id: str, token: str) -> Content:
+    """연결 실패, 시간 초과, 5xx만 한 번 더 시도한다.
+
+    Raises:
+        ContentError: KDCA_UNAVAILABLE, KDCA_REJECTED, PARSE_FAILED
+    """
+    for attempt in range(1, ATTEMPTS + 1):
+        try:
+            return parse(await _download(client, content_id, token), content_id)
+        except httpx2.HTTPError:
+            if attempt == ATTEMPTS:
+                break
+        except ContentError as error:
+            if error.reason != "KDCA_UNAVAILABLE" or attempt == ATTEMPTS:
+                raise
+    # 원래 오류에는 주소가 들어 있어 이어 붙이지 않는다.
+    raise ContentError("KDCA_UNAVAILABLE")
+
+
+async def _download(client: httpx2.AsyncClient, content_id: str, token: str) -> bytes:
+    body = bytearray()
+    async with client.stream(
+        "GET", URL, params={"TOKEN": token, "cntntsSn": content_id}, timeout=TIMEOUT_SECONDS
+    ) as response:
+        if response.status_code >= 500:
+            raise ContentError("KDCA_UNAVAILABLE")
+        if response.status_code != 200:
+            raise ContentError("KDCA_REJECTED")
+        async for chunk in response.aiter_bytes():
+            body += chunk
+            if len(body) > MAX_BYTES:
+                raise ContentError("PARSE_FAILED")
+    return bytes(body)
+
+
+def parse(xml: bytes, content_id: str) -> Content:
+    """응답 XML에서 제목과 소제목별 본문을 꺼낸다."""
+    # DTD는 정상 응답에 없고, 있으면 엔티티를 부풀리는 공격일 수 있다.
+    if b"<!DOCTYPE" in xml.upper():
+        raise ContentError("PARSE_FAILED")
+    try:
+        root = ElementTree.fromstring(xml)
+    except ElementTree.ParseError:
+        raise ContentError("PARSE_FAILED") from None
+
+    if _first(root, "CODE") != "S001":
+        raise ContentError("KDCA_REJECTED")
+    title = _first(root, "CNTNTSSJ")
+    if not title or _first(root, "CNTNTS_SN") != content_id:
+        raise ContentError("PARSE_FAILED")
+    sections = [
+        (_first(section, "CNTNTS_CL_NM"), _first(section, "CNTNTS_CL_CN"))
+        for section in root.iter("cntntsCl")
+    ]
+    return Content(content_id, title, sections)
+
+
+def _first(element: ElementTree.Element, tag: str) -> str:
+    found = next(element.iter(tag), None)
+    return "" if found is None else (found.text or "").strip()

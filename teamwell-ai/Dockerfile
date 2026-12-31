@@ -20,7 +20,8 @@ COPY extraction/__init__.py extraction/ocr_engine.py ./extraction/
 RUN if [ "$INSTALL_OCR" = "true" ]; then python -m extraction.ocr_engine; fi
 # 실행 중에는 모델 사이트에 연결하지 않는다.
 ENV PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK=True HF_HUB_OFFLINE=1
-COPY main.py .
+COPY main.py settings.py security.py openai_client.py ./
+COPY health_contents ./health_contents
 COPY extraction ./extraction
 
 CMD ["python", "-m", "uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
