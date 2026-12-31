@@ -19,3 +19,6 @@ export function hasUnapprovedAdditionalExam(additionalExams = []) {
   if (additionalExams.length === 0) return false;
   return additionalExams.at(-1).reviewStatus !== "APPROVED";
 }
+
+// 안내문을 어떻게 만들었는지. 값은 서버의 source와 같다.
+export const DRAFT_SOURCES = { AI: "AI 초안", MANUAL: "직접 작성" };

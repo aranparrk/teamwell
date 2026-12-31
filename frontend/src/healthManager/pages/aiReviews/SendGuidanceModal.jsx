@@ -16,7 +16,7 @@ import {
 
 /**
  * 안내 보내기·재안내 창. 안내 전(PENDING) 건의 첫 발송에서만 "병원 검사가 필요한지"를 묻는다.
- * 질환의심 판정이 있으면 기본으로 체크하고, 유질환자만이면 체크하지 않는다.
+ * 질환의심 판정이 있으면 기본으로 체크하고, 유질환자이면 체크하지 않는다.
  * 서버 답이 오기 전에는 버튼을 막아 두 번 눌리지 않게 한다. 발송에 실패(FAILED)하면 성공으로 보이지 않게 오류를 보여 준다.
  * @param {{ detail: object, caseStatus: string, onClose: () => void, onSent: (result: object) => void }} props
  */
@@ -28,8 +28,10 @@ export default function SendGuidanceModal({
 }) {
   const isFirstSend = caseStatus === "PENDING";
   const [title, setTitle] = useState(DEFAULT_GUIDANCE_TITLE);
-  const [needsAdditionalExam, setNeedsAdditionalExam] = useState(() =>
-    hasSuspectedJudgment(detail.judgments),
+  const [needsAdditionalExam, setNeedsAdditionalExam] = useState(
+    () =>
+      hasSuspectedJudgment(detail.judgments) &&
+      !detail.judgments.includes("UNDER_TREATMENT"),
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");

@@ -31,6 +31,13 @@ export function getRetryBlockedReason({ deliveryStatus, caseStatus }) {
   return null;
 }
 
+/** 직원에게 보낸 안내는 관리 중인 건이고 다시 열 안내문이 있으면 재안내할 수 있다. */
+export function canResendGuidance({ deliveryStatus, caseStatus, draftId }) {
+  return (
+    deliveryStatus === "SENT" && caseStatus === "IN_PROGRESS" && draftId != null
+  );
+}
+
 /** 확인율(0~1)을 퍼센트 숫자로. 발송에 성공한 건이 없으면 null이라 "-"로 보여 준다. */
 export function formatReadRate(readRate) {
   return readRate == null ? "-" : Math.round(readRate * 1000) / 10;

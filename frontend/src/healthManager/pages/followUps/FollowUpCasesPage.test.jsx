@@ -9,7 +9,10 @@ import {
   getFollowUpCase,
   getFollowUpCases,
 } from "../../../api/followUpApi";
-import { createFollowUpDraft } from "../../../api/followUpDraftApi";
+import {
+  createFollowUpDraft,
+  createManualFollowUpDraft,
+} from "../../../api/followUpDraftApi";
 import FollowUpCasesPage from "./FollowUpCasesPage";
 
 // 서버를 부르지 않고 API 결과를 직접 정한다.
@@ -23,6 +26,7 @@ vi.mock("../../../api/followUpApi", () => ({
 
 vi.mock("../../../api/followUpDraftApi", () => ({
   createFollowUpDraft: vi.fn(),
+  createManualFollowUpDraft: vi.fn(),
 }));
 
 // jsdom에는 <dialog>의 showModal이 없어서 열림만 흉내 낸다.
@@ -39,6 +43,7 @@ beforeEach(() => {
   vi.mocked(getFollowUpCases).mockReset();
   vi.mocked(getFollowUpCase).mockReset();
   vi.mocked(createFollowUpDraft).mockReset();
+  vi.mocked(createManualFollowUpDraft).mockReset();
   vi.mocked(getFollowUpCases).mockResolvedValue(casePage([caseRow()]));
   vi.mocked(getFollowUpCandidates).mockResolvedValue(
     candidatePage([candidate()]),
@@ -463,6 +468,49 @@ describe("AI 초안 만들기 버튼", () => {
     expect(
       await screen.findByText("AI 분석 및 검토 화면 도착"),
     ).toBeInTheDocument();
+  });
+
+  it("UT-FE-HEALTH-131 직접 작성하기를 누르면 두 버튼을 막고, 만들어지면 검토 화면으로 이동한다", async () => {
+    vi.mocked(getFollowUpCase).mockResolvedValue(caseDetail());
+    let finish;
+    vi.mocked(createManualFollowUpDraft).mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const user = userEvent.setup();
+
+    renderWithReviewRoute();
+    await openDetail(user);
+    await user.click(screen.getByRole("button", { name: "직접 작성하기" }));
+
+    expect(createManualFollowUpDraft).toHaveBeenCalledWith(901);
+    expect(
+      screen.getByRole("button", { name: "직접 작성하기" }),
+    ).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "AI 초안 만들기" }),
+    ).toBeDisabled();
+    expect(createFollowUpDraft).not.toHaveBeenCalled();
+
+    finish({ draftId: 1001 });
+    expect(
+      await screen.findByText("AI 분석 및 검토 화면 도착"),
+    ).toBeInTheDocument();
+  });
+
+  it("UT-FE-HEALTH-132 AI 초안이 실패하면 직접 작성할 수 있다고 덧붙이고 직접 작성 버튼은 눌린다", async () => {
+    vi.mocked(getFollowUpCase).mockResolvedValue(caseDetail());
+    vi.mocked(createFollowUpDraft).mockRejectedValue(new Error("fail"));
+    const user = userEvent.setup();
+
+    renderWithReviewRoute();
+    await user.click(await openDetail(user));
+
+    expect(
+      await screen.findByText(/직접 작성해서 보낼 수도 있어요/),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "직접 작성하기" })).toBeEnabled();
   });
 
   it("UT-FE-HEALTH-074 AI 서비스 오류(503)면 서버 문구를 보여 주고 이동하지 않으며 다시 누를 수 있다", async () => {

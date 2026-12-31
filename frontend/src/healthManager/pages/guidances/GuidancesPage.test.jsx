@@ -1,4 +1,5 @@
 import {
+  cleanup,
   fireEvent,
   render,
   screen,
@@ -6,6 +7,7 @@ import {
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   getFollowUpGuidance,
@@ -37,6 +39,21 @@ beforeEach(() => {
   );
   vi.mocked(getFollowUpGuidance).mockResolvedValue(guidanceDetail());
 });
+
+// 재안내가 넘기는 안내문 번호를 확인하기 위한 가짜 검토 화면
+function ReviewStub() {
+  return <p>검토 화면 {useLocation().state?.draftId}</p>;
+}
+
+const renderPage = (entry = "/health/guidance") =>
+  render(
+    <MemoryRouter initialEntries={[entry]}>
+      <Routes>
+        <Route path="/health/guidance" element={<GuidancesPage />} />
+        <Route path="/health/ai-reviews" element={<ReviewStub />} />
+      </Routes>
+    </MemoryRouter>,
+  );
 
 const sentRow = (overrides = {}) => ({
   notificationId: 1101,
@@ -116,7 +133,7 @@ describe("안내 발송 결과 목록", () => {
       }),
     );
 
-    render(<GuidancesPage />);
+    renderPage();
 
     const table = await screen.findByRole("region", { name: "안내 발송 이력" });
     expect(within(table).getByText("테스트직원일")).toBeInTheDocument();
@@ -157,7 +174,7 @@ describe("안내 발송 결과 목록", () => {
       }),
     );
 
-    render(<GuidancesPage />);
+    renderPage();
 
     await screen.findByText("테스트직원이");
     expect(screen.getByText("확인율").parentElement).toHaveTextContent("-");
@@ -165,7 +182,7 @@ describe("안내 발송 결과 목록", () => {
 
   it("UT-FE-HEALTH-094 안내가 없으면 빈 목록 안내를, 못 불러오면 서버 문구와 다시 시도 버튼을 보여 준다", async () => {
     vi.mocked(getFollowUpGuidances).mockResolvedValueOnce(guidancePage([]));
-    const { unmount } = render(<GuidancesPage />);
+    const { unmount } = renderPage();
     expect(
       await screen.findByText("조건에 맞는 안내가 없어요."),
     ).toBeInTheDocument();
@@ -175,7 +192,7 @@ describe("안내 발송 결과 목록", () => {
       serverError(403, "FORBIDDEN", "접근 권한이 없습니다."),
     );
     const user = userEvent.setup();
-    render(<GuidancesPage />);
+    renderPage();
     expect(
       await screen.findByText("접근 권한이 없습니다."),
     ).toBeInTheDocument();
@@ -185,7 +202,7 @@ describe("안내 발송 결과 목록", () => {
 
   it("UT-FE-HEALTH-095 열람·발송 상태, 7일 미열람, 기간, 검색어를 고르면 그 조건으로 다시 받는다", async () => {
     const user = userEvent.setup();
-    render(<GuidancesPage />);
+    renderPage();
     await screen.findByText("테스트직원일");
 
     await user.selectOptions(
@@ -227,7 +244,7 @@ describe("안내 발송 결과 목록", () => {
   });
 
   it("UT-FE-HEALTH-096 시작일이 종료일보다 늦으면 서버를 부르지 않고 기간 오류를 보여 준다", async () => {
-    render(<GuidancesPage />);
+    renderPage();
     await screen.findByText("테스트직원일");
 
     // 종료일만 고른 상태는 올바른 기간이라 서버를 부른다. 그 뒤 시작일을 늦게 고르면 부르지 않아야 한다.
@@ -255,7 +272,7 @@ describe("실패한 안내 다시 보내기", () => {
   it("UT-FE-HEALTH-097 관리 중 건의 실패한 안내는 병원 검사를 묻지 않고 다시 보내 성공하면 알리고 목록을 다시 받는다", async () => {
     vi.mocked(retryNotificationDelivery).mockResolvedValue(retryResult());
     const user = userEvent.setup();
-    render(<GuidancesPage />);
+    renderPage();
     await screen.findByText("테스트직원이");
 
     await user.click(
@@ -289,7 +306,7 @@ describe("실패한 안내 다시 보내기", () => {
       }),
     );
     const user = userEvent.setup();
-    render(<GuidancesPage />);
+    renderPage();
 
     await user.click(
       await screen.findByRole("button", {
@@ -315,7 +332,7 @@ describe("실패한 안내 다시 보내기", () => {
     ).toBeInTheDocument();
   });
 
-  it("UT-FE-HEALTH-099 완료·취소된 건의 실패한 안내는 다시 보내기 버튼이 꺼져 있고 성공한 안내에는 버튼이 없다", async () => {
+  it("UT-FE-HEALTH-099 완료·취소된 건의 실패한 안내는 다시 보내기 버튼이 꺼져 있고 성공한 안내에는 다시 보내기 버튼이 없다", async () => {
     vi.mocked(getFollowUpGuidances).mockResolvedValue(
       guidancePage([
         sentRow(),
@@ -328,7 +345,7 @@ describe("실패한 안내 다시 보내기", () => {
       ]),
     );
 
-    render(<GuidancesPage />);
+    renderPage();
 
     await screen.findByText("테스트직원이");
     expect(
@@ -347,7 +364,7 @@ describe("실패한 안내 다시 보내기", () => {
       retryResult({ deliveryStatus: "FAILED" }),
     );
     const user = userEvent.setup();
-    render(<GuidancesPage />);
+    renderPage();
     await user.click(
       await screen.findByRole("button", {
         name: "테스트직원이님 안내 다시 보내기",
@@ -376,7 +393,7 @@ describe("실패한 안내 다시 보내기", () => {
       }),
     );
     const user = userEvent.setup();
-    render(<GuidancesPage />);
+    renderPage();
     await user.click(
       await screen.findByRole("button", {
         name: "테스트직원이님 안내 다시 보내기",
@@ -423,7 +440,7 @@ describe("안내 발송 상세 창", () => {
       }),
     );
     const user = userEvent.setup();
-    render(<GuidancesPage />);
+    renderPage();
 
     await user.click(
       await screen.findByRole("button", { name: "테스트직원이" }),
@@ -451,7 +468,7 @@ describe("안내 발송 상세 창", () => {
       serverError(500, "INTERNAL_ERROR", "잠시 후 다시 시도해 주세요."),
     );
     const user = userEvent.setup();
-    render(<GuidancesPage />);
+    renderPage();
 
     await user.click(
       await screen.findByRole("button", { name: "테스트직원이" }),
@@ -466,7 +483,7 @@ describe("안내 발송 상세 창", () => {
   it("UT-FE-HEALTH-104 상세 창에서 실패한 안내를 다시 보내 성공하면 상세 창을 닫고 목록을 다시 받는다", async () => {
     vi.mocked(retryNotificationDelivery).mockResolvedValue(retryResult());
     const user = userEvent.setup();
-    render(<GuidancesPage />);
+    renderPage();
     await user.click(
       await screen.findByRole("button", { name: "테스트직원이" }),
     );
@@ -485,5 +502,54 @@ describe("안내 발송 상세 창", () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole("dialog", { name: "안내 발송 상세" })).toBeNull();
     expect(getFollowUpGuidances).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("재안내와 넘겨받은 조건", () => {
+  it("UT-FE-HEALTH-137 성공한 관리 중 안내의 재안내는 그 안내문을 검토 화면에서 열고, 완료된 건은 눌리지 않는다", async () => {
+    vi.mocked(getFollowUpGuidances).mockResolvedValue(
+      guidancePage([
+        sentRow({ draftId: 1001 }),
+        sentRow({
+          notificationId: 1103,
+          employeeName: "테스트직원삼",
+          caseStatus: "COMPLETED",
+          draftId: 1003,
+        }),
+      ]),
+    );
+    const user = userEvent.setup();
+    renderPage();
+
+    await screen.findByText("테스트직원삼");
+    expect(
+      screen.getByRole("button", { name: "테스트직원삼님 재안내" }),
+    ).toBeDisabled();
+    await user.click(
+      screen.getByRole("button", { name: "테스트직원일님 재안내" }),
+    );
+
+    expect(await screen.findByText("검토 화면 1001")).toBeInTheDocument();
+  });
+
+  it("UT-FE-HEALTH-138 주소의 7일 미열람·시작일 조건으로 처음 부르고, 형식이 틀린 날짜는 버린다", async () => {
+    renderPage("/health/guidance?unreadOver7Days=true&from=2026-01-01");
+
+    await waitFor(() =>
+      expect(getFollowUpGuidances).toHaveBeenCalledWith(
+        expect.objectContaining({
+          unreadOver7Days: true,
+          from: "2026-01-01",
+        }),
+      ),
+    );
+    cleanup();
+
+    renderPage("/health/guidance?from=abc");
+    await waitFor(() =>
+      expect(getFollowUpGuidances).toHaveBeenLastCalledWith(
+        expect.objectContaining({ from: "", unreadOver7Days: undefined }),
+      ),
+    );
   });
 });

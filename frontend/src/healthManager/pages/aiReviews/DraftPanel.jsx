@@ -64,6 +64,9 @@ function DraftEditor({ detail, onSent }) {
   const [sending, setSending] = useState(false);
 
   const blocked = detail.selfHandlingBlocked;
+  const manual = detail.source === "MANUAL";
+  // 완료·취소된 건에는 저장도 발송도 할 수 없어 읽기만 한다.
+  const closed = !["PENDING", "IN_PROGRESS"].includes(caseStatus);
   const dirty = text !== saved.body;
   const reviewed = saved.reviewedAt != null && !dirty;
   const references = detail.sourceReferences ?? [];
@@ -116,6 +119,7 @@ function DraftEditor({ detail, onSent }) {
         <Row $justify="space-between">
           <SectionTitle>{detail.employeeName}</SectionTitle>
           <Row>
+            {manual && <Badge tone="neutral">직접 작성</Badge>}
             {detail.ownRecord && <OwnRecordBadge />}
             <FollowUpStatus status={caseStatus} />
           </Row>
@@ -130,29 +134,33 @@ function DraftEditor({ detail, onSent }) {
         </Stack>
       )}
 
-      <Stack $gap="sm">
-        <SectionTitle>AI 요약</SectionTitle>
-        <Body>{detail.aiSummary ?? "AI 요약이 없어요."}</Body>
-      </Stack>
+      {!manual && (
+        <>
+          <Stack $gap="sm">
+            <SectionTitle>AI 요약</SectionTitle>
+            <Body>{detail.aiSummary ?? "AI 요약이 없어요."}</Body>
+          </Stack>
 
-      <Stack $gap="sm">
-        <SectionTitle>참고 근거</SectionTitle>
-        {references.length === 0 ? (
-          <Muted>AI가 알려 준 참고 근거가 없어요.</Muted>
-        ) : (
-          <References>
-            {references.map((reference, index) => (
-              <li key={index}>{formatSourceReference(reference, index)}</li>
-            ))}
-          </References>
-        )}
-      </Stack>
+          <Stack $gap="sm">
+            <SectionTitle>참고 근거</SectionTitle>
+            {references.length === 0 ? (
+              <Muted>AI가 알려 준 참고 근거가 없어요.</Muted>
+            ) : (
+              <References>
+                {references.map((reference, index) => (
+                  <li key={index}>{formatSourceReference(reference, index)}</li>
+                ))}
+              </References>
+            )}
+          </Stack>
 
-      <Stack $gap="sm">
-        <SectionTitle>AI 원본 안내문</SectionTitle>
-        <Body>{detail.generatedBody}</Body>
-        <Muted>AI 원본은 고칠 수 없어요. 아래 칸에서 고쳐 쓰세요.</Muted>
-      </Stack>
+          <Stack $gap="sm">
+            <SectionTitle>AI 원본 안내문</SectionTitle>
+            <Body>{detail.generatedBody}</Body>
+            <Muted>AI 원본은 고칠 수 없어요. 아래 칸에서 고쳐 쓰세요.</Muted>
+          </Stack>
+        </>
+      )}
 
       <Stack $gap="sm">
         <Row $justify="space-between">
@@ -173,18 +181,18 @@ function DraftEditor({ detail, onSent }) {
             rows={10}
             value={text}
             maxLength={GUIDANCE_BODY_MAX_LENGTH}
-            readOnly={sent || blocked}
+            readOnly={sent || blocked || closed}
             disabled={busy}
             onChange={(event) => setText(event.target.value)}
           />
         </FormField>
-        {sent && (
+        {sent && !closed && (
           <Muted>
             이미 안내를 보낸 초안이라 고칠 수 없어요. 같은 글로 재안내만 보낼 수
             있어요.
           </Muted>
         )}
-        {dirty && !sent && (
+        {dirty && !sent && !closed && (
           <Muted>고친 내용을 저장하고 검토 완료해야 보낼 수 있어요.</Muted>
         )}
         {blocked && (
@@ -194,32 +202,38 @@ function DraftEditor({ detail, onSent }) {
         )}
         {error && <Alert tone="error">{error}</Alert>}
         {notice && <Alert tone="success">{notice}</Alert>}
-        <Row>
-          {!sent && (
-            <>
-              <Button
-                variant="secondary"
-                disabled={blocked || busy || !dirty}
-                onClick={() => save(false)}
-              >
-                임시 저장
-              </Button>
-              <Button
-                variant="secondary"
-                disabled={blocked || busy || reviewed}
-                onClick={() => save(true)}
-              >
-                검토 완료
-              </Button>
-            </>
-          )}
-          <Button
-            disabled={blocked || busy || !reviewed}
-            onClick={() => setSending(true)}
-          >
-            {caseStatus === "PENDING" ? "안내 보내기" : "재안내 보내기"}
-          </Button>
-        </Row>
+        {closed ? (
+          <Muted>
+            완료되었거나 지정이 취소된 건이라 안내를 보낼 수 없어요.
+          </Muted>
+        ) : (
+          <Row>
+            {!sent && (
+              <>
+                <Button
+                  variant="secondary"
+                  disabled={blocked || busy || !dirty}
+                  onClick={() => save(false)}
+                >
+                  임시 저장
+                </Button>
+                <Button
+                  variant="secondary"
+                  disabled={blocked || busy || reviewed}
+                  onClick={() => save(true)}
+                >
+                  검토 완료
+                </Button>
+              </>
+            )}
+            <Button
+              disabled={blocked || busy || !reviewed}
+              onClick={() => setSending(true)}
+            >
+              {caseStatus === "PENDING" ? "안내 보내기" : "재안내 보내기"}
+            </Button>
+          </Row>
+        )}
       </Stack>
 
       {sending && (
@@ -243,7 +257,7 @@ export default function DraftPanel({ state, onRetry, onClose, onSent }) {
   return (
     <SidePanel
       title="안내 초안 검토"
-      description="AI 초안을 읽고 고친 뒤 검토 완료하고 보내세요."
+      description="안내문을 읽고 고친 뒤 검토 완료하고 보내세요."
       onClose={onClose}
     >
       {state.status === "loading" && (

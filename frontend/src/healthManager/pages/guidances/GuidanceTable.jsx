@@ -3,9 +3,9 @@ import Button from "../../../components/form/Button";
 import { Badge, ReadBadge } from "../../components/Badges";
 import { NameButton } from "../../components/ui";
 import { formatSubmittedAt } from "../examResults/examResultLabels";
-import { canRetryGuidance } from "./guidanceLabels";
+import { canResendGuidance, canRetryGuidance } from "./guidanceLabels";
 
-const getColumns = ({ onSelect, onRetry }) => [
+const getColumns = ({ onSelect, onRetry, onResend }) => [
   {
     key: "employeeName",
     header: "대상자",
@@ -53,18 +53,26 @@ const getColumns = ({ onSelect, onRetry }) => [
           다시 보내기
         </Button>
       ) : (
-        "-"
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={!canResendGuidance(row)}
+          aria-label={`${row.employeeName}님 재안내`}
+          onClick={() => onResend(row.draftId)}
+        >
+          재안내
+        </Button>
       ),
   },
 ];
 
-/** 안내 발송 이력 표. 실패한 안내에는 다시 보내기 버튼이 있고, 완료·취소된 건은 버튼이 꺼져 있어요. */
-export default function GuidanceTable({ rows, onSelect, onRetry }) {
+/** 안내 발송 이력 표. 실패한 안내에는 다시 보내기, 성공한 안내에는 재안내 버튼이 있고 완료·취소된 건은 꺼져 있어요. */
+export default function GuidanceTable({ rows, onSelect, onRetry, onResend }) {
   return (
     <DataTable
       bleed
       label="안내 발송 이력"
-      columns={getColumns({ onSelect, onRetry })}
+      columns={getColumns({ onSelect, onRetry, onResend })}
       rows={rows}
       getRowKey={(row) => row.notificationId}
       emptyMessage="조건에 맞는 안내가 없어요."

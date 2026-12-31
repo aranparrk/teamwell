@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useLocation, useNavigate } from "react-router";
 import { getErrorMessage } from "../../../api/errorMessage";
 import {
   getFollowUpDraft,
@@ -58,15 +59,29 @@ export default function AiReviewsPage() {
     }
   }, []);
 
+  // 다른 화면에서 만들거나 고른 글은 바로 연다. 열람 기록이 두 번 남지 않게 한 번만 열고,
+  // 새로고침·뒤로 가기에서 다시 열리지 않게 넘겨받은 값은 지운다.
+  const location = useLocation();
+  const navigate = useNavigate();
+  const requestedDraftId = location.state?.draftId;
+  const openedDraftId = useRef(null);
+  useEffect(() => {
+    if (!requestedDraftId || openedDraftId.current === requestedDraftId) return;
+    openedDraftId.current = requestedDraftId;
+    openDetail(requestedDraftId);
+    navigate(".", { replace: true, state: null });
+  }, [requestedDraftId, openDetail, navigate]);
+
   return (
     <Stack>
       <PageHeader
         title="AI 분석 및 검토"
-        description="AI가 만든 안내문 초안을 읽고 고친 뒤 검토 완료해야 직원에게 보낼 수 있어요."
+        description="안내문을 읽고 고친 뒤 검토 완료해야 직원에게 보낼 수 있어요."
       />
       <Alert>
-        초안은 사후관리 대상자 화면에서 &quot;AI 초안 만들기&quot;로 만들어요.
-        AI는 초안까지만 만들고, 보내기는 담당자가 직접 해요.
+        초안은 사후관리 대상자 화면에서 &quot;AI 초안 만들기&quot;나 &quot;직접
+        작성하기&quot;로 만들어요. AI는 초안까지만 만들고, 보내기는 담당자가
+        직접 해요.
       </Alert>
 
       <Card>
