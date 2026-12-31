@@ -38,8 +38,7 @@ export default function AppLayout({
   userName,
   roleLabel,
   avatarSrc,
-  onNotifications,
-  hasUnreadNotifications,
+  notificationBell,
   onProfile,
   onLogout,
   menuItems,
@@ -55,8 +54,7 @@ export default function AppLayout({
         userName={userName}
         roleLabel={roleLabel}
         avatarSrc={avatarSrc}
-        onNotifications={onNotifications}
-        hasUnreadNotifications={hasUnreadNotifications}
+        notificationBell={notificationBell}
         onProfile={onProfile}
         onLogout={onLogout}
       />

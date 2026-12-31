@@ -25,7 +25,6 @@ export default function useMyGuidance(notificationId) {
         if (ignore) return;
         setResult({ status: "success", guidance, errorMessage: null });
         // 읽음 표시에 실패해도 안내는 읽을 수 있어야 하므로 화면은 그대로 두고 실패는 콘솔에 남긴다(COM-07).
-        // TODO(#54): 읽음 처리 API가 아직 서버에 없다. 생기면 이 호출이 그대로 동작한다.
         markNotificationRead(notificationId).catch((error) => {
           console.error("안내 읽음 처리 실패", error);
         });

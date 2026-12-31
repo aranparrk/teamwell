@@ -1,8 +1,7 @@
-import { Bell, ChevronRight, LogOut } from "lucide-react";
+import { ChevronRight, LogOut } from "lucide-react";
 import styled from "styled-components";
 import Avatar from "../display/Avatar";
 import Button from "../form/Button";
-import IconButton from "../form/IconButton";
 import Icon from "../Icon";
 import BrandLogo from "./BrandLogo";
 import ThemeToggleButton from "./ThemeToggleButton";
@@ -82,22 +81,6 @@ const ProfileText = styled.span`
   }
 `;
 
-const Notification = styled(IconButton)`
-  position: relative;
-
-  &[data-unread="true"]::after {
-    content: "";
-    position: absolute;
-    inset-block-start: var(--space-xs);
-    inset-inline-end: var(--space-xs);
-    width: var(--space-sm);
-    aspect-ratio: 1;
-    border: 2px solid var(--color-surface);
-    border-radius: var(--radius-full);
-    background: var(--color-error);
-  }
-`;
-
 const Logout = styled(Button)`
   padding-inline: var(--space-sm) 0;
 
@@ -112,8 +95,7 @@ export default function AppHeader({
   userName,
   roleLabel,
   avatarSrc,
-  hasUnreadNotifications,
-  onNotifications,
+  notificationBell,
   onProfile,
   onLogout,
 }) {
@@ -133,15 +115,7 @@ export default function AppHeader({
       <BrandLogo />
       <Account>
         <ThemeToggleButton />
-        {onNotifications && (
-          <Notification
-            label={hasUnreadNotifications ? "새 알림" : "알림"}
-            icon={Bell}
-            iconSize="menu"
-            data-unread={hasUnreadNotifications}
-            onClick={onNotifications}
-          />
-        )}
+        {notificationBell}
         {userName &&
           (onProfile ? (
             <ProfileButton
