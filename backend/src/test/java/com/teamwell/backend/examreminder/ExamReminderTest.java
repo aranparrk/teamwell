@@ -96,7 +96,7 @@ class ExamReminderTest extends DraftTestBase {
     }
 
     @Test
-    @DisplayName("UT-BE-HEALTH-185 기한이 지난 미제출 직원에게 다시 알리면 201이고 알림과 발송 기록이 남는다")
+    @DisplayName("UT-BE-HEALTH-210 기한이 지난 미제출 직원에게 다시 알리면 201이고 알림과 발송 기록이 남는다")
     void remindOverdueEmployee() {
         long assignmentId = overdueExam();
 
@@ -115,27 +115,21 @@ class ExamReminderTest extends DraftTestBase {
     }
 
     @Test
-    @DisplayName("UT-BE-HEALTH-186 제출 기한이 오늘이거나 남아 있으면 409다")
-    void remindBeforeDueIsConflict() {
-        long caseId = openCase("IN_PROGRESS");
-        long assignmentId = additionalExam(caseId, employee1Id, LocalDate.now(SEOUL));
+    @DisplayName("UT-BE-HEALTH-211 기한 전(당일 포함)이거나 이미 냈으면 409이고, 낸 건에는 자동 알림도 없다")
+    void notDueOrSubmittedExamIsNotReminded() {
+        long notDue = additionalExam(openCase("IN_PROGRESS"), employee1Id, LocalDate.now(SEOUL));
+        assertConflict(notDue);
 
-        assertConflict(assignmentId);
-    }
-
-    @Test
-    @DisplayName("UT-BE-HEALTH-187 결과지를 냈고 반려되지 않았으면 409이고 자동 알림도 없다")
-    void submittedExamIsNotReminded() {
-        long assignmentId = overdueExam();
-        submit(assignmentId, null);
-
-        assertConflict(assignmentId);
+        long submittedCase = insertApprovedCase(employee2Assignment, employee2Id, employee2AccountId, "IN_PROGRESS");
+        long submitted = additionalExam(submittedCase, employee2Id, OVERDUE);
+        insertSubmission(submitted, employee2AccountId, "2026-12-01 01:00:00", "SUCCEEDED", "2026-11-20");
+        assertConflict(submitted);
         runAt(MONDAY, 9, 0);
-        assertThat(reminders(assignmentId)).isEmpty();
+        assertThat(reminders(submitted)).isEmpty();
     }
 
     @Test
-    @DisplayName("UT-BE-HEALTH-188 반려된 뒤 다시 내지 않은 직원에게는 자동 알림은 없고 직접 다시 알리기는 보낼 수 있다")
+    @DisplayName("UT-BE-HEALTH-221 반려된 뒤 다시 내지 않은 직원에게는 자동 알림은 없고 직접 다시 알리기는 보낼 수 있다")
     void rejectedExamIsRemindedOnlyManually() {
         long assignmentId = overdueExam();
         submit(assignmentId, "REJECTED");
@@ -153,7 +147,7 @@ class ExamReminderTest extends DraftTestBase {
     }
 
     @Test
-    @DisplayName("UT-BE-HEALTH-189 완료되었거나 취소된 건은 409이고 자동 알림도 없다")
+    @DisplayName("UT-BE-HEALTH-222 완료되었거나 취소된 건은 409이고 자동 알림도 없다")
     void closedCaseIsNotReminded() {
         long completed = additionalExam(openCase("COMPLETED"), employee1Id, OVERDUE);
         long canceledCase = insertApprovedCase(employee2Assignment, employee2Id, employee2AccountId, "CANCELED");
@@ -167,7 +161,7 @@ class ExamReminderTest extends DraftTestBase {
     }
 
     @Test
-    @DisplayName("UT-BE-HEALTH-190 없는 건·정기검진·퇴사자·다른 기업의 건은 404다")
+    @DisplayName("UT-BE-HEALTH-212 없는 건·정기검진·퇴사자·다른 기업의 건은 404다")
     void hiddenAssignmentsAreNotFound() {
         long otherAssignment = insertOtherCompanyAssignment();
         long otherEmployee = jdbc.queryForObject("SELECT employee_id FROM exam_assignments WHERE id = ?",
@@ -189,7 +183,7 @@ class ExamReminderTest extends DraftTestBase {
     }
 
     @Test
-    @DisplayName("UT-BE-HEALTH-191 로그인하지 않으면 401, 보건 담당자가 아니면 403이다")
+    @DisplayName("UT-BE-HEALTH-213 로그인하지 않으면 401, 보건 담당자가 아니면 403이다")
     void onlyHealthManagerCanRemind() {
         long assignmentId = overdueExam();
         String uri = "/api/v1/exam-assignments/" + assignmentId + "/reminders";
@@ -203,7 +197,7 @@ class ExamReminderTest extends DraftTestBase {
     }
 
     @Test
-    @DisplayName("UT-BE-HEALTH-192 자동 알림은 평일 9시 전과 주말·공휴일에는 보내지 않고 9시부터 보낸다")
+    @DisplayName("UT-BE-HEALTH-223 자동 알림은 평일 9시 전과 주말·공휴일에는 보내지 않고 9시부터 보낸다")
     void automaticReminderWaitsForBusinessHours() {
         long assignmentId = additionalExam(openCase("IN_PROGRESS"), employee1Id, MONDAY.minusDays(5));
         LocalDate tuesday = MONDAY.plusDays(1);
@@ -222,7 +216,7 @@ class ExamReminderTest extends DraftTestBase {
     }
 
     @Test
-    @DisplayName("UT-BE-HEALTH-193 자동 알림은 기한 당일에는 없고 다음 평일에 한 번만 보낸다")
+    @DisplayName("UT-BE-HEALTH-224 자동 알림은 기한 당일에는 없고 다음 평일에 한 번만 보낸다")
     void automaticReminderIsSentOnce() {
         long assignmentId = additionalExam(openCase("IN_PROGRESS"), employee1Id, MONDAY);
 
@@ -237,7 +231,7 @@ class ExamReminderTest extends DraftTestBase {
     }
 
     @Test
-    @DisplayName("UT-BE-HEALTH-194 실패한 자동 알림은 같은 알림으로 3번까지만 다시 보낸다")
+    @DisplayName("UT-BE-HEALTH-225 실패한 자동 알림은 같은 알림으로 3번까지만 다시 보낸다")
     void automaticReminderRetriesThreeTimes() {
         long assignmentId = overdueExam();
         fakeDispatcher.fail = true;
@@ -251,7 +245,7 @@ class ExamReminderTest extends DraftTestBase {
     }
 
     @Test
-    @DisplayName("UT-BE-HEALTH-195 직접 보낸 재안내가 있어도 자동 알림은 한 번 보낸다")
+    @DisplayName("UT-BE-HEALTH-226 직접 보낸 재안내가 있어도 자동 알림은 한 번 보낸다")
     void manualReminderDoesNotReplaceAutomatic() {
         long assignmentId = overdueExam();
         assertThat(remind(assignmentId)).hasStatus(HttpStatus.CREATED);
@@ -262,7 +256,7 @@ class ExamReminderTest extends DraftTestBase {
     }
 
     @Test
-    @DisplayName("UT-BE-HEALTH-196 실패한 재안내는 016으로 다시 보낼 수 있고, 결과지를 냈거나 건이 닫히면 409다")
+    @DisplayName("UT-BE-HEALTH-227 실패한 재안내는 016으로 다시 보낼 수 있고, 결과지를 냈거나 건이 닫히면 409다")
     void retryFailedReminderChecksCurrentState() {
         long caseId = openCase("IN_PROGRESS");
         long assignmentId = additionalExam(caseId, employee1Id, OVERDUE);

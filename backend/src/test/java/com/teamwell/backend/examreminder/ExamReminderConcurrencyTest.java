@@ -108,7 +108,7 @@ class ExamReminderConcurrencyTest {
     }
 
     @Test
-    @DisplayName("UT-BE-HEALTH-197 자동 재안내가 동시에 두 번 돌아도 알림과 발송 기록은 하나다")
+    @DisplayName("UT-BE-HEALTH-228 자동 재안내가 동시에 두 번 돌아도 알림과 발송 기록은 하나다")
     void concurrentRunsSendOnce() throws Exception {
         long assignmentId = insertOverdueExam();
         CountDownLatch go = new CountDownLatch(1);

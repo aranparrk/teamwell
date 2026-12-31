@@ -22,7 +22,7 @@ describe("AdditionalExamReminder", () => {
     vi.mocked(sendExamReminder).mockReset();
   });
 
-  it("UT-FE-HEALTH-117 관리 중이고 기한이 지난 미제출·반려 추가검진에만 다시 알리기를 보여 준다", () => {
+  it("UT-FE-HEALTH-119 관리 중이고 기한이 지난 미제출·반려 추가검진에만 다시 알리기를 보여 준다", () => {
     const cases = [
       ["IN_PROGRESS", exam(), true],
       ["IN_PROGRESS", exam({ reviewStatus: "REJECTED" }), true],
@@ -42,7 +42,7 @@ describe("AdditionalExamReminder", () => {
     }
   });
 
-  it("UT-FE-HEALTH-118 누르면 해당 추가검진으로 보내고, 보내는 동안 막으며, 결과를 보여 준다", async () => {
+  it("UT-FE-HEALTH-120 누르면 해당 추가검진으로 보내고, 보내는 동안 막으며, 결과를 보여 준다", async () => {
     let finish;
     vi.mocked(sendExamReminder).mockReturnValue(
       new Promise((resolve) => {
@@ -61,7 +61,7 @@ describe("AdditionalExamReminder", () => {
     expect(button()).toBeEnabled();
   });
 
-  it("UT-FE-HEALTH-119 발송 실패와 서버 오류를 성공으로 보여 주지 않는다", async () => {
+  it("UT-FE-HEALTH-121 발송 실패와 서버 오류를 성공으로 보여 주지 않는다", async () => {
     vi.mocked(sendExamReminder)
       .mockResolvedValueOnce({ deliveryStatus: "FAILED" })
       .mockRejectedValueOnce({
