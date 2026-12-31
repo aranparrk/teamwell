@@ -71,7 +71,8 @@ def parse(xml: bytes, content_id: str) -> Content:
         raise ContentError("PARSE_FAILED")
     try:
         root = ElementTree.fromstring(xml)
-    except ElementTree.ParseError:
+    except (ElementTree.ParseError, ValueError, LookupError):
+        # 지원하지 않는 문자 인코딩은 ParseError가 아닌 오류로 온다.
         raise ContentError("PARSE_FAILED") from None
 
     if _first(root, "CODE") != "S001":
@@ -88,4 +89,9 @@ def parse(xml: bytes, content_id: str) -> Content:
 
 def _first(element: ElementTree.Element, tag: str) -> str:
     found = next(element.iter(tag), None)
-    return "" if found is None else (found.text or "").strip()
+    if found is None:
+        return ""
+    # CDATA가 아닌 태그가 섞이면 .text는 앞부분만 준다. 잘린 글을 저장하지 않는다.
+    if len(found):
+        raise ContentError("PARSE_FAILED")
+    return (found.text or "").strip()

@@ -16,7 +16,9 @@ public class HealthContentScheduler {
         this.healthContentSyncService = healthContentSyncService;
     }
 
-    @Scheduled(cron = "${teamwell.health-content.cron}", zone = "Asia/Seoul")
+    // .env에 이름만 적고 값을 비우면 빈 글자가 넘어와 서버가 켜지지 않으므로 -(끔)로 바꾼다.
+    @Scheduled(cron = "#{'${teamwell.health-content.cron}'.isBlank() ? '-' : '${teamwell.health-content.cron}'}",
+            zone = "Asia/Seoul")
     public void sync() {
         healthContentSyncService.sync();
     }

@@ -16,7 +16,7 @@ SOURCE_URL = (
 BOUNDARIES = (r"\n\s*\n", r"\n", r"[.!?]\s+")
 # "LDL < 100" 같은 글은 태그로 보지 않는다.
 HTML_PATTERN = re.compile(r"</?[a-zA-Z][^<>]*>|&#?\w+;")
-ONLY_ADDRESSES = re.compile(r"(?:(?:https?://|/)\S+\s*)+")
+ADDRESS_STARTS = ("http://", "https://", "/")
 
 
 @dataclass
@@ -39,10 +39,10 @@ def split_content(content: Content) -> list[Chunk]:
     sections: list[tuple[str, str]] = []
     for name, body in content.sections:
         text = _plain_text(body)
-        compact_name = name.replace(" ", "")
+        compact_name = "".join(name.split())
         if compact_name == "연관주제어":
             keywords = [word.strip() for word in re.split(r"[,\n]", text) if word.strip()]
-        elif compact_name != "참고문헌" and text and not ONLY_ADDRESSES.fullmatch(text):
+        elif compact_name != "참고문헌" and text and not _only_addresses(text):
             sections.append((name, text))
 
     chunks = []
@@ -70,6 +70,10 @@ def split_content(content: Content) -> list[Chunk]:
     return chunks
 
 
+def _only_addresses(text: str) -> bool:
+    return all(word.startswith(ADDRESS_STARTS) for word in text.split())
+
+
 def _split(text: str) -> list[str]:
     """겹치지 않게 자른다. 결과를 이어 붙이면 받은 글과 똑같다."""
     pieces = []
@@ -87,7 +91,15 @@ def _split(text: str) -> list[str]:
 
 
 class _TextExtractor(HTMLParser):
-    BLOCKS = {"p", "div", "li", "ul", "ol", "tr", "table", "h1", "h2", "h3", "h4", "h5", "h6"}
+    BLOCKS = {
+        "p", "div", "li", "ul", "ol", "dl", "dt", "dd", "tr", "table", "caption", "pre",
+        "blockquote", "section", "article", "h1", "h2", "h3", "h4", "h5", "h6",
+    }
+    # 글자 모양만 바꾸는 태그. 태그만 없애고 안의 글은 이어 붙인다.
+    INLINE = {
+        "a", "b", "strong", "i", "em", "u", "span", "font", "sub", "img", "hr", "thead",
+        "tbody", "colgroup", "col", "center", "figure", "figcaption", "mark", "small",
+    }
 
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
@@ -101,10 +113,16 @@ class _TextExtractor(HTMLParser):
             self.parts.append("\n")
         elif tag in ("td", "th"):
             self.parts.append(" ")
+        elif tag == "sup":
+            # 10<sup>9</sup>가 109로 읽히면 수치의 뜻이 바뀐다.
+            self.parts.append("^")
+        elif tag not in self.INLINE:
+            # "<BMI 25>"처럼 태그 모양을 한 본문 글은 남긴다.
+            self.parts.append(self.get_starttag_text())
 
     def handle_endtag(self, tag: str) -> None:
         if tag in ("script", "style"):
-            self.skipping -= 1
+            self.skipping = max(self.skipping - 1, 0)
         elif tag in self.BLOCKS:
             self.parts.append("\n")
 

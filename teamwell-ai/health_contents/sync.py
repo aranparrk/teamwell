@@ -63,16 +63,24 @@ async def sync_health_contents(settings: Settings) -> SyncResult:
     result = SyncResult(checked=len(CONTENT_IDS))
     try:
         # 접속 주소가 잘못되면 만들 때 오류가 난다. 오류 내용에 주소가 있을 수 있어 옮기지 않는다.
-        async with create_client(settings.mongodb_uri.get_secret_value()) as client:
-            store = HealthContentStore(client)
-            await store.ping()
-            await _sync_all(settings, store, result)
+        client = create_client(settings.mongodb_uri.get_secret_value())
     except (PyMongoError, ValueError) as error:
-        log.warning("건강정보 저장소 오류: %s", type(error).__name__)
-        raise SyncUnavailable("건강정보 저장소에 연결하지 못했습니다.") from None
+        raise _store_unavailable(error) from None
+    async with client:
+        store = HealthContentStore(client)
+        try:
+            await store.ping()
+        except PyMongoError as error:
+            raise _store_unavailable(error) from None
+        await _sync_all(settings, store, result)
     for failed in result.failed:
         log.warning("건강정보 동기화 실패: contentId=%s reason=%s", failed.content_id, failed.reason)
     return result
+
+
+def _store_unavailable(error: Exception) -> SyncUnavailable:
+    log.warning("건강정보 저장소 오류: %s", type(error).__name__)
+    return SyncUnavailable("건강정보 저장소에 연결하지 못했습니다.")
 
 
 async def _sync_all(settings: Settings, store: HealthContentStore, result: SyncResult) -> None:
@@ -86,7 +94,11 @@ async def _sync_all(settings: Settings, store: HealthContentStore, result: SyncR
                 result.failed.append(FailedContent(content_id=content_id, reason="TIMEOUT"))
             except ContentError as error:
                 result.failed.append(FailedContent(content_id=content_id, reason=error.reason))
-    result.deactivated += await store.deactivate_except(CONTENT_IDS)
+    try:
+        result.deactivated += await store.deactivate_except(CONTENT_IDS)
+    except PyMongoError as error:
+        # 앞에서 저장한 결과는 돌려준다. 남은 정리는 다음 실행이 한다.
+        log.warning("목록에서 빠진 콘텐츠를 정리하지 못했습니다: %s", type(error).__name__)
 
 
 async def _sync_one(

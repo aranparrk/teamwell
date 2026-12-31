@@ -295,6 +295,8 @@ def test_sync_address_rejects(
         (xml("9999", []), "PARSE_FAILED"),
         (b"<!DOCTYPE x><XML/>", "PARSE_FAILED"),
         (b"<XML>", "PARSE_FAILED"),
+        (b'<?xml version="1.0" encoding="EUC-KR"?><XML/>', "PARSE_FAILED"),
+        (xml("1111", [("s", "x")]).replace(b"<![CDATA[x]]>", b"a<b>c</b>d"), "PARSE_FAILED"),
     ],
 )
 def test_rejects_bad_response(body: bytes, reason: str, record_property: Record) -> None:
@@ -305,3 +307,19 @@ def test_rejects_bad_response(body: bytes, reason: str, record_property: Record)
         kdca_client.parse(body, "1111")
 
     assert error.value.reason == reason
+
+
+def test_html_keeps_text(record_property: Record) -> None:
+    """태그만 없앤다. 짝 없는 태그, 태그 모양의 글, 위 첨자, 주소 뒤의 설명이 빠지거나 바뀌지 않는다."""
+    record_property("test_id", "UT-AI-HEALTH-045")
+    addresses = " ".join(f"/files/{'a' * 30}/{number}.jpg" for number in range(8))
+    bodies = [
+        ("<p>앞</p></style><p>뒤</p>", "앞\n\n뒤"),
+        ("<p>정상은 <BMI 25> 이다</p>", "정상은 <BMI 25> 이다"),
+        ("<p>10<sup>9</sup>/L</p>", "10^9/L"),
+        ("<dl><dt>용어</dt><dd>뜻</dd></dl>", "용어\n\n뜻"),
+        (f"{addresses} 그림 설명", f"{addresses} 그림 설명"),
+    ]
+
+    for body, expected in bodies:
+        assert [c.text for c in split_content(Content("1", "t", [("s", body)]))] == [expected]
