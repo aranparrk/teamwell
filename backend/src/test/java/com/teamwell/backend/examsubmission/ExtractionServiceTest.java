@@ -309,7 +309,7 @@ class ExtractionServiceTest {
         assertThat(submissionRepository.findById(id).orElseThrow().getExaminedOn()).hasToString("2026-11-01");
     }
 
-    @ParameterizedTest
+    @ParameterizedTest(name = "UT-BE-HEALTH-207 [{index}] {0}")
     @CsvSource(quoteCharacter = '\'', value = {"'\"다른사람\"', NAME_MISMATCH", "'null', NAME_NOT_FOUND"})
     @DisplayName("UT-BE-HEALTH-207 이름이 다르거나 없으면 확인 필요가 되고, 직원 응답에는 코드가 나가지 않는다")
     void flagsNameForReviewerOnly(String name, String errorCode) {

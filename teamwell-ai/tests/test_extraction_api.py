@@ -67,6 +67,7 @@ def test_rejects_non_pdf(record_property: Callable[[str, object], None]) -> None
         "judgments": [],
         "overallFinding": None,
         "items": [],
+        "pageRotations": None,
     }
 
 
