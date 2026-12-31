@@ -196,7 +196,7 @@ public class OpsCompanyService {
         return businessNumber.replace("-", "");
     }
 
-    private boolean isDuplicateBusinessNumber(Throwable error) {
+    static boolean isDuplicateBusinessNumber(Throwable error) {
         for (Throwable cause = error; cause != null; cause = cause.getCause()) {
             if (cause instanceof ConstraintViolationException violation) {
                 String name = violation.getConstraintName();

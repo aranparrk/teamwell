@@ -6,6 +6,12 @@ import { getExamSubmissions } from "../api/examSubmissionApi";
 import { getFollowUpDrafts } from "../api/followUpDraftApi";
 import { getFollowUpCases, getFollowUpCandidates } from "../api/followUpApi";
 import { getHealthDashboard } from "../api/healthDashboardApi";
+import { getCorpDashboard } from "../api/corpDashboardApi";
+import { getCorpExamAssignments } from "../api/examAssignmentApi";
+import {
+  getCorpExamReminderHistory,
+  sendCorpExamReminders,
+} from "../api/corpExamReminderApi";
 import { AuthContext } from "../auth/AuthContext";
 import ThemeProvider from "../theme/ThemeProvider";
 import AppRoutes from "./AppRoutes";
@@ -18,6 +24,14 @@ vi.mock("../api/examSubmissionApi", () => ({
   getExamSubmissionPdf: vi.fn(),
 }));
 vi.mock("../api/healthDashboardApi", () => ({ getHealthDashboard: vi.fn() }));
+vi.mock("../api/corpDashboardApi", () => ({ getCorpDashboard: vi.fn() }));
+vi.mock("../api/examAssignmentApi", () => ({
+  getCorpExamAssignments: vi.fn(),
+}));
+vi.mock("../api/corpExamReminderApi", () => ({
+  getCorpExamReminderHistory: vi.fn(),
+  sendCorpExamReminders: vi.fn(),
+}));
 vi.mock("../api/followUpDraftApi", () => ({
   getFollowUpDrafts: vi.fn(),
   getFollowUpDraft: vi.fn(),
@@ -30,13 +44,13 @@ vi.mock("../api/followUpApi", () => ({
   getFollowUpCandidates: vi.fn(),
 }));
 
-function renderAt(path) {
+function renderAt(path, role = "HEALTH_MANAGER") {
   render(
     <ThemeProvider>
       <AuthContext.Provider
         value={{
           status: "authenticated",
-          account: { accountId: 2, role: "HEALTH_MANAGER" },
+          account: { accountId: 2, role },
           signIn() {},
           signOut: async () => {},
         }}
@@ -73,6 +87,37 @@ describe("보건 담당자 라우트", () => {
       unsentDraftCount: 0,
       unreadOver7DaysCount: 0,
       recentGuidances: [],
+    });
+    getCorpDashboard.mockResolvedValue({
+      examYear: 2026,
+      totalEmployeeCount: 0,
+      examTargetCount: 0,
+      completedCount: 0,
+      notExaminedCount: 0,
+      pendingConfirmationCount: 0,
+      completionRate: null,
+      excludedCount: 0,
+      dueSoon: [],
+      recentNotifications: [],
+    });
+    getCorpExamAssignments.mockResolvedValue({
+      items: [],
+      page: 0,
+      size: 20,
+      totalCount: 0,
+      totalPages: 0,
+    });
+    getCorpExamReminderHistory.mockResolvedValue({
+      items: [],
+      page: 0,
+      size: 10,
+      totalCount: 0,
+      totalPages: 0,
+    });
+    sendCorpExamReminders.mockResolvedValue({
+      requestedCount: 0,
+      sentCount: 0,
+      failedCount: 0,
     });
     getFollowUpCases.mockResolvedValue({
       counts: { pending: 0, inProgress: 0, completed: 0 },
@@ -135,5 +180,22 @@ describe("보건 담당자 라우트", () => {
       page: 0,
       size: 10,
     });
+  });
+
+  it("UT-FE-CORP-026 /corp에서 인사 담당자 대시보드를 연다", async () => {
+    renderAt("/corp", "COMPANY_ADMIN");
+
+    expect(await screen.findByText("올해 검진 대상자")).toBeInTheDocument();
+    expect(getCorpDashboard).toHaveBeenCalledOnce();
+  });
+
+  it("UT-FE-CORP-030 /corp/notifications에서 검진 독려 이력을 연다", async () => {
+    renderAt("/corp/notifications", "COMPANY_ADMIN");
+
+    expect(
+      await screen.findByText("검진 독려 발송 이력이 없어요."),
+    ).toBeInTheDocument();
+    expect(getCorpExamAssignments).toHaveBeenCalledOnce();
+    expect(getCorpExamReminderHistory).toHaveBeenCalledOnce();
   });
 });

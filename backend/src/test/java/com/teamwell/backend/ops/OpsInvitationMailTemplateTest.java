@@ -22,8 +22,8 @@ class OpsInvitationMailTemplateTest {
         assertThat(OpsInvitationMailTemplate.subject("테스트기업"))
                 .isEqualTo("[TEAM·WELL] 테스트기업 인사 담당자 가입 안내");
         assertThat(content)
-                .contains("안녕하세요, 테스트담당자님.", "테스트기업의 인사 담당자로 TEAM·WELL에 초대되었습니다.",
-                        "이 링크는 2026-12-25 00:30까지 한 번만 사용할 수 있습니다.")
+                .contains("안녕하세요, 테스트담당자님.", "<strong>테스트기업</strong>의 인사 담당자로 초대되었습니다.",
+                        "<strong>2026-12-25 00:30까지</strong> 한 번만 사용할 수 있습니다.")
                 .containsPattern("<a href=\"" + Pattern.quote(LINK) + "\"[^>]*>가입하기</a>")
                 .contains(">" + LINK + "</a>")
                 .doesNotContain("TeamWell");

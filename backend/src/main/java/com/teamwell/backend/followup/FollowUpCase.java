@@ -116,6 +116,17 @@ public class FollowUpCase {
         this.completedAt = LocalDateTime.now(ZoneOffset.UTC);
     }
 
+    /** 퇴사한 직원의 안내 전 또는 진행 중 사후관리를 퇴사 사유로 종료한다. */
+    public void closeForResignation(LocalDateTime now) {
+        if (status != FollowUpStatus.PENDING && status != FollowUpStatus.IN_PROGRESS) {
+            throw new IllegalStateException("안내 전 또는 진행 중인 사후관리만 퇴사 사유로 종료할 수 있습니다.");
+        }
+        this.status = FollowUpStatus.COMPLETED;
+        this.closureReason = ClosureReason.RESIGNED;
+        this.closureNote = null;
+        this.completedAt = now;
+    }
+
     /** 안내 전인 건의 지정을 취소한다. 건은 지우지 않고 취소한 사람과 시각을 남긴다(API-HEALTH-010). */
     public void cancel(Account canceledBy, String note) {
         if (status != FollowUpStatus.PENDING) {

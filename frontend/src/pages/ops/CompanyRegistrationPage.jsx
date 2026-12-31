@@ -21,7 +21,7 @@ const RequiredHint = styled.span`
 export default function CompanyRegistrationPage() {
   const navigate = useNavigate();
   const title = "기업 등록";
-  const breadcrumbs = usePageBreadcrumbs(title);
+  const breadcrumbs = usePageBreadcrumbs(title, [{ label: "기업 관리" }]);
 
   async function confirmCompany(body) {
     const { companyId, companyName, invitationStatus } =

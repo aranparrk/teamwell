@@ -27,8 +27,9 @@ public class AuthService {
     private static final String TOKEN_TYPE = "Bearer";
 
     /** 소속 없음 전용 코드(AFFILIATION_REQUIRED)는 팀 합의 전이라 FORBIDDEN으로 대신한다. */
-    private static final String AFFILIATION_REQUIRED_MESSAGE = "소속된 기업이 없어 로그인할 수 없습니다.";
-    private static final String DISABLED_ACCOUNT_MESSAGE = "로그인할 수 없는 계정입니다. 담당자에게 문의해 주세요.";
+    private static final String AFFILIATION_REQUIRED_MESSAGE = "소속된 기업이 없어 로그인할 수 없습니다. "
+            + "새 회사에 입사했다면 회원가입에서 쓰던 계정을 연결해 주세요.";
+    static final String DISABLED_ACCOUNT_MESSAGE = "로그인할 수 없는 계정입니다. 담당자에게 문의해 주세요.";
 
     private static final String GOOGLE_NOT_LINKED_MESSAGE =
             "이 Google 계정에 연결된 계정이 없습니다. 이메일로 로그인한 뒤 마이페이지에서 연결해 주세요.";
@@ -68,24 +69,34 @@ public class AuthService {
      */
     @Transactional
     public LoginResult login(LoginRequest request) {
+        Account account = verifyPassword(request.email(), request.password());
+        // 비밀번호가 맞은 다음에만 상태를 알려 준다. 틀린 비밀번호로는 계정 상태를 알아낼 수 없다.
+        requireUsable(account);
+        return startSession(account);
+    }
+
+    /**
+     * 이메일·비밀번호가 맞는 계정을 찾는다. 계정 상태와 소속은 보지 않으므로 부르는 쪽에서 확인한다.
+     * 재소속 본인 인증도 이 메서드를 써서, 틀린 횟수를 로그인과 함께 센다.
+     *
+     * @throws BusinessException 401 INVALID_CREDENTIALS: 없는 이메일·틀린 비밀번호·비밀번호 없는 계정(구분하지 않음)
+     *                           429 RATE_LIMITED: 여러 번 틀려서 잠긴 이메일(없는 이메일도 같음)
+     */
+    Account verifyPassword(String rawEmail, String password) {
         // DB에는 앞뒤 공백 없이 소문자로 저장되어 있으므로 같은 방식으로 맞춰서 찾는다.
-        String email = request.email().trim().toLowerCase(Locale.ROOT);
+        String email = rawEmail.trim().toLowerCase(Locale.ROOT);
         loginAttemptLimiter.start(email);
         Optional<Account> found = accountRepository.findByEmail(email);
 
         String storedHash = found.map(Account::getPasswordHash).orElse(null);
         // 해시가 없어도(계정 없음·Google 전용) 가짜 해시와 비교해 처리 시간을 맞춘다. 결과는 무조건 실패로 본다.
-        boolean matches = passwordEncoder.matches(request.password(),
+        boolean matches = passwordEncoder.matches(password,
                 storedHash != null ? storedHash : dummyPasswordHash);
         if (storedHash == null || !matches) {
             throw new BusinessException(ErrorCode.INVALID_CREDENTIALS);
         }
         loginAttemptLimiter.succeed(email);
-        Account account = found.get();
-
-        // 비밀번호가 맞은 다음에만 상태를 알려 준다. 틀린 비밀번호로는 계정 상태를 알아낼 수 없다.
-        requireUsable(account);
-        return startSession(account);
+        return found.get();
     }
 
     /**
@@ -103,8 +114,8 @@ public class AuthService {
         return startSession(account);
     }
 
-    /** 로그인 공통: 새 세션을 저장하고 토큰을 발급한다. */
-    private LoginResult startSession(Account account) {
+    /** 로그인 공통: 새 세션을 저장하고 토큰을 발급한다. 계정 상태와 소속을 확인한 뒤, 부르는 쪽의 트랜잭션 안에서 쓴다. */
+    LoginResult startSession(Account account) {
         // Refresh Token은 원문을 쿠키로만 주고 DB에는 해시만 저장한다. 만료는 로그인 시점 기준 절대 시간이다.
         String refreshToken = refreshTokenProvider.createToken();
         LocalDateTime refreshExpiresAt = LocalDateTime.now().plus(refreshTokenProvider.getRefreshTokenExpiration());

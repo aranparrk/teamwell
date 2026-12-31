@@ -5,7 +5,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getMyExamResults } from "../../../api/myExamResultApi";
 import ExamResultListPage from "./ExamResultListPage";
 
-vi.mock("../../../api/myExamResultApi", () => ({ getMyExamResults: vi.fn() }));
+vi.mock("../../../api/myExamResultApi", () => ({
+  getMyExamResults: vi.fn(),
+  getMyPreviousExamResults: vi.fn(),
+}));
 vi.mock("../../../routes/usePageBreadcrumbs", () => ({
   usePageBreadcrumbs: (title) => [{ label: "TeamWell" }, { label: title }],
 }));

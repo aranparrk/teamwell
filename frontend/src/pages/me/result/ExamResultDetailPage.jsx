@@ -1,4 +1,4 @@
-import { useNavigate, useParams } from "react-router";
+import { useLocation, useNavigate, useParams } from "react-router";
 import styled from "styled-components";
 import Card from "../../../components/display/Card";
 import DataTable from "../../../components/display/DataTable";
@@ -52,6 +52,7 @@ export default function ExamResultDetailPage() {
     { label: "검진 결과 및 이력" },
   ]);
   const navigate = useNavigate();
+  const { state } = useLocation();
   const { submissionId } = useParams();
   const { status, result, errorMessage, reload } =
     useMyExamResult(submissionId);
@@ -100,7 +101,10 @@ export default function ExamResultDetailPage() {
           </>
         )}
         <div>
-          <Button variant="secondary" onClick={() => navigate("/me/exams")}>
+          <Button
+            variant="secondary"
+            onClick={() => navigate(state?.listPath ?? "/me/exams")}
+          >
             목록으로
           </Button>
         </div>

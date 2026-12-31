@@ -80,4 +80,15 @@ public class ExamAssignment {
         assignment.attendanceStatus = AttendanceStatus.NOT_EXAMINED;
         return assignment;
     }
+
+    /** 기업 인사 담당자가 정기검진 마감일을 변경합니다. */
+    public void changeDueOn(LocalDate dueOn) {
+        this.dueOn = dueOn;
+    }
+
+    /** 기업 인사 담당자가 정기검진 수검 상태를 확정합니다. */
+    public void confirmAttendance(AttendanceStatus attendanceStatus, LocalDateTime confirmedAt) {
+        this.attendanceStatus = attendanceStatus;
+        this.completedAt = attendanceStatus == AttendanceStatus.COMPLETED ? confirmedAt : null;
+    }
 }

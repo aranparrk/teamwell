@@ -5,9 +5,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   confirmSmsVerification,
   getTerms,
+  reaffiliate,
   register,
   sendSmsVerification,
   verifyAffiliation,
+  verifyReaffiliationIdentity,
 } from "../../../api/authApi";
 import { AuthContext } from "../../../auth/AuthContext";
 import ThemeProvider from "../../../theme/ThemeProvider";
@@ -22,6 +24,8 @@ vi.mock("../../../api/authApi", () => ({
   confirmSmsVerification: vi.fn(),
   getTerms: vi.fn(),
   register: vi.fn(),
+  verifyReaffiliationIdentity: vi.fn(),
+  reaffiliate: vi.fn(),
 }));
 
 const PASSWORD = "fake-password-only-for-test";
@@ -286,5 +290,102 @@ describe("회원가입 화면", () => {
     expect(
       screen.queryByText("비밀번호가 일치하지 않습니다."),
     ).not.toBeInTheDocument();
+  });
+
+  async function connectExistingAccount(user) {
+    await passPhone(user);
+    await user.click(
+      screen.getByRole("button", { name: "이전 회사에서 쓰던 계정 연결하기" }),
+    );
+    await user.type(
+      screen.getByLabelText(/쓰던 계정의 이메일/),
+      "former@teamwell.test",
+    );
+    await user.type(
+      screen.getByLabelText(/^비밀번호\*?$/, { selector: "input" }),
+      PASSWORD,
+    );
+    await user.click(
+      screen.getByRole("button", { name: "본인 확인하고 연결하기" }),
+    );
+  }
+
+  it("UT-FE-AUTH-050 쓰던 계정을 연결하면 새로 가입하지 않고 로그인 화면으로 가서 완료를 알린다", async () => {
+    vi.mocked(verifyReaffiliationIdentity).mockResolvedValue({
+      accountProofToken: "fake-account-proof",
+    });
+    vi.mocked(reaffiliate).mockResolvedValue({ accountId: 1, login: null });
+    const user = userEvent.setup();
+    renderSignupPage();
+
+    await connectExistingAccount(user);
+
+    expect(
+      await screen.findByText(/쓰던 계정이 새 회사에 연결되었습니다/),
+    ).toBeInTheDocument();
+    expect(verifyReaffiliationIdentity).toHaveBeenCalledWith({
+      email: "former@teamwell.test",
+      password: PASSWORD,
+    });
+    expect(reaffiliate).toHaveBeenCalledWith({
+      signupToken: "fake-signup-token",
+      accountProofToken: "fake-account-proof",
+      profile: undefined,
+    });
+    expect(register).not.toHaveBeenCalled();
+  });
+
+  it("UT-FE-AUTH-051 비밀번호가 틀리면 비밀번호만 비우고, 이전 소속이 남아 있으면 이유를 보여 주며 연결하지 않는다", async () => {
+    vi.mocked(verifyReaffiliationIdentity)
+      .mockRejectedValueOnce(
+        apiError(
+          "INVALID_CREDENTIALS",
+          "이메일 또는 비밀번호를 확인해 주세요.",
+        ),
+      )
+      .mockRejectedValueOnce(
+        apiError("INVALID_STATE", "아직 다른 회사에 소속된 계정입니다."),
+      );
+    const user = userEvent.setup();
+    renderSignupPage();
+
+    await connectExistingAccount(user);
+    expect(
+      await screen.findByText("이메일 또는 비밀번호를 확인해 주세요."),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText(/쓰던 계정의 이메일/)).toHaveValue(
+      "former@teamwell.test",
+    );
+    const passwordInput = screen.getByLabelText(/^비밀번호\*?$/, {
+      selector: "input",
+    });
+    expect(passwordInput).toHaveValue("");
+
+    await user.type(passwordInput, PASSWORD);
+    await user.click(
+      screen.getByRole("button", { name: "본인 확인하고 연결하기" }),
+    );
+    expect(
+      await screen.findByText("아직 다른 회사에 소속된 계정입니다."),
+    ).toBeInTheDocument();
+    expect(reaffiliate).not.toHaveBeenCalled();
+  });
+
+  it("UT-FE-AUTH-052 연결하다 가입 인증이 만료되면 첫 단계로 돌아가 이유를 알려 준다", async () => {
+    vi.mocked(verifyReaffiliationIdentity).mockResolvedValue({
+      accountProofToken: "fake-account-proof",
+    });
+    vi.mocked(reaffiliate).mockRejectedValue(
+      apiError("AUTH_REQUIRED", "가입 인증이 만료되었습니다."),
+    );
+    const user = userEvent.setup();
+    renderSignupPage();
+
+    await connectExistingAccount(user);
+
+    expect(
+      await screen.findByText("가입 인증이 만료되었습니다."),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText(/기업코드/)).toBeInTheDocument();
   });
 });

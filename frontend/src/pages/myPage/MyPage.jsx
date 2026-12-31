@@ -8,9 +8,11 @@ import ErrorState from "../../components/feedback/ErrorState";
 import Skeleton from "../../components/feedback/Skeleton";
 import PageHeader from "../../components/layout/PageHeader";
 import { usePageBreadcrumbs } from "../../routes/usePageBreadcrumbs";
+import EmployeeProfile from "./EmployeeProfile";
 import GoogleLinkForm from "./GoogleLinkForm";
 import PasswordChangeForm from "./PasswordChangeForm";
 import ProfileInfo from "./ProfileInfo";
+import TermConsentList from "./TermConsentList";
 
 // 경로와 제목은 다른 화면처럼 왼쪽에 두고 카드만 가운데에 둔다.
 const Sections = styled.div`
@@ -76,6 +78,12 @@ export default function MyPage() {
             <Card title="내 정보">
               <ProfileInfo me={me} />
             </Card>
+            {/* 운영자는 명부가 없다. */}
+            {me.employeeId !== null && (
+              <Card title="명부 정보">
+                <EmployeeProfile />
+              </Card>
+            )}
             <Card title="Google 계정 연결">
               <GoogleLinkForm
                 linked={me.googleLinked}
@@ -88,6 +96,10 @@ export default function MyPage() {
                 <PasswordChangeForm />
               </Card>
             )}
+            <Card title="약관 동의 내역">
+              {/* 재동의 창에서 동의하면 key가 바뀌어 내역을 다시 불러온다. */}
+              <TermConsentList key={location.key} />
+            </Card>
           </>
         )}
       </Sections>

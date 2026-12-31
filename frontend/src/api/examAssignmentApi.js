@@ -1,5 +1,34 @@
 import client from "./client";
 
+/** 기업 정기검진 대상 목록(API-CORP-013). */
+export async function getCorpExamAssignments(params = {}) {
+  const response = await client.get("/exam-assignments", { params });
+  return response.data.data;
+}
+
+/** 올해 재직 임직원에게 정기검진 대상을 지정(API-CORP-014). */
+export async function assignRegularExamTargets(request) {
+  const response = await client.post("/exam-assignments", request);
+  return response.data.data;
+}
+
+/** 직원별 정기검진 마감일 변경(API-CORP-015). */
+export async function patchExamAssignmentDueDate(assignmentId, dueOn) {
+  const response = await client.patch(`/exam-assignments/${assignmentId}`, {
+    dueOn,
+  });
+  return response.data.data;
+}
+
+/** 정기검진 수검 상태를 확정(API-CORP-017). */
+export async function confirmExamAttendance(assignmentId, attendanceStatus) {
+  const response = await client.patch(
+    `/exam-assignments/${assignmentId}/attendance`,
+    { attendanceStatus },
+  );
+  return response.data.data;
+}
+
 /**
  * 내 검진 일정 목록 조회(API-EMP-002).
  * @param {{ examYear?: number, examType?: string, attendanceStatus?: string, page?: number, size?: number, sort?: string }} [params]

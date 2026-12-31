@@ -5,6 +5,7 @@ import {
   getEmployee,
   getEmployees,
   patchEmployee,
+  resignEmployee,
 } from "./employeeApi";
 
 const originalAdapter = client.defaults.adapter;
@@ -72,5 +73,39 @@ describe("임직원 API 함수", () => {
       ["post", "/employees"],
       ["patch", "/employees/12"],
     ]);
+  });
+
+  it("UT-FE-CORP-020 퇴사 처리는 퇴사일을 API-CORP-006으로 보낸다", async () => {
+    const calls = [];
+    client.defaults.adapter = async (config) => {
+      calls.push(config);
+      return {
+        status: 200,
+        data: { data: {
+          employeeId: 12,
+          offboardingDate: "2026-12-29",
+          accountId: 34,
+          accountRole: "EMPLOYEE",
+          closedFollowUpCaseCount: 2,
+          endedAt: "2026-12-29T03:00:00Z",
+        } },
+        headers: {},
+        config,
+        statusText: "",
+      };
+    };
+
+    await expect(resignEmployee(12, "2026-12-29")).resolves.toEqual({
+      employeeId: 12,
+      offboardingDate: "2026-12-29",
+      accountId: 34,
+      accountRole: "EMPLOYEE",
+      closedFollowUpCaseCount: 2,
+      endedAt: "2026-12-29T03:00:00Z",
+    });
+
+    expect(calls[0].method).toBe("post");
+    expect(calls[0].url).toBe("/employees/12/offboarding");
+    expect(JSON.parse(calls[0].data)).toEqual({ offboardingDate: "2026-12-29" });
   });
 });

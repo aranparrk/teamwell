@@ -12,6 +12,7 @@ import { usePageBreadcrumbs } from "../../../routes/usePageBreadcrumbs";
 import { formatDateTime } from "../submission/reviewStatus";
 import CaseStatusBadge from "./CaseStatusBadge";
 import { isClosedCase } from "./caseStatus";
+import ConsultationSchedule from "./ConsultationSchedule";
 import useMyGuidance from "./useMyGuidance";
 
 const Sections = styled.div`
@@ -125,6 +126,9 @@ export default function GuidanceDetailPage() {
                 closed={isClosedCase(guidance.caseStatus)}
                 onCheck={checkItem}
               />
+            </Card>
+            <Card title="상담 일정">
+              <ConsultationSchedule caseId={guidance.caseId} />
             </Card>
           </>
         )}

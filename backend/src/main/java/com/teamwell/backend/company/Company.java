@@ -44,4 +44,13 @@ public class Company {
         this.name = name;
         this.businessRegistrationNo = businessRegistrationNo;
     }
+
+    public void changeName(String name) {
+        this.name = name;
+    }
+
+    /** 최초 담당자 가입 전에만 바꿀 수 있다. 가입 여부는 부르는 쪽에서 확인한다. */
+    public void changeBusinessRegistrationNo(String businessRegistrationNo) {
+        this.businessRegistrationNo = businessRegistrationNo;
+    }
 }
