@@ -69,4 +69,26 @@ public class ExamAssignment {
     // 수검 완료로 확정된 시각(UTC). 수검 상태가 COMPLETED일 때만 값이 있다(DB CHECK 제약).
     @Column(name = "completed_at")
     private LocalDateTime completedAt;
+
+    /** 기업 명부에 새로 등록된 임직원의 해당 연도 정기검진 대상을 만든다. */
+    public static ExamAssignment createRegular(Employee employee, short examYear) {
+        ExamAssignment assignment = new ExamAssignment();
+        assignment.employee = employee;
+        assignment.examYear = examYear;
+        assignment.examType = ExamType.REGULAR;
+        assignment.roundNo = (short) 1;
+        assignment.attendanceStatus = AttendanceStatus.NOT_EXAMINED;
+        return assignment;
+    }
+
+    /** 기업 인사 담당자가 정기검진 마감일을 변경합니다. */
+    public void changeDueOn(LocalDate dueOn) {
+        this.dueOn = dueOn;
+    }
+
+    /** 기업 인사 담당자가 정기검진 수검 상태를 확정합니다. */
+    public void confirmAttendance(AttendanceStatus attendanceStatus, LocalDateTime confirmedAt) {
+        this.attendanceStatus = attendanceStatus;
+        this.completedAt = attendanceStatus == AttendanceStatus.COMPLETED ? confirmedAt : null;
+    }
 }

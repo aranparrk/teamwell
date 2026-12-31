@@ -18,6 +18,7 @@ import jakarta.persistence.Table;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.springframework.util.StringUtils;
 
 /**
  * 로그인 계정(accounts). 사용자당 개인 계정 하나, 역할 하나.
@@ -72,5 +73,53 @@ public class Account {
         account.passwordHash = passwordHash;
         account.role = AccountRole.EMPLOYEE;
         return account;
+    }
+
+    /** 초대 링크로 가입한 최초 인사 담당자 계정을 만든다. 로그인 이메일의 소유는 확인하지 않아 emailVerifiedAt은 비워 둔다. */
+    public static Account createCompanyAdmin(Employee employee, String normalizedEmail, String passwordHash) {
+        Account account = createEmployee(employee, normalizedEmail, passwordHash);
+        account.role = AccountRole.COMPANY_ADMIN;
+        return account;
+    }
+
+    /** Google 계정을 연결한다. sub는 Google이 사용자마다 주는 바뀌지 않는 값이다. */
+    public void linkGoogle(String googleSubject) {
+        this.googleSubject = googleSubject;
+    }
+
+    /** 이메일의 주인이 맞는지 확인된 시각을 적는다. */
+    public void markEmailVerified(LocalDateTime now) {
+        this.emailVerifiedAt = now;
+    }
+
+    /** 새 비밀번호의 해시로 바꾼다. 원문을 넘기지 않는다. */
+    public void changePassword(String newPasswordHash) {
+        this.passwordHash = newPasswordHash;
+    }
+
+    /** 같은 회사 인사 담당자가 계정 권한을 변경합니다. */
+    public void changeRole(AccountRole role) {
+        this.role = role;
+    }
+
+    /** 퇴사로 소속이 비어 있는 계정을 새 회사 명부에 연결한다. 이메일·비밀번호·Google 연결은 그대로 둔다. */
+    public void reaffiliate(Employee employee, AccountRole role) {
+        this.employee = employee;
+        this.role = role;
+    }
+
+    /** 퇴사한 임직원의 개인 계정은 유지하고 기업 소속과 역할만 해제한다. */
+    public void endEmployment() {
+        this.employee = null;
+        this.role = AccountRole.EMPLOYEE;
+    }
+
+    /** 문자로 비밀번호를 재설정할 수 있는 계정인지 확인한다. 운영자·Google 전용·비활성·무소속 계정은 대상이 아니다(AUTH 명세 API-AUTH-017). */
+    public boolean canResetPassword() {
+        return passwordHash != null
+                && disabledAt == null
+                && role != AccountRole.OPERATOR
+                && employee != null && employee.isActive()
+                && StringUtils.hasText(employee.getPhoneNumber());
     }
 }

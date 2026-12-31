@@ -125,4 +125,24 @@ describe("공통 Axios 인스턴스", () => {
     });
     expect(calls).toHaveLength(1);
   });
+
+  it("UT-FE-COMMON-018 비밀번호가 틀려서 난 401이면 갱신하거나 다시 보내지 않는다", async () => {
+    setAccessToken("fake-access-token");
+    const calls = mockServer(() => ({
+      status: 401,
+      data: {
+        error: {
+          code: "INVALID_CREDENTIALS",
+          message: "현재 비밀번호를 확인해 주세요.",
+        },
+      },
+    }));
+
+    await expect(client.patch("/accounts/me/password")).rejects.toMatchObject({
+      response: { status: 401 },
+    });
+
+    expect(calls.map(({ url }) => url)).toEqual(["/accounts/me/password"]);
+    expect(getAccessToken()).toBe("fake-access-token");
+  });
 });

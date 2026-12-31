@@ -30,9 +30,10 @@ class RequestCounter {
     /**
      * 일을 시작하기 전에 한 번으로 센다. 끝난 뒤에 세면 동시에 보낸 요청이 모두 제한을 통과한다.
      *
+     * @return 이번 것까지 센 횟수
      * @throws BusinessException 429 RATE_LIMITED: 정한 시간 안에 허용 횟수를 넘김
      */
-    void add(String key) {
+    int add(String key) {
         Instant now = clock.instant();
         // 시간이 지난 기록을 지워 메모리에 계속 쌓이지 않게 한다.
         counts.values().removeIf(count -> count.isExpired(now));
@@ -41,6 +42,7 @@ class RequestCounter {
         if (current.value() > maxCount) {
             throw new BusinessException(ErrorCode.RATE_LIMITED);
         }
+        return current.value();
     }
 
     /** 세지 않아야 할 요청이었으면 센 것을 되돌린다. */

@@ -1,11 +1,11 @@
-import { Bell, ChevronRight, LogOut, Moon, Sun } from "lucide-react";
+import { Bell, ChevronRight, LogOut } from "lucide-react";
 import styled from "styled-components";
-import { useTheme } from "../../theme/ThemeContext";
 import Avatar from "../display/Avatar";
 import Button from "../form/Button";
 import IconButton from "../form/IconButton";
 import Icon from "../Icon";
 import BrandLogo from "./BrandLogo";
+import ThemeToggleButton from "./ThemeToggleButton";
 
 const Header = styled.header`
   position: sticky;
@@ -40,6 +40,31 @@ const Profile = styled.div`
 
   @media (max-width: 720px) {
     display: none;
+  }
+`;
+
+// 누를 수 있는 프로필. 좁은 화면에서는 글자를 숨기고 아바타만 남겨 마이페이지로 갈 수 있게 한다.
+const ProfileButton = styled(Profile)`
+  padding-block: 0;
+  border-width: 0;
+  border-inline-start-width: 1px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+
+  &:hover strong {
+    text-decoration: underline;
+  }
+
+  @media (max-width: 720px) {
+    display: flex;
+    padding-inline: var(--space-sm) 0;
+
+    > :not(:first-child) {
+      display: none;
+    }
   }
 `;
 
@@ -89,21 +114,25 @@ export default function AppHeader({
   avatarSrc,
   hasUnreadNotifications,
   onNotifications,
+  onProfile,
   onLogout,
 }) {
-  const { theme, toggleTheme } = useTheme();
-  const isDark = theme === "dark";
+  const profile = (
+    <>
+      <Avatar name={userName} src={avatarSrc} shape="rounded" decorative />
+      <ProfileText>
+        <strong>{userName}</strong>
+        {roleLabel && <small>{roleLabel}</small>}
+      </ProfileText>
+      <Icon icon={ChevronRight} size="sm" />
+    </>
+  );
 
   return (
     <Header>
       <BrandLogo />
       <Account>
-        <IconButton
-          icon={isDark ? Sun : Moon}
-          iconSize="menu"
-          label={isDark ? "라이트모드로 전환" : "다크모드로 전환"}
-          onClick={toggleTheme}
-        />
+        <ThemeToggleButton />
         {onNotifications && (
           <Notification
             label={hasUnreadNotifications ? "새 알림" : "알림"}
@@ -113,21 +142,21 @@ export default function AppHeader({
             onClick={onNotifications}
           />
         )}
-        {userName && (
-          <Profile>
-            <Avatar
-              name={userName}
-              src={avatarSrc}
-              shape="rounded"
-              decorative
-            />
-            <ProfileText>
-              <strong>{userName}</strong>
-              {roleLabel && <small>{roleLabel}</small>}
-            </ProfileText>
-            <Icon icon={ChevronRight} size="sm" />
-          </Profile>
-        )}
+        {userName &&
+          (onProfile ? (
+            <ProfileButton
+              as="button"
+              type="button"
+              aria-label={[userName, roleLabel, "마이페이지"]
+                .filter(Boolean)
+                .join(" ")}
+              onClick={onProfile}
+            >
+              {profile}
+            </ProfileButton>
+          ) : (
+            <Profile>{profile}</Profile>
+          ))}
 
         {onLogout && (
           <Logout

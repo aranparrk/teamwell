@@ -74,9 +74,25 @@ public class Notification {
         return new Notification(examAssignmentId, createdByAccountId, NotificationType.EXAM_REMINDER, title, body);
     }
 
+    /** 상담 일정 알림. 사후관리 건에 연결한다(DB 검사: 이 종류는 사후관리 건에만 연결). */
+    public static Notification consultationSchedule(Long followUpCaseId, Long createdByAccountId, String title,
+            String body) {
+        Notification notification = new Notification(null, createdByAccountId,
+                NotificationType.CONSULTATION_SCHEDULE, title, body);
+        notification.followUpCaseId = followUpCaseId;
+        return notification;
+    }
+
     /** 결과지 반려 알림. 검진 건에 연결한다(DB 검사: 이 종류는 검진 건에만 연결). */
     public static Notification examRejected(Long examAssignmentId, Long createdByAccountId, String title,
             String body) {
         return new Notification(examAssignmentId, createdByAccountId, NotificationType.EXAM_REJECTED, title, body);
+    }
+
+    /** 건강검진 독려 알림. 검진 상세나 결과는 본문에 넣지 않는다. */
+    public static Notification examReminder(Long examAssignmentId, Long createdByAccountId, String message) {
+        return new Notification(examAssignmentId, createdByAccountId, NotificationType.EXAM_REMINDER,
+                "건강검진을 안내드립니다", message == null || message.isBlank()
+                        ? "올해 건강검진 대상입니다. 검진 마감일 전까지 검진을 완료해 주세요." : message.strip());
     }
 }

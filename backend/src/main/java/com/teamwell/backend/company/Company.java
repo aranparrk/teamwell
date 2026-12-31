@@ -38,4 +38,19 @@ public class Company {
     // DB 기본값(CURRENT_TIMESTAMP)으로 채우므로 JPA는 쓰지 않는다.
     @Column(name = "created_at", nullable = false, insertable = false, updatable = false)
     private LocalDateTime createdAt;
+
+    // 최초 담당자 등록 전에는 기업코드를 발급하지 않는다.
+    public Company(String name, String businessRegistrationNo) {
+        this.name = name;
+        this.businessRegistrationNo = businessRegistrationNo;
+    }
+
+    public void changeName(String name) {
+        this.name = name;
+    }
+
+    /** 최초 담당자 가입 전에만 바꿀 수 있다. 가입 여부는 부르는 쪽에서 확인한다. */
+    public void changeBusinessRegistrationNo(String businessRegistrationNo) {
+        this.businessRegistrationNo = businessRegistrationNo;
+    }
 }

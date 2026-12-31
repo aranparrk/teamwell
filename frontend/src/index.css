@@ -1,6 +1,6 @@
 /* ==================================================
    TeamWell Design System
-   디자인 가이드 v0.2
+   디자인 가이드 v0.3
    ================================================== */
 
 /* ==================== Font ==================== */
@@ -18,6 +18,9 @@
   --color-cyan: #00d4ff;
   --color-navy: #211746;
   --color-on-brand: #ffffff;
+  --color-banner: var(--color-brand);
+  --color-on-banner: var(--color-on-brand);
+  --color-banner-accent: var(--color-on-brand);
   --gradient-brand: linear-gradient(
     120deg,
     #4f2bd7,
@@ -41,6 +44,14 @@
   --color-panel-line: #edf0f4;
   --color-surface-tint: #f8f9fb;
   --color-chart-track: #f1f4f7;
+
+  /* Chart Color */
+  --color-chart-1: #4f2bd7;
+  --color-chart-2: #0e9fbf;
+  --color-chart-3: #b7791f;
+  --color-chart-4: #3988e8;
+  --color-chart-5: #d6409f;
+  --color-chart-other: #8993a4;
   --gradient-chart: linear-gradient(
     to top,
     var(--color-brand),
@@ -189,7 +200,11 @@
 
   --color-brand: #b4a0ff;
   --color-brand-hover: #c8baff;
+  --color-cyan: #1fa3bd;
   --color-on-brand: #18151f;
+  --color-banner: #3b2a7a;
+  --color-on-banner: #f2f4f7;
+  --color-banner-accent: var(--color-brand);
   --color-text: #f2f4f7;
   --color-text-muted: #bac1cb;
   --color-text-caption: #aab2bd;
@@ -204,11 +219,17 @@
   --color-panel-line: #343a42;
   --color-surface-tint: #262b31;
   --color-chart-track: #2d333b;
+  --color-chart-1: #7b5cff;
+  --color-chart-2: #1fa3bd;
+  --color-chart-3: #b98a3a;
+  --color-chart-4: #5aa2ee;
+  --color-chart-5: #d65fa8;
+  --color-chart-other: #6b7480;
   --gradient-chart: linear-gradient(
     to top,
-    #2858bd,
-    var(--color-blue),
-    var(--color-cyan)
+    var(--color-chart-1),
+    var(--color-chart-4),
+    var(--color-chart-2)
   );
 
   --color-success-bg: #15352b;

@@ -17,6 +17,8 @@ import FormField from "../../components/form/FormField";
 import Input from "../../components/form/Input";
 import PasswordInput from "../../components/form/PasswordInput";
 import AuthLayout from "../../layouts/AuthLayout";
+import GoogleButton from "./google/GoogleButton";
+import useGoogleStart from "./google/useGoogleStart";
 
 const Form = styled.form`
   display: grid;
@@ -28,7 +30,7 @@ const Footer = styled.div`
   gap: var(--space-sm);
 `;
 
-const SignupLink = styled(Link)`
+const FooterLink = styled(Link)`
   font-weight: var(--font-weight-semibold);
   color: var(--color-brand);
 `;
@@ -39,7 +41,7 @@ const DevLink = styled(Link)`
 `;
 
 /**
- * 일반 로그인 화면(AUTH-01, API-AUTH-001). 네 역할이 같은 화면을 쓰고, 로그인 후 역할별 첫 화면으로 간다.
+ * 로그인 화면(AUTH-01, API-AUTH-001·002). 네 역할이 같은 화면을 쓰고, 로그인 후 역할별 첫 화면으로 간다.
  */
 export default function LoginPage() {
   const { status, account, signIn } = useAuth();
@@ -51,6 +53,7 @@ export default function LoginPage() {
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [fieldErrors, setFieldErrors] = useState({});
+  const { starting, startGoogle } = useGoogleStart();
 
   if (status === "authenticated") {
     return <Navigate to={getHomePath(account.role)} replace />;
@@ -84,14 +87,28 @@ export default function LoginPage() {
     }
   }
 
+  async function handleGoogleLogin() {
+    setErrorMessage("");
+    setFieldErrors({});
+    try {
+      await startGoogle({ purpose: "LOGIN" });
+    } catch (error) {
+      setErrorMessage(getErrorMessage(error));
+    }
+  }
+
   return (
     <AuthLayout
       title="로그인"
-      description="TeamWell 계정 이메일과 비밀번호를 입력해 주세요."
+      description="TEAM·WELL 계정 이메일과 비밀번호를 입력해 주세요."
       footer={
         <Footer>
           <p>
-            처음 이용하시나요? <SignupLink to="/signup">회원가입</SignupLink>
+            처음 이용하시나요? <FooterLink to="/signup">회원가입</FooterLink>
+          </p>
+          <p>
+            비밀번호를 잊으셨나요?{" "}
+            <FooterLink to="/password-reset">비밀번호 재설정</FooterLink>
           </p>
           {/* 개발용 로그인은 내 PC 개발 서버(npm run dev)에서만 보인다. 배포 빌드에는 없다. */}
           {import.meta.env.DEV && (
@@ -102,6 +119,14 @@ export default function LoginPage() {
     >
       {location.state?.signupCompleted && !errorMessage && (
         <Alert tone="success">가입이 완료되었습니다.</Alert>
+      )}
+      {location.state?.reaffiliationCompleted && !errorMessage && (
+        <Alert tone="success">
+          쓰던 계정이 새 회사에 연결되었습니다. 다시 로그인해 주세요.
+        </Alert>
+      )}
+      {location.state?.passwordResetCompleted && !errorMessage && (
+        <Alert tone="success">비밀번호가 변경되었습니다.</Alert>
       )}
       <Form onSubmit={handleSubmit} noValidate>
         <FormField id="login-email" label="이메일" error={fieldErrors.email}>
@@ -130,11 +155,20 @@ export default function LoginPage() {
         <Button
           type="submit"
           loading={submitting}
+          disabled={starting}
           leftIcon={<Icon icon={LogIn} size="menu" />}
           fullWidth
         >
           로그인
         </Button>
+        <GoogleButton
+          loading={starting}
+          disabled={submitting}
+          onClick={handleGoogleLogin}
+          fullWidth
+        >
+          Google로 로그인
+        </GoogleButton>
       </Form>
     </AuthLayout>
   );

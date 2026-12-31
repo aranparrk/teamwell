@@ -32,13 +32,17 @@ export default function Breadcrumb({ items, label = "현재 위치" }) {
   return (
     <nav aria-label={label}>
       <Trail role="list">
-        {items.map(({ href, label: itemLabel }, index) => (
+        {items.map(({ href, label: itemLabel, onClick }, index) => (
           <li key={href ?? itemLabel}>
             {index > 0 && <span aria-hidden="true">/</span>}
             {index === items.length - 1 ? (
               <span aria-current="page">{itemLabel}</span>
+            ) : href ? (
+              <a href={href} onClick={onClick}>
+                {itemLabel}
+              </a>
             ) : (
-              <a href={href}>{itemLabel}</a>
+              <span>{itemLabel}</span>
             )}
           </li>
         ))}

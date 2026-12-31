@@ -27,14 +27,19 @@ public class AuthService {
     private static final String TOKEN_TYPE = "Bearer";
 
     /** 소속 없음 전용 코드(AFFILIATION_REQUIRED)는 팀 합의 전이라 FORBIDDEN으로 대신한다. */
-    private static final String AFFILIATION_REQUIRED_MESSAGE = "소속된 기업이 없어 로그인할 수 없습니다.";
-    private static final String DISABLED_ACCOUNT_MESSAGE = "로그인할 수 없는 계정입니다. 담당자에게 문의해 주세요.";
+    private static final String AFFILIATION_REQUIRED_MESSAGE = "소속된 기업이 없어 로그인할 수 없습니다. "
+            + "새 회사에 입사했다면 회원가입에서 쓰던 계정을 연결해 주세요.";
+    static final String DISABLED_ACCOUNT_MESSAGE = "로그인할 수 없는 계정입니다. 담당자에게 문의해 주세요.";
+
+    private static final String GOOGLE_NOT_LINKED_MESSAGE =
+            "이 Google 계정에 연결된 계정이 없습니다. 이메일로 로그인한 뒤 마이페이지에서 연결해 주세요.";
 
     private final AccountRepository accountRepository;
     private final AuthSessionRepository authSessionRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtTokenProvider jwtTokenProvider;
     private final RefreshTokenProvider refreshTokenProvider;
+    private final LoginAttemptLimiter loginAttemptLimiter;
 
     /**
      * 없는 이메일·비밀번호 없는 계정일 때도 비교하는 가짜 해시.
@@ -44,12 +49,13 @@ public class AuthService {
 
     public AuthService(AccountRepository accountRepository, AuthSessionRepository authSessionRepository,
             PasswordEncoder passwordEncoder, JwtTokenProvider jwtTokenProvider,
-            RefreshTokenProvider refreshTokenProvider) {
+            RefreshTokenProvider refreshTokenProvider, LoginAttemptLimiter loginAttemptLimiter) {
         this.accountRepository = accountRepository;
         this.authSessionRepository = authSessionRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtTokenProvider = jwtTokenProvider;
         this.refreshTokenProvider = refreshTokenProvider;
+        this.loginAttemptLimiter = loginAttemptLimiter;
         this.dummyPasswordHash = passwordEncoder.encode("teamwell-dummy-password-for-timing");
     }
 
@@ -59,25 +65,57 @@ public class AuthService {
      * @return 응답 본문과, 쿠키로 내려줄 Refresh Token 원문·만료 시각
      * @throws BusinessException 401 INVALID_CREDENTIALS: 없는 이메일·틀린 비밀번호·비밀번호 없는 계정(구분하지 않음)
      *                           403 FORBIDDEN: 비활성 계정, 또는 운영자가 아닌데 현재 소속이 없음
+     *                           429 RATE_LIMITED: 여러 번 틀려서 잠긴 이메일(없는 이메일도 같음)
      */
     @Transactional
     public LoginResult login(LoginRequest request) {
+        Account account = verifyPassword(request.email(), request.password());
+        // 비밀번호가 맞은 다음에만 상태를 알려 준다. 틀린 비밀번호로는 계정 상태를 알아낼 수 없다.
+        requireUsable(account);
+        return startSession(account);
+    }
+
+    /**
+     * 이메일·비밀번호가 맞는 계정을 찾는다. 계정 상태와 소속은 보지 않으므로 부르는 쪽에서 확인한다.
+     * 재소속 본인 인증도 이 메서드를 써서, 틀린 횟수를 로그인과 함께 센다.
+     *
+     * @throws BusinessException 401 INVALID_CREDENTIALS: 없는 이메일·틀린 비밀번호·비밀번호 없는 계정(구분하지 않음)
+     *                           429 RATE_LIMITED: 여러 번 틀려서 잠긴 이메일(없는 이메일도 같음)
+     */
+    Account verifyPassword(String rawEmail, String password) {
         // DB에는 앞뒤 공백 없이 소문자로 저장되어 있으므로 같은 방식으로 맞춰서 찾는다.
-        String email = request.email().trim().toLowerCase(Locale.ROOT);
+        String email = rawEmail.trim().toLowerCase(Locale.ROOT);
+        loginAttemptLimiter.start(email);
         Optional<Account> found = accountRepository.findByEmail(email);
 
         String storedHash = found.map(Account::getPasswordHash).orElse(null);
         // 해시가 없어도(계정 없음·Google 전용) 가짜 해시와 비교해 처리 시간을 맞춘다. 결과는 무조건 실패로 본다.
-        boolean matches = passwordEncoder.matches(request.password(),
+        boolean matches = passwordEncoder.matches(password,
                 storedHash != null ? storedHash : dummyPasswordHash);
         if (storedHash == null || !matches) {
             throw new BusinessException(ErrorCode.INVALID_CREDENTIALS);
         }
-        Account account = found.get();
+        loginAttemptLimiter.succeed(email);
+        return found.get();
+    }
 
-        // 비밀번호가 맞은 다음에만 상태를 알려 준다. 틀린 비밀번호로는 계정 상태를 알아낼 수 없다.
+    /**
+     * Google이 확인해 준 사용자(sub)에 연결된 계정으로 새 세션을 만든다(API-AUTH-004 LOGIN).
+     * 연결된 계정이 없으면 만들지 않는다. 이메일이 같아도 자동으로 연결하지 않는다.
+     *
+     * @throws BusinessException 401 INVALID_CREDENTIALS: 이 Google 계정이 연결된 계정이 없음
+     *                           403 FORBIDDEN: 비활성 계정, 또는 운영자가 아닌데 현재 소속이 없음
+     */
+    @Transactional
+    public LoginResult loginWithGoogle(String googleSubject) {
+        Account account = accountRepository.findByGoogleSubject(googleSubject)
+                .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_CREDENTIALS, GOOGLE_NOT_LINKED_MESSAGE));
         requireUsable(account);
+        return startSession(account);
+    }
 
+    /** 로그인 공통: 새 세션을 저장하고 토큰을 발급한다. 계정 상태와 소속을 확인한 뒤, 부르는 쪽의 트랜잭션 안에서 쓴다. */
+    LoginResult startSession(Account account) {
         // Refresh Token은 원문을 쿠키로만 주고 DB에는 해시만 저장한다. 만료는 로그인 시점 기준 절대 시간이다.
         String refreshToken = refreshTokenProvider.createToken();
         LocalDateTime refreshExpiresAt = LocalDateTime.now().plus(refreshTokenProvider.getRefreshTokenExpiration());
@@ -164,13 +202,23 @@ public class AuthService {
      */
     @Transactional(readOnly = true)
     public MeResponse me(AuthenticatedAccount principal) {
+        return MeResponse.of(requireCurrentAccount(principal));
+    }
+
+    /**
+     * 토큰의 계정·세션이 지금도 쓸 수 있는지 DB에서 확인하고 계정을 준다. 부르는 쪽의 트랜잭션 안에서 쓴다.
+     *
+     * @throws BusinessException 401 AUTH_REQUIRED: 세션이 폐기(로그아웃)·만료되었거나 다른 계정의 세션
+     *                           403 FORBIDDEN: 비활성 계정, 또는 운영자가 아닌데 현재 소속이 없음
+     */
+    Account requireCurrentAccount(AuthenticatedAccount principal) {
         if (principal.sessionId() == null) {
             // 개발용 토큰(local 전용, /api/v1/dev/tokens)은 세션 없이 발급되어 sid가 없다. 세션 확인 없이 계정만 본다.
             // 일반 로그인 토큰에는 항상 sid가 있고, 서명 키 없이는 sid 없는 토큰을 만들 수 없다.
             Account account = accountRepository.findById(principal.accountId())
                     .orElseThrow(() -> new BusinessException(ErrorCode.AUTH_REQUIRED));
             requireUsable(account);
-            return MeResponse.of(account);
+            return account;
         }
         LocalDateTime now = LocalDateTime.now();
         AuthSession session = authSessionRepository.findById(principal.sessionId())
@@ -179,7 +227,7 @@ public class AuthService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.AUTH_REQUIRED));
         Account account = session.getAccount();
         requireUsable(account);
-        return MeResponse.of(account);
+        return account;
     }
 
     /** 로그인·갱신 공통: 비활성 계정이거나, 운영자가 아닌데 현재 소속이 없으면 막는다. */

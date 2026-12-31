@@ -36,12 +36,19 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-flyway'
     runtimeOnly 'org.flywaydb:flyway-mysql'
     implementation 'org.springframework.boot:spring-boot-starter-security'
+    // Google 로그인: 인증 코드 교환과 ID Token 검증
+    implementation 'org.springframework.boot:spring-boot-starter-security-oauth2-client'
     implementation 'io.jsonwebtoken:jjwt-api:0.13.0'
     runtimeOnly 'io.jsonwebtoken:jjwt-impl:0.13.0'
     runtimeOnly 'io.jsonwebtoken:jjwt-jackson:0.13.0'
     // Argon2id 비밀번호 해시(Spring Security Argon2PasswordEncoder가 내부에서 사용)
     implementation 'org.bouncycastle:bcprov-jdk18on:1.87'
     testImplementation 'org.springframework.boot:spring-boot-starter-security-test'
+    // 이메일 발송
+    implementation 'org.springframework.boot:spring-boot-starter-mail'
+    // 결과지 사진을 PDF 1개로 합치기: PDF 만들기, 사진 방향 바로잡기·크기 줄이기
+    implementation 'org.apache.pdfbox:pdfbox:3.0.8'
+    implementation 'net.coobird:thumbnailator:0.4.21'
 }
 
 tasks.named('test') {

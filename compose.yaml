@@ -17,14 +17,23 @@ services:
       retries: 20
 
   ai-service:
-    build: ./teamwell-ai
+    build:
+      context: ./teamwell-ai
+      args:
+        INSTALL_OCR: ${OCR_ENABLED:-false}
     ports:
       - "127.0.0.1:8000:8000"
+    environment:
+      AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:-}
+      OCR_ENABLED: ${OCR_ENABLED:-false}
     develop:
       watch:
         - action: sync+restart
           path: ./teamwell-ai/main.py
           target: /app/main.py
+        - action: sync+restart
+          path: ./teamwell-ai/extraction
+          target: /app/extraction
 
   backend:
     build: ./backend
@@ -37,6 +46,16 @@ services:
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-}
       # 컨테이너 안의 폴더라 .env의 PDF_STORAGE_DIR(내 PC 폴더)을 쓰지 않고 볼륨 위치로 고정한다.
       PDF_STORAGE_DIR: /data/pdfs
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      SOLAPI_API_KEY: ${SOLAPI_API_KEY:-}
+      SOLAPI_API_SECRET: ${SOLAPI_API_SECRET:-}
+      SOLAPI_SENDER_NUMBER: ${SOLAPI_SENDER_NUMBER:-}
+      AI_SERVICE_URL: http://ai-service:8000
+      AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:-}
     volumes:
       - pdf-data:/data/pdfs
     depends_on:

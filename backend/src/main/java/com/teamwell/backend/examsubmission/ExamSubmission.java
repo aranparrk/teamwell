@@ -22,7 +22,7 @@ import lombok.NoArgsConstructor;
 
 /**
  * 결과지 PDF 제출 한 건(exam_submissions). 재제출은 같은 검진 대상에 새 행으로 쌓인다.
- * 임직원이 제출하면 추출 대기(PENDING)로 시작하고, 보건 담당자가 못 읽은 검진일을 채울 수 있다.
+ * 임직원이 제출하면 추출 대기(PENDING)로 시작하고, 보건 담당자는 승인할 때 검진일을 채우거나 고칠 수 있다.
  */
 @Entity
 @Table(name = "exam_submissions")
@@ -63,6 +63,10 @@ public class ExamSubmission {
     @Column(name = "extraction_error_code", length = 50)
     private String extractionErrorCode;
 
+    // 추출이 끝난 시각(UTC). 끝나기 전에는 null이고, 추출 작업이 채운다.
+    @Column(name = "extracted_at")
+    private LocalDateTime extractedAt;
+
     // 검진기관의 종합 소견 원문
     @Column(name = "overall_finding", columnDefinition = "text")
     private String overallFinding;
@@ -97,7 +101,39 @@ public class ExamSubmission {
     }
 
     /**
-     * 기계가 못 읽은 검진일을 보건 담당자가 직접 채운다. 이미 읽은 값은 바꾸지 않는다.
+     * 읽기에 성공했다. 검진일은 직원이 적은 날짜가 있으면 그대로 둔다.
+     *
+     * @param nameCheckCode 보건 담당자가 이름을 확인해야 하면 그 코드, 아니면 null
+     */
+    public void succeedExtraction(LocalDate examinedOn, String overallFinding, String nameCheckCode,
+            LocalDateTime extractedAt) {
+        fillExaminedOn(examinedOn);
+        this.overallFinding = overallFinding;
+        this.extractionStatus = ExtractionStatus.SUCCEEDED;
+        this.extractionErrorCode = nameCheckCode;
+        this.extractedAt = extractedAt;
+    }
+
+    /** 읽기에 실패했다. 실패해도 추출은 끝난 것이므로 확인 대기로 넘어간다. */
+    public void failExtraction(String errorCode, LocalDateTime extractedAt) {
+        this.extractionStatus = ExtractionStatus.FAILED;
+        this.extractionErrorCode = errorCode;
+        this.extractedAt = extractedAt;
+    }
+
+    /** 저장한 PDF를 바로 세운 파일로 바꾼다. 직원이 낸 파일 이름은 그대로 둔다. */
+    public void replacePdf(String storageKey, int sizeBytes) {
+        this.pdfStorageKey = storageKey;
+        this.fileSizeBytes = sizeBytes;
+    }
+
+    /** 보건 담당자가 원본을 보고 검진일을 채우거나 고친다. */
+    public void changeExaminedOn(LocalDate value) {
+        this.examinedOn = value;
+    }
+
+    /**
+     * 비어 있는 검진일만 채운다. 이미 있는 값은 바꾸지 않는다.
      *
      * @return 실제로 채웠으면 true
      */
