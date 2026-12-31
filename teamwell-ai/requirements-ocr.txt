@@ -1,0 +1,4 @@
+# 사진 글자 읽기(OCR)를 켠 PC에만 설치한다.
+paddleocr==3.8.0
+paddlex[ocr-core]==3.8.0
+onnxruntime==1.32.0

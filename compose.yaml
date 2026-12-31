@@ -17,11 +17,15 @@ services:
       retries: 20
 
   ai-service:
-    build: ./teamwell-ai
+    build:
+      context: ./teamwell-ai
+      args:
+        INSTALL_OCR: ${OCR_ENABLED:-false}
     ports:
       - "127.0.0.1:8000:8000"
     environment:
       AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:-}
+      OCR_ENABLED: ${OCR_ENABLED:-false}
     develop:
       watch:
         - action: sync+restart

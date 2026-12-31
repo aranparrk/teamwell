@@ -5,11 +5,15 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
@@ -54,6 +58,10 @@ public class ExtractionService {
     private record Claimed(Long id, String pdfStorageKey, LocalDateTime submittedAt) {
     }
 
+    /** 바로 세워 새로 저장한 PDF와 바꾸기 전 파일 위치. */
+    private record Replacement(String oldKey, String newKey, int sizeBytes) {
+    }
+
     /** 서버가 꺼지면서 읽다가 멈춘 결과지를 다시 대기로 돌린다. 읽는 중인 다른 작업이 없을 때만 부른다. */
     public void requeueInterrupted() {
         int count = transactionTemplate.execute(status -> submissionRepository
@@ -96,7 +104,7 @@ public class ExtractionService {
             log.warn("AI 서비스에 연결하지 못해 결과지를 읽지 않고 확인 대기로 넘깁니다. submissionId={}", id);
             result = ExtractionResult.failed(AI_UNAVAILABLE);
         }
-        save(id, result);
+        save(id, result, storeUpright(claimed, result));
     }
 
     // 이미 다른 작업이 집었거나 끝난 결과지면 null
@@ -136,20 +144,56 @@ public class ExtractionService {
         };
     }
 
-    private void save(Long id, ExtractionResult result) {
+    // 눕거나 뒤집힌 사진 PDF를 바로 세워 새 파일로 저장한다. 원래 파일은 DB가 저장된 뒤에 지운다.
+    // 바꿀 것이 없거나 실패하면 null이고, 원래 파일을 그대로 둔 채 읽은 결과를 저장한다.
+    private Replacement storeUpright(Claimed claimed, ExtractionResult result) {
+        if (result.pageRotations() == null) {
+            return null;
+        }
         try {
-            transactionTemplate.executeWithoutResult(status -> saveResult(id, result));
-        } catch (RuntimeException e) {
-            log.error("읽은 결과를 저장하지 못했습니다. submissionId={}, 종류: {}", id, e.getClass().getSimpleName());
-            transactionTemplate.executeWithoutResult(
-                    status -> saveResult(id, ExtractionResult.failed(INTERNAL_ERROR)));
+            byte[] pdf = pdfStorage.load(claimed.pdfStorageKey()).getContentAsByteArray();
+            return PhotoPdfConverter
+                    .rotate(pdf, result.pageRotations(), MyExamSubmissionService.MAX_FILE_SIZE_BYTES)
+                    .map(upright -> new Replacement(claimed.pdfStorageKey(),
+                            pdfStorage.store(new ByteArrayResource(upright)), upright.length))
+                    .orElse(null);
+        } catch (IOException | RuntimeException e) {
+            log.warn("결과지를 바로 세우지 못해 원래 파일을 둡니다. submissionId={}, 종류: {}",
+                    claimed.id(), e.getClass().getSimpleName());
+            return null;
         }
     }
 
-    private void saveResult(Long id, ExtractionResult result) {
+    private void save(Long id, ExtractionResult result, Replacement replacement) {
+        // 트랜잭션이 끝날 때 파일을 정리하도록 맡겼는지
+        var cleanupHandled = new AtomicBoolean();
+        try {
+            transactionTemplate.executeWithoutResult(
+                    status -> saveResult(id, result, replacement, cleanupHandled));
+        } catch (RuntimeException e) {
+            log.error("읽은 결과를 저장하지 못했습니다. submissionId={}, 종류: {}", id, e.getClass().getSimpleName());
+            // 맡기기 전에 실패했으면 DB는 새 파일을 가리키지 않는다.
+            if (replacement != null && !cleanupHandled.get()) {
+                deletePdf(id, replacement.newKey());
+            }
+            transactionTemplate.executeWithoutResult(
+                    status -> saveResult(id, ExtractionResult.failed(INTERNAL_ERROR), null, cleanupHandled));
+        }
+    }
+
+    private void saveResult(Long id, ExtractionResult result, Replacement replacement,
+            AtomicBoolean cleanupHandled) {
         ExamSubmission submission = submissionRepository.findById(id).orElseThrow();
         if (submission.getExtractionStatus() != ExtractionStatus.PROCESSING) {
+            // 이 트랜잭션은 취소가 아니라 커밋되므로 새 파일을 여기서 지운다.
+            if (replacement != null) {
+                deletePdf(id, replacement.newKey());
+            }
             return;
+        }
+        if (replacement != null) {
+            replacePdf(submission, replacement);
+            cleanupHandled.set(true);
         }
         LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
         if (result.status() == ExtractionStatus.FAILED) {
@@ -163,6 +207,34 @@ public class ExtractionService {
                 .map(code -> new ExamSubmissionJudgment(submission, code)).toList());
         resultItemRepository.saveAll(result.items().stream()
                 .map(item -> new ExamResultItem(submission, item)).toList());
+    }
+
+    // 커밋되면 옛 파일을, 취소되면 새 파일을 지운다.
+    private void replacePdf(ExamSubmission submission, Replacement replacement) {
+        Long id = submission.getId();
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCompletion(int status) {
+                if (status == STATUS_UNKNOWN) {
+                    // DB가 어느 파일을 가리키는지 몰라 둘 다 남긴다.
+                    log.warn("저장 결과를 알 수 없어 PDF를 지우지 않았습니다. submissionId={}, storageKey={}, {}",
+                            id, replacement.oldKey(), replacement.newKey());
+                    return;
+                }
+                deletePdf(id, status == STATUS_COMMITTED ? replacement.oldKey() : replacement.newKey());
+            }
+        });
+        submission.replacePdf(replacement.newKey(), replacement.sizeBytes());
+    }
+
+    // 지우지 못해도 읽은 결과는 그대로 둔다. 남은 파일은 사람이 지울 수 있게 위치를 적는다.
+    private void deletePdf(Long id, String storageKey) {
+        try {
+            pdfStorage.delete(storageKey);
+        } catch (RuntimeException e) {
+            log.error("PDF를 지우지 못했습니다. submissionId={}, storageKey={}, 종류: {}",
+                    id, storageKey, e.getClass().getSimpleName());
+        }
     }
 
     // 읽은 이름은 비교에만 쓰고 저장하지 않는다. 띄어쓰기는 무시한다. 달라도 자동으로 반려하지 않는다.
