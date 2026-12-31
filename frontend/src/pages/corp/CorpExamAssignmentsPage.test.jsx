@@ -226,8 +226,30 @@ describe("CORP-07 검진 대상 관리", () => {
     const status = await screen.findByRole("combobox", {
       name: "홍길동 수검 상태",
     });
-    expect(status.style.minWidth).toBe("10rem");
+    expect(status.style.minWidth).toBe("7rem");
     expect(status).toHaveDisplayValue("미수검");
+    expect(
+      screen.getByRole("columnheader", { name: "제외" }),
+    ).toBeInTheDocument();
+  });
+
+  it("UT-FE-CORP-042 확정 시각은 서울 날짜만 표시한다", async () => {
+    getCorpExamAssignments.mockResolvedValue({
+      items: [
+        {
+          ...ITEM,
+          attendanceStatus: "COMPLETED",
+          completedAt: "2027-12-30T15:30:00Z",
+        },
+      ],
+      page: 0,
+      size: 20,
+      totalCount: 1,
+      totalPages: 1,
+    });
+    renderPage();
+
+    expect(await screen.findByText("2027. 12. 31.")).toBeInTheDocument();
   });
 
   it("UT-FE-CORP-039 제외 대상을 확인한 뒤 공통 마감일을 일괄 변경한다", async () => {

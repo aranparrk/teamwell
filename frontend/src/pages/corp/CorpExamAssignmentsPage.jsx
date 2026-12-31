@@ -289,7 +289,7 @@ export default function CorpExamAssignmentsPage() {
   const columns = [
     {
       key: "excludeFromBulkDueDate",
-      header: "일괄 변경 제외",
+      header: "제외",
       render: (item) => (
         <input
           type="checkbox"
@@ -320,7 +320,7 @@ export default function CorpExamAssignmentsPage() {
               ? [PENDING_CONFIRMATION_OPTION, ...CONFIRMABLE_STATUS_OPTIONS]
               : CONFIRMABLE_STATUS_OPTIONS
           }
-          style={{ minWidth: "10rem" }}
+          style={{ minWidth: "7rem" }}
           disabled={working}
           onChange={(event) =>
             updateAttendanceStatus(item.assignmentId, event.target.value)
@@ -333,7 +333,7 @@ export default function CorpExamAssignmentsPage() {
       header: "확정 시각",
       render: (item) =>
         item.completedAt
-          ? new Date(item.completedAt).toLocaleString("ko-KR", {
+          ? new Date(item.completedAt).toLocaleDateString("ko-KR", {
               timeZone: "Asia/Seoul",
             })
           : "-",
